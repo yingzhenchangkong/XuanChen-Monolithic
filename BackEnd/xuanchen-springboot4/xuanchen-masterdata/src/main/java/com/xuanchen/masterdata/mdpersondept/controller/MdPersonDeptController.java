@@ -25,7 +25,7 @@ import java.util.List;
  * @date 2025-12-04
  */
 @RestController
-@RequestMapping("/system/persondept")
+@RequestMapping("/masterdata/persondept")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('admin')")
 public class MdPersonDeptController {

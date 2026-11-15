@@ -1,7 +1,18 @@
 import { reactive, ref } from 'vue';
-import { getAction, putAction, deleteAction, uploadAction, exportAction } from '@/utils/httpAction';
+import { getAction, putAction, deleteAction, uploadAction, exportAction, postAction } from '@/utils/httpAction';
 import { message } from 'ant-design-vue';
 import type { Result, PageResult, PageQuery } from '@/types/api';
+
+/** 异步导出任务进度（后端 /task/export/progress 返回） */
+interface ExportTaskProgress {
+  taskId: string;
+  name: string;
+  status: 'RUNNING' | 'SUCCESS' | 'FAILED';
+  processed: number;
+  fileName?: string;
+  downloadUrl?: string;
+  error?: string;
+}
 
 /** 列表页各操作接口地址集合（均可选，按页面能力传） */
 export interface UseListUrlConfig {
@@ -11,6 +22,8 @@ export interface UseListUrlConfig {
   revert?: string;
   revertBatch?: string;
   exportExcel?: string;
+  /** 异步导出端点：配置后导出走「提交任务→轮询进度→下载」流程，不再走 exportExcel 同步下载 */
+  exportExcelAsync?: string;
   importExcel?: string;
   [key: string]: string | undefined;
 }
@@ -204,8 +217,73 @@ export const useList = <T = Record<string, unknown>, Q extends PageQuery = PageQ
       return null;
     }
   }
-  /** 导出 */
+  /** 异步导出：提交任务 → 每 1 秒轮询进度 → 成功后凭预签名地址触发下载 */
+  const handleAsyncExport = async (title: string) => {
+    const MSG_KEY = 'xc-export-task';
+    const POLL_INTERVAL = 1000;
+    const MAX_WAIT = 10 * 60 * 1000;
+    try {
+      const res = await postAction<string>(url.exportExcelAsync!, {});
+      if (res.code !== 200 || !res.data) {
+        message.error(res.msg || '提交导出任务失败!');
+        return;
+      }
+      const taskId = res.data;
+      message.loading({ content: '正在生成导出文件…', key: MSG_KEY, duration: 0 });
+      const startedAt = Date.now();
+      while (Date.now() - startedAt < MAX_WAIT) {
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+        let progressRes: Result<ExportTaskProgress>;
+        try {
+          // 单次轮询失败（网络抖动）不中断，继续下一轮
+          progressRes = await getAction<ExportTaskProgress>('/task/export/progress', { taskId });
+        } catch {
+          continue;
+        }
+        if (progressRes.code !== 200 || !progressRes.data) {
+          // 任务不存在或已过期（如服务重启导致进度丢失）
+          message.error({ content: progressRes.msg || '导出任务不存在或已过期!', key: MSG_KEY, duration: 5 });
+          return;
+        }
+        const progress = progressRes.data;
+        if (progress.status === 'SUCCESS' && progress.downloadUrl) {
+          message.success({ content: '导出完成，已开始下载', key: MSG_KEY, duration: 3 });
+          triggerDownload(progress.downloadUrl, progress.fileName || `${title}.xlsx`);
+          return;
+        }
+        if (progress.status === 'FAILED') {
+          message.error({ content: progress.error || '导出失败!', key: MSG_KEY, duration: 5 });
+          return;
+        }
+        message.loading({
+          content: `正在生成导出文件…${progress.processed > 0 ? `已处理 ${progress.processed} 条` : ''}`,
+          key: MSG_KEY,
+          duration: 0,
+        });
+      }
+      message.error({ content: '导出超时，请稍后重试!', key: MSG_KEY, duration: 5 });
+    } catch (error) {
+      message.destroy(MSG_KEY);
+      // HTTP 4xx/5xx、超时、断网等已由 httpRequest 响应拦截器统一提示
+      console.warn('【useList】异步导出失败:', error);
+    }
+  }
+  /** 凭 URL 触发浏览器下载（响应带 Content-Disposition: attachment，不会发生页面跳转） */
+  const triggerDownload = (fileUrl: string, fileName: string) => {
+    const link = document.createElement('a');
+    link.style.display = 'none';
+    link.href = fileUrl;
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+  /** 导出：配置了 exportExcelAsync 的页面走异步任务流程，否则保持同步下载 */
   const handleExport = async (title: string) => {
+    if (url.exportExcelAsync) {
+      await handleAsyncExport(title);
+      return;
+    }
     if (!url.exportExcel) {
       message.error('请设置url.exportExcel属性!');
       return;

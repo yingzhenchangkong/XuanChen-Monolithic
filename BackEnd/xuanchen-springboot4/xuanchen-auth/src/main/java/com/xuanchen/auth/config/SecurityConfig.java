@@ -88,9 +88,13 @@ public class SecurityConfig {
                         //数据接口服务公开分发器：/open/api/{code}，接口级鉴权由
                         //api.api_key（X-Api-Key 头/apiKey 参数）自行控制，未配置密钥即内部免鉴权
                         .requestMatchers("/open/api/**").permitAll()
+                        //边缘网关上报：/open/ingest/{taskId}，任务级密钥由 X-Ingest-Key 常时比较校验
+                        .requestMatchers("/open/ingest/**").permitAll()
                         //ONLYOFFICE 协同编辑：文档下发（短时效签名令牌）与保存回调（回调体验签）
                         .requestMatchers("/office/download").permitAll()
                         .requestMatchers("/office/callback").permitAll()
+                        //AI 健康探针：仅返回组件可达状态，不涉及业务数据，供运维监控/前端状态点
+                        .requestMatchers("/ai/health").permitAll()
                         //WebSocket
                         .requestMatchers("/ws").permitAll()
                         //管理类URL前缀：仅管理员角色可访问（方法级 @PreAuthorize 之外的第二道防线）
@@ -101,12 +105,13 @@ public class SecurityConfig {
                                 "/tool/**",
                                 "/codeGenerator/**",
                                 "/system/role/**",
-                                "/system/dept/**",
-                                "/system/post/**",
+                                "/masterdata/dept/**",
+                                "/masterdata/post/**",
                                 "/system/accountrole/**",
-                                "/system/persondept/**",
-                                "/system/personpost/**",
-                                "/system/rolemenu/**"
+                                "/masterdata/persondept/**",
+                                "/masterdata/personpost/**",
+                                "/system/rolemenu/**",
+                                "/system/job/**"
                         ).hasRole("admin")
                         //其他请求需要认证
                         .anyRequest().authenticated()

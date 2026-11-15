@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.common.cache.mapper.CacheMetaMapper">
+    <resultMap id="configItemMap" type="com.xuanchen.common.cache.entity.ConfigItemVO">
+        <id column="id" property="id"/>
+        <result column="config_name" property="configName"/>
+        <result column="config_description" property="configDescription"/>
+        <result column="config_key" property="configKey"/>
+        <result column="config_value" property="configValue"/>
+        <result column="config_type" property="configType"/>
+        <result column="order_no" property="orderNo"/>
+        <result column="status" property="status"/>
+        <result column="del_flag" property="delFlag"/>
+    </resultMap>
+
+    <select id="selectAllConfig" resultMap="configItemMap">
+        SELECT id, config_name, config_description, config_key, config_value,
+               config_type, order_no, status, del_flag
+        FROM sys_config
+        ORDER BY order_no ASC, id ASC
+    </select>
+
+    <select id="selectConfigByKey" resultMap="configItemMap">
+        SELECT id, config_name, config_description, config_key, config_value,
+               config_type, order_no, status, del_flag
+        FROM sys_config
+        WHERE config_key = #{configKey}
+        LIMIT 1
+    </select>
+</mapper>

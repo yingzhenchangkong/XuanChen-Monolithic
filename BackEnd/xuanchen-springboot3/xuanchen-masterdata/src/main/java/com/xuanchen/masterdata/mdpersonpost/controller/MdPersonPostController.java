@@ -27,7 +27,7 @@ import java.util.Map;
  */
 @RestController
 @RequiresRoles("admin")
-@RequestMapping("/system/personpost")
+@RequestMapping("/masterdata/personpost")
 public class MdPersonPostController {
     @Autowired
     private IMdPersonPostService mdPersonPostService;

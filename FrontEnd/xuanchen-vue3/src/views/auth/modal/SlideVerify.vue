@@ -24,15 +24,15 @@
           </div>
         </div>
         <div class="slider-track" :style="{ width: captchaConfig.imageWidth + 'px' }">
-          <div class="slider" :style="{ left: sliderLeft + 'px' }" :class="{ dragging: isDragging }"
-            @mousedown="startDrag" @touchstart="startDrag">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+          <div class="slider" :style="{ left: sliderLeft + 'px', width: captchaConfig.sliderWidth + 'px' }"
+            :class="{ dragging: isDragging }" @mousedown="startDrag" @touchstart="startDrag">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"
               stroke-linecap="round" stroke-linejoin="round">
-              <line x1="5" y1="12" x2="18" y2="12"></line>
-              <polyline points="12 6 18 12 12 18"></polyline>
+              <line x1="4" y1="12" x2="19" y2="12"></line>
+              <polyline points="13 6 19 12 13 18"></polyline>
             </svg>
           </div>
-          <span class="track-tip">拖动滑块完成验证</span>
+          <span class="track-tip">按住滑块拖动到缺口处</span>
         </div>
       </div>
     </div>
@@ -248,46 +248,47 @@ defineExpose({
 .slider-track {
   position: relative;
   height: 40px;
-  background: rgba(240, 240, 240, 0.9);
-  border-radius: 20px;
+  background: #f5f5f5;
+  border-radius: 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+/* 滑块按钮：白底描边方块 + 细箭头（宽度跟随后端 sliderWidth，保证与缺口尺寸一致） */
 .slider {
   position: absolute;
-  top: 50%;
+  top: 0;
   left: 0;
-  transform: translateY(-50%);
-  width: 40px;
   height: 40px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 50%;
+  box-sizing: border-box;
   display: flex;
   justify-content: center;
   align-items: center;
-  color: #fff;
+  background: #fff;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  color: #595959;
   cursor: grab;
-  transition: transform 0.1s, box-shadow 0.1s;
-  box-shadow: 0 2px 6px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: border-color 0.2s, color 0.2s;
   z-index: 10;
 }
 
 .slider:hover {
-  transform: translateY(-50%) scale(1.05);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.6);
+  border-color: #1677ff;
+  color: #1677ff;
 }
 
 .slider.dragging {
   cursor: grabbing;
-  transform: translateY(-50%) scale(1.1);
-  box-shadow: 0 6px 16px rgba(102, 126, 234, 0.8);
+  border-color: #1677ff;
+  color: #1677ff;
 }
 
 .track-tip {
-  font-size: 12px;
+  font-size: 14px;
   color: #999;
   user-select: none;
 }

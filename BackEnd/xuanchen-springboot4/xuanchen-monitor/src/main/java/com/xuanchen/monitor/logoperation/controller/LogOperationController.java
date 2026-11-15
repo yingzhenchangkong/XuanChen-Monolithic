@@ -4,15 +4,19 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.common.aspect.annotation.DictMethod;
+import com.xuanchen.common.guard.RateLimit;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.excel.FesodSheetExportUtil;
+import com.xuanchen.common.task.AsyncExportManager;
 import com.xuanchen.common.utils.StringUtil;
+import com.xuanchen.filemanage.storage.ExportArtifactUploader;
 import com.xuanchen.monitor.logoperation.entity.LogOperation;
 import com.xuanchen.monitor.logoperation.service.ILogOperationService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,6 +35,8 @@ import java.io.IOException;
 @PreAuthorize("hasRole('admin')")
 public class LogOperationController {
     private final ILogOperationService logOperationService;
+    private final AsyncExportManager asyncExportManager;
+    private final ExportArtifactUploader exportArtifactUploader;
 
     /**
      * 分页列表查询
@@ -74,6 +80,7 @@ public class LogOperationController {
      * @throws IOException IO异常
      */
     @GetMapping(value = "/exportExcel")
+    @RateLimit(windowSeconds = 60, limit = 10)
     public void exportExcel(HttpServletResponse response) throws IOException {
         FesodSheetExportUtil.export(response, "操作日志", LogOperation.class, LogOperation::getId, (lastId, batchSize) -> {
             QueryWrapper<LogOperation> queryWrapper = new QueryWrapper<>();
@@ -83,6 +90,29 @@ public class LogOperationController {
             queryWrapper.orderByAsc("id");
             return logOperationService.page(FesodSheetExportUtil.cursorPage(batchSize), queryWrapper).getRecords();
         });
+    }
+
+    /**
+     * 异步导出Excel：提交后台任务后返回 taskId，前端轮询 /task/export/progress
+     * 拿到下载地址后触发下载。数据量大时避免 HTTP 长连接超时。
+     *
+     * @return taskId
+     */
+    @PostMapping(value = "/exportExcelAsync")
+    @RateLimit(windowSeconds = 60, limit = 5)
+    public Result<String> exportExcelAsync() {
+        String taskId = asyncExportManager.submit("操作日志",
+                (tempFile, rows) -> FesodSheetExportUtil.exportTo(tempFile, "操作日志", LogOperation.class,
+                        LogOperation::getId, (lastId, batchSize) -> {
+                            QueryWrapper<LogOperation> queryWrapper = new QueryWrapper<>();
+                            if (StringUtil.isNotEmpty(lastId)) {
+                                queryWrapper.gt("id", lastId);
+                            }
+                            queryWrapper.orderByAsc("id");
+                            return logOperationService.page(FesodSheetExportUtil.cursorPage(batchSize), queryWrapper).getRecords();
+                        }, rows),
+                exportArtifactUploader::upload);
+        return Result.success(taskId);
     }
 }
 

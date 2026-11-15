@@ -25,7 +25,7 @@ import java.util.Map;
  * @date 2026-01-10
  */
 @RestController
-@RequestMapping("/system/personpost")
+@RequestMapping("/masterdata/personpost")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('admin')")
 public class MdPersonPostController {

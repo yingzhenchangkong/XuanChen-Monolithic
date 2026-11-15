@@ -1,6 +1,6 @@
 package com.xuanchen.common.excel.resolver;
 
-import com.xuanchen.common.api.DictApi.mapper.DictApiMapper;
+import com.xuanchen.common.api.DictApi.service.DictCacheService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
@@ -8,7 +8,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -16,9 +15,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * DB 数据字典翻译解析器（优先级最高）。
  * <p>
  * 翻译类型即 {@code sys_dict.dict_code}：运维在【字典管理】界面维护字典项，
- * 导出自动按最新字典翻译，无需改代码。每个 dictCode 的整组字典项只查一次库并缓存
- * {@link #CACHE_TTL_MS} 毫秒（导出动辄上千行，逐行查库不可接受）；字典中不存在的
- * 类型也会缓存空表（负缓存），避免每行一次 SQL，到期后自然回库刷新。
+ * 导出自动按最新字典翻译，无需改代码。数据源为 {@link DictCacheService}（Redis 缓存，
+ * 未命中或 Redis 故障时回源数据库）；本类保留 {@link #CACHE_TTL_MS} 毫秒 JVM 本地缓存作为 L1，
+ * 避免导出上千行时每行都访问 Redis。字典项变更后 L1 最多 60 秒陈旧，随后自动刷新。
+ * <p>
+ * 只取启用且未删除的字典项（过滤条件在 DictCacheService.getValueTextMap，与旧
+ * DictApiMapper.selectDictItemMap 一致）；不存在的类型也会缓存空表（负缓存），到期后自然刷新。
  * <p>
  * 本解析器未命中（类型不是字典编码 / 字典里没有该值）时返回 null，
  * 由链上的自定义解析器继续兜底；全部未命中时导出原样输出编码。
@@ -32,10 +34,10 @@ import java.util.concurrent.ConcurrentHashMap;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class SysDictExcelDictResolver implements ExcelDictResolver {
 
-    private final DictApiMapper dictApiMapper;
+    private final DictCacheService dictCacheService;
 
     /**
-     * 字典映射缓存有效期：60 秒。字典项在界面变更后最迟 60 秒反映到导出
+     * 字典映射本地缓存有效期：60 秒
      */
     private static final long CACHE_TTL_MS = 60_000L;
 
@@ -57,38 +59,14 @@ public class SysDictExcelDictResolver implements ExcelDictResolver {
         }
         Map<String, String> mapping = new HashMap<>();
         try {
-            List<Map<String, Object>> rows = dictApiMapper.selectDictItemMap(dictCode);
-            if (rows != null) {
-                for (Map<String, Object> row : rows) {
-                    String value = getStringIgnoreCase(row, "dict_item_value");
-                    String text = getStringIgnoreCase(row, "dict_item_text");
-                    if (value != null) {
-                        mapping.put(value, text);
-                    }
-                }
-            }
+            mapping.putAll(dictCacheService.getValueTextMap(dictCode));
         } catch (Exception e) {
-            // 字典查询失败（如库抖动）不应阻断导出：本轮不缓存，下轮重试，本次交给后续解析器兜底
-            log.warn("导出翻译读取数据字典失败，本轮不缓存 dictCode={}", dictCode, e);
+            // 字典读取失败不应阻断导出：本轮不缓存，下轮重试，本次交给后续解析器兜底
+            log.warn("导出翻译读取字典缓存失败，本轮不缓存 dictCode={}", dictCode, e);
             return Map.of();
         }
-        cache.put(dictCode, new CacheEntry(now + CACHE_TTL_MS, Map.copyOf(mapping)));
+        // 不用 Map.copyOf：字典项的 text 允许为 null，copyOf 遇 null 值会抛 NPE
+        cache.put(dictCode, new CacheEntry(now + CACHE_TTL_MS, new HashMap<>(mapping)));
         return mapping;
-    }
-
-    /**
-     * JDBC 对 Map 结果键的大小写处理在不同驱动/配置下不一致，做大小写兼容读取
-     */
-    private String getStringIgnoreCase(Map<String, Object> row, String key) {
-        Object value = row.get(key);
-        if (value == null) {
-            for (Map.Entry<String, Object> entry : row.entrySet()) {
-                if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(key)) {
-                    value = entry.getValue();
-                    break;
-                }
-            }
-        }
-        return value == null ? null : String.valueOf(value);
     }
 }

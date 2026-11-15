@@ -38,7 +38,7 @@
 import { message } from 'ant-design-vue';
 import { ref, reactive } from 'vue';
 import { useAuthStore, useMenuStore, useTabsStore } from '@/stores';
-import router from '@/router';
+import router, { clearDynamicRoutes } from '@/router';
 import SlideVerify from './modal/SlideVerify.vue';
 import ForgotPassword from './modal/ForgotPassword.vue';
 import { login } from './auth.api';
@@ -105,9 +105,10 @@ const loginSubmit = async () => {
       // 否则"退出登录/会话过期"后再登录，守卫会把残留的 [] 或旧菜单误判为"已加载"，
       // 导致左侧只剩首页（或显示上个账号的菜单），必须刷新才恢复
       menuStore.setMenuList(undefined);
-      if (router.hasRoute('parent')) {
-        router.removeRoute('parent');
-      }
+      // 删动态路由根的同时会放回 '/' 占位路由（同名机制，见 router/index.ts）：
+      // 否则下面刻意与 loadMenus 并行的 router.push('/') 会在菜单注入完成前
+      // 因 '/' 无路由命中而打出 [VUE_ROUTER_R0004] 告警
+      clearDynamicRoutes();
       // 新会话只保留首页页签，确保不残留上一账号打开过的标签
       tabsStore.clearTabsList();
       tabsStore.setActiveKey('');

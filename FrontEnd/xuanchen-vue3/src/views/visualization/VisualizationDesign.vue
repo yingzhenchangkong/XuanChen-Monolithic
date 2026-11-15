@@ -11,11 +11,6 @@
         </a-button>
       </a-space>
       <a-space>
-        <a-button @click="goList">
-          <template #icon>
-            <UnorderedListOutlined />
-          </template>列表管理
-        </a-button>
         <a-button type="primary" @click="handleAdd">
           <template #icon>
             <PlusOutlined />
@@ -37,38 +32,95 @@
             <a-tag class="bs-card-status" :color="screenStatusColor(record.status as number)">
               {{ screenStatusText(record.status as number) }}
             </a-tag>
+            <a-tag class="bs-card-type" :color="screenTypeColor(record.screenType as number)">
+              {{ screenTypeText(record.screenType as number) }}
+            </a-tag>
+            <a-tag v-if="Number(record.isHome) === 1" class="bs-card-home" color="geekblue">
+              <HomeOutlined /> 首页
+            </a-tag>
           </div>
           <div class="bs-card-info">
             <div class="bs-card-name" :title="String(record.screenName ?? '')">{{ record.screenName }}</div>
             <div class="bs-card-code">{{ record.screenCode }}</div>
-            <div class="bs-card-actions">
-              <a @click="handleDesign(record)">
-                <HighlightOutlined /> 设计
-              </a>
-              <a-divider type="vertical" />
-              <a v-if="record.status === 1" @click="handlePreview(record)">
-                <EyeOutlined /> 预览
-              </a>
-              <span v-else class="op-disabled">
-                <EyeOutlined /> 预览
+            <div class="bs-card-meta">
+              <span class="bs-card-publish" :class="{ 'is-empty': !record.publishTime }">
+                <ClockCircleOutlined /> {{ record.publishTime ? `发布：${record.publishTime}` : '尚未发布' }}
               </span>
-              <a-divider type="vertical" />
-              <a-popconfirm v-if="record.status === 1" title="确定停用该大屏吗？" placement="top"
-                @confirm="() => handleUnpublish(record.id)">
-                <a>
-                  <PauseCircleOutlined /> 停用
+              <a-tooltip placement="top" :overlay-style="{ maxWidth: '320px', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }">
+                <template #title>{{ record.remark || '暂无备注' }}</template>
+                <span class="bs-card-remark" :class="{ 'is-empty': !record.remark }">
+                  <MessageOutlined />
+                </span>
+              </a-tooltip>
+            </div>
+            <div class="bs-card-actions">
+              <!-- 第一行：设计 / 预览 / 发布或停用 / 编辑 -->
+              <div class="bs-card-actions-row">
+                <a @click="handleDesign(record)">
+                  <HighlightOutlined /> 设计
                 </a>
-              </a-popconfirm>
-              <a-popconfirm v-else title="确定发布该大屏吗？" placement="top"
-                @confirm="() => handlePublish(record.id)">
-                <a>
-                  <SendOutlined /> 发布
+                <a-divider type="vertical" />
+                <a v-if="record.status === 1" @click="handlePreview(record)">
+                  <EyeOutlined /> 预览
                 </a>
-              </a-popconfirm>
-              <a-divider type="vertical" />
-              <a @click="handleEdit(record)">
-                <EditOutlined /> 信息
-              </a>
+                <span v-else class="op-disabled">
+                  <EyeOutlined /> 预览
+                </span>
+                <a-divider type="vertical" />
+                <a-popconfirm v-if="record.status === 1" title="确定停用该大屏吗？" placement="top"
+                  @confirm="() => handleUnpublish(record.id)">
+                  <a>
+                    <PauseCircleOutlined /> 停用
+                  </a>
+                </a-popconfirm>
+                <a-popconfirm v-else title="确定发布该大屏吗？" placement="top"
+                  @confirm="() => handlePublish(record.id)">
+                  <a>
+                    <SendOutlined /> 发布
+                  </a>
+                </a-popconfirm>
+                <a-divider type="vertical" />
+                <a @click="handleEdit(record)">
+                  <EditOutlined /> 编辑
+                </a>
+              </div>
+              <!-- 第二行：复制 / 删除 / 设为首页或取消首页 -->
+              <div class="bs-card-actions-row">
+                <a @click="handleCopy(record)">
+                  <CopyOutlined /> 复制
+                </a>
+                <a-divider type="vertical" />
+                <a-popconfirm title="删除大屏会同时删除其数据集，确定删除吗？" placement="top"
+                  @confirm="() => handleDelete(record.id)">
+                  <a class="op-danger">
+                    <DeleteOutlined /> 删除
+                  </a>
+                </a-popconfirm>
+                <a-divider type="vertical" />
+                <a-popconfirm
+                  v-if="record.status === 1 && Number(record.isHome) !== 1"
+                  title="设为大屏首页？顶栏入口将跳转该屏，替换当前首页。"
+                  placement="top"
+                  @confirm="() => handleSetHome(record.id)"
+                >
+                  <a>
+                    <HomeOutlined /> 设为首页
+                  </a>
+                </a-popconfirm>
+                <a-popconfirm
+                  v-else-if="Number(record.isHome) === 1"
+                  title="确定取消大屏首页吗？取消后顶栏入口将回退到数据大屏列表。"
+                  placement="top"
+                  @confirm="handleCancelHome"
+                >
+                  <a>
+                    <HomeOutlined /> 取消首页
+                  </a>
+                </a-popconfirm>
+                <span v-else class="op-disabled">
+                  <HomeOutlined /> 设为首页
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -80,17 +132,16 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { h, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { message } from 'ant-design-vue';
-import {
-  EditOutlined, EyeOutlined, FundProjectionScreenOutlined, HighlightOutlined,
-  PauseCircleOutlined, PlusOutlined, SearchOutlined, SendOutlined, UnorderedListOutlined,
-} from '@ant-design/icons-vue';
+import { Modal, message } from 'ant-design-vue';
 
 import Operation from './modal/Operation.vue';
-import { VisualizationApiUrl, publishScreenApi, unpublishScreenApi } from './visualization.api';
-import { screenStatusColor, screenStatusText } from './visualization.data';
+import {
+  VisualizationApiUrl, cancelScreenHomeApi, copyScreenApi, deleteScreenApi,
+  publishScreenApi, setScreenHomeApi, unpublishScreenApi,
+} from './visualization.api';
+import { screenStatusColor, screenStatusText, screenTypeColor, screenTypeText } from './visualization.data';
 import { getAction } from '@/utils/httpAction';
 import { getImageView } from '@/utils/ImageUtil';
 import type { VisualizationRecord } from './visualization.types';
@@ -135,7 +186,7 @@ const handleAdd = () => {
 };
 
 const handleEdit = (record: VisualizationRecord) => {
-  operationTitle.value = '编辑大屏信息';
+  operationTitle.value = '编辑大屏';
   operationRef.value?.edit(record);
 };
 
@@ -176,8 +227,80 @@ const handleUnpublish = async (id?: string) => {
   }
 };
 
-const goList = () => {
-  router.push({ name: 'visualizationlist' });
+/** 设为大屏首页（全局唯一，后端事务内顶替旧首页） */
+const handleSetHome = async (id?: string) => {
+  if (!id) return;
+  const res = await setScreenHomeApi(id);
+  if (res.code === 200) {
+    message.success('已设为大屏首页！');
+    loadData();
+  } else {
+    message.error(res.msg || '设置失败');
+  }
+};
+
+/** 复制：弹窗填写新编码/名称，复制画布配置与数据集 */
+const handleCopy = (record: VisualizationRecord) => {
+  let code = `${String(record.screenCode ?? '')}_copy`;
+  let name = `${String(record.screenName ?? '')}-副本`;
+  Modal.confirm({
+    title: '复制大屏',
+    content: () =>
+      h('div', null, [
+        h('p', { style: 'margin:4px 0' }, '将复制该大屏的画布配置与数据集，请填写新大屏的编码与名称：'),
+        h('input', {
+          value: code,
+          style: 'width:100%;margin-bottom:8px;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px',
+          onInput: (e: Event) => (code = (e.target as HTMLInputElement).value),
+        }),
+        h('input', {
+          value: name,
+          style: 'width:100%;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px',
+          onInput: (e: Event) => (name = (e.target as HTMLInputElement).value),
+        }),
+      ]),
+    onOk: async () => {
+      if (!code.trim() || !name.trim()) {
+        message.warning('新大屏编码/名称不能为空！');
+        return Promise.reject();
+      }
+      const res = await copyScreenApi(String(record.id), code.trim(), name.trim());
+      if (res.code === 200) {
+        message.success('复制成功！');
+        loadData();
+      } else {
+        message.error(res.msg || '复制失败');
+        return Promise.reject();
+      }
+    },
+  });
+};
+
+/** 删除：连带数据集一并删除（与原列表页删除接口一致） */
+const handleDelete = async (id?: string) => {
+  if (!id) return;
+  try {
+    const res = await deleteScreenApi(id);
+    if (res.code === 200) {
+      message.success(res.msg || '删除成功！');
+      loadData();
+    } else {
+      message.warning(res.msg || '删除失败');
+    }
+  } catch {
+    message.error('删除失败！');
+  }
+};
+
+/** 取消大屏首页（清除全局标记，顶栏入口回退数据大屏列表） */
+const handleCancelHome = async () => {
+  const res = await cancelScreenHomeApi();
+  if (res.code === 200) {
+    message.success('已取消大屏首页！');
+    loadData();
+  } else {
+    message.error(res.msg || '取消失败');
+  }
 };
 
 onMounted(loadData);
@@ -246,6 +369,18 @@ onMounted(loadData);
   top: 6px;
 }
 
+.bs-card-type {
+  position: absolute;
+  right: 6px;
+  top: 32px;
+}
+
+.bs-card-home {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+}
+
 .bs-card-info {
   padding: 10px 12px;
 }
@@ -264,9 +399,70 @@ onMounted(loadData);
   color: rgba(0, 0, 0, 0.45);
 }
 
+.bs-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.bs-card-publish {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bs-card-publish.is-empty {
+  color: rgba(0, 0, 0, 0.3);
+}
+
+.bs-card-remark {
+  flex: 0 0 auto;
+  font-size: 14px;
+  line-height: 1;
+  color: #1677ff;
+  cursor: default;
+}
+
+.bs-card-remark.is-empty {
+  color: rgba(0, 0, 0, 0.25);
+}
+
 .bs-card-actions {
   margin-top: 8px;
   font-size: 13px;
+}
+
+/* 每项独立成行，整行不折行：避免「复制」等两字操作被挤成上下两个字 */
+.bs-card-actions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-height: 24px;
+  white-space: nowrap;
+}
+
+.bs-card-actions-row > * {
+  flex: 0 0 auto;
+}
+
+.bs-card-actions-row :deep(.ant-divider-vertical) {
+  margin: 0 6px;
+}
+
+.op-danger {
+  color: #ff4d4f;
+}
+
+.op-danger:hover {
+  color: #ff7875;
 }
 
 .op-disabled {

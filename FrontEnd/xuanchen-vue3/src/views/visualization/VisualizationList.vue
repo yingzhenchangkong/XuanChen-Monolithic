@@ -22,6 +22,28 @@
         </a>
       </a-popconfirm>
       <a-divider type="vertical"></a-divider>
+      <!-- 设为首页：仅已发布且非首页的大屏可设；首页大屏在状态列打标并可取消 -->
+      <a-popconfirm
+        v-if="record.status === 1 && Number(record.isHome) !== 1"
+        title="设为大屏首页？顶栏入口将跳转该屏，替换当前首页。"
+        placement="left"
+        @confirm="() => handleSetHome(record.id)"
+      >
+        <a>
+          <HomeOutlined /> 设为首页
+        </a>
+      </a-popconfirm>
+      <a-popconfirm
+        v-else-if="Number(record.isHome) === 1"
+        title="确定取消大屏首页吗？取消后顶栏入口将回退到大屏管理列表。"
+        placement="left"
+        @confirm="handleCancelHome"
+      >
+        <a>
+          <HomeOutlined /> 取消首页
+        </a>
+      </a-popconfirm>
+      <a-divider v-else type="vertical"></a-divider>
       <a @click="handleCopy(record)">
         <CopyOutlined /> 复制
       </a>
@@ -40,9 +62,17 @@
 
     <!-- 状态列 -->
     <template #bodyCell="{ column, record }">
-      <template v-if="column.dataIndex === 'status'">
+      <template v-if="column.dataIndex === 'screenType'">
+        <a-tag :color="screenTypeColor(record.screenType as number)">
+          {{ screenTypeText(record.screenType as number) }}
+        </a-tag>
+      </template>
+      <template v-else-if="column.dataIndex === 'status'">
         <a-tag :color="screenStatusColor(record.status as number)">
           {{ screenStatusText(record.status as number) }}
+        </a-tag>
+        <a-tag v-if="Number(record.isHome) === 1" color="geekblue">
+          <HomeOutlined /> 首页
         </a-tag>
       </template>
     </template>
@@ -58,14 +88,14 @@ import { h, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Modal, message } from 'ant-design-vue';
 import {
-  CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined,
+  CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined, HomeOutlined,
   PauseCircleOutlined, SendOutlined,
 } from '@ant-design/icons-vue';
 
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import Operation from './modal/Operation.vue';
-import { VisualizationApiUrl, copyScreenApi, publishScreenApi, unpublishScreenApi } from './visualization.api';
-import { columns, queryFormItems, queryParams, screenStatusColor, screenStatusText } from './visualization.data';
+import { VisualizationApiUrl, cancelScreenHomeApi, copyScreenApi, publishScreenApi, setScreenHomeApi, unpublishScreenApi } from './visualization.api';
+import { columns, queryFormItems, queryParams, screenStatusColor, screenStatusText, screenTypeColor, screenTypeText } from './visualization.data';
 
 const router = useRouter();
 const listRef = ref();
@@ -103,6 +133,29 @@ const handleUnpublish = async (id?: string) => {
     listRef.value?.loadData();
   } else {
     message.error(res.msg || '停用失败');
+  }
+};
+
+/** 设为大屏首页（全局唯一，后端事务内顶替旧首页） */
+const handleSetHome = async (id?: string) => {
+  if (!id) return;
+  const res = await setScreenHomeApi(id);
+  if (res.code === 200) {
+    message.success('已设为大屏首页！');
+    listRef.value?.loadData();
+  } else {
+    message.error(res.msg || '设置失败');
+  }
+};
+
+/** 取消大屏首页（清除全局标记，顶栏入口回退大屏管理列表） */
+const handleCancelHome = async () => {
+  const res = await cancelScreenHomeApi();
+  if (res.code === 200) {
+    message.success('已取消大屏首页！');
+    listRef.value?.loadData();
+  } else {
+    message.error(res.msg || '取消失败');
   }
 };
 

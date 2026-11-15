@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.xuanchen.common.constant.AuthConst;
 import com.xuanchen.common.constant.CommonConst;
 import com.xuanchen.common.constant.TipConst;
+import com.xuanchen.common.utils.UploadPathUtil;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.excel.FesodSheetListener;
 import com.xuanchen.common.service.IAuthServiceCommon;
@@ -623,7 +624,7 @@ public class SysAccountController {
         // 清理旧头像文件（路径必须落在配置的上传目录内，否则跳过）
         if (StringUtil.isNotEmpty(current.getAvatar())) {
             try {
-                Path oldFile = FileSecurityUtil.resolveUnderRoot(Paths.get(uploadPath), current.getAvatar());
+                Path oldFile = FileSecurityUtil.resolveUnderRoot(UploadPathUtil.resolve(uploadPath), current.getAvatar());
                 if (Files.isRegularFile(oldFile)) {
                     Files.deleteIfExists(oldFile);
                 }

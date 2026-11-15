@@ -1,0 +1,20 @@
+# ============================================================
+# 主库：MySQL 8（默认基线）
+# 激活：默认自动激活（boot application.yml 的 include 拼成 db-mysql）；切库只需 XC_DB_PROFILE=pg|dm
+# 🔴 勿再往 SPRING_PROFILES_ACTIVE 追加 db-*，否则会与 include 同时激活两份方言配置
+# 连接地址 / 账号 / 口令仍由 dev、prod profile 或环境变量提供，
+# 本文件不覆盖它们，避免破坏 prod 的 fail-fast 契约。
+# ============================================================
+xuanchen:
+  db:
+    vendor: mysql
+    strict: ${XC_DB_STRICT:false}
+    auto-detect-pagination: ${XC_DB_AUTO_DETECT_PAGINATION:true}
+
+spring:
+  datasource:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:com.mysql.cj.jdbc.Driver}
+    druid:
+      validation-query: SELECT 1
+      filters: stat,wall
+      pool-prepared-statements: true

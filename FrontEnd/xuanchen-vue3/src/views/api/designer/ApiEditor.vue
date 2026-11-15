@@ -15,6 +15,11 @@
       <div class="toolbar-right">
         <a-space :size="4">
           <a-button size="small" :loading="testing" @click="runTest">测试运行</a-button>
+          <a-button size="small" @click="openVersions">
+            <template #icon>
+              <HistoryOutlined />
+            </template>历史版本
+          </a-button>
           <a-button v-if="status !== 1" size="small" @click="handlePublish">
             <template #icon>
               <CheckCircleOutlined />
@@ -52,6 +57,31 @@
                 </a-form-item>
               </a-col>
             </a-row>
+            <a-row :gutter="12">
+              <a-col :span="8">
+                <a-form-item label="结果缓存（秒）" help="0=不缓存；仅对外分发调用生效，配置变更自动失效">
+                  <a-input-number v-model:value="cacheTtl" :min="0" :max="86400" style="width: 100%" placeholder="0" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="8">
+                <a-form-item label="失败告警用户" help="登录名，多个用英文逗号分隔；调用失败时站内实时提醒">
+                  <a-input v-model:value="alertUsers" placeholder="如 admin,zhangsan" :maxlength="500" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="8">
+                <a-form-item label="脱敏字段" help="逗号分隔字段路径，支持 a.b 嵌套；如 mobile,id_card">
+                  <a-input v-model:value="maskFields" placeholder="如 mobile,id_card" :maxlength="500" />
+                </a-form-item>
+              </a-col>
+            </a-row>
+            <a-row :gutter="12">
+              <a-col :span="24">
+                <a-form-item label="响应契约（JSON Schema 子集）"
+                  help="非空时每次调用按契约硬校验返回结构（顶层 type=object|array，支持 properties/required/items），不符合即失败">
+                  <a-textarea v-model:value="responseSchema" :rows="4" placeholder='{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"mobile":{"type":"string"}},"required":["id"]}}' />
+                </a-form-item>
+              </a-col>
+            </a-row>
           </a-form>
         </a-card>
 
@@ -70,9 +100,12 @@
               <template #overlay>
                 <a-menu @click="addStep">
                   <a-menu-item key="sql">SQL 查询（自己的数据库）</a-menu-item>
+                  <a-menu-item key="switch">条件路由（按结果走不同分支）</a-menu-item>
+                  <a-menu-item key="invoke">子流程（调用其他接口）</a-menu-item>
                   <a-menu-item key="http">HTTP 拉取（别人的 API）</a-menu-item>
                   <a-menu-item key="map">字段映射</a-menu-item>
-                  <a-menu-item key="save">采集落库</a-menu-item>
+                  <a-menu-item key="save">采集落库（api_data）</a-menu-item>
+                  <a-menu-item key="collect">库表直连（写入指定表）</a-menu-item>
                 </a-menu>
               </template>
             </a-dropdown>
@@ -109,6 +142,22 @@
         </a-card>
       </div>
     </div>
+
+    <!-- 历史版本弹窗 -->
+    <a-modal v-model:open="verOpen" title="历史版本（最多保留 50 条）" :footer="null" width="720px">
+      <a-table :data-source="versions" :columns="verColumns" row-key="id" size="small" :loading="verLoading"
+        :pagination="false">
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'versionNo'">v{{ (record as ApiVersionRecord).versionNo }}</template>
+          <template v-else-if="column.key === 'operation'">
+            <a-popconfirm title="回滚将覆盖当前步骤链/契约/脱敏/密钥（当前配置会先自动留快照），确定回滚吗？"
+              placement="left" @confirm="() => handleRollback(record as ApiVersionRecord)">
+              <a style="color:#faad14">回滚到此版</a>
+            </a-popconfirm>
+          </template>
+        </template>
+      </a-table>
+    </a-modal>
   </div>
 </template>
 
@@ -116,17 +165,19 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
-import { ArrowLeftOutlined, CheckCircleOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons-vue';
+import { ArrowLeftOutlined, CheckCircleOutlined, HistoryOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons-vue';
 
 import {
   getApiDetailApi,
+  getVersionListApi,
   publishApiApi,
+  rollbackVersionApi,
   saveApiApi,
   stopApiApi,
   testApiApi,
   getDatasourceListApi,
 } from '../designer.api';
-import type { ApiDatasourceRecord, ApiRecord, StepDefItem } from '../designer.api';
+import type { ApiDatasourceRecord, ApiRecord, ApiVersionRecord, StepDefItem } from '../designer.api';
 import ApiStepForm from './ApiStepForm.vue';
 
 interface StepDraft {
@@ -147,6 +198,17 @@ interface StepDraft {
   fieldsText: string;
   //save
   saveSource: string;
+  //collect（库表直连）
+  collectSource: string;
+  collectTable: string;
+  collectMode: string;
+  collectKeys: string;
+  //switch（条件路由）
+  switchExpr: string;
+  switchCasesText: string;
+  //invoke（子流程）
+  invokeApiCode: string;
+  invokeParamsText: string;
 }
 
 const route = useRoute();
@@ -157,6 +219,10 @@ const apiCode = ref('');
 const apiName = ref('');
 const apiKey = ref('');
 const remark = ref('');
+const cacheTtl = ref(0);
+const alertUsers = ref('');
+const responseSchema = ref('');
+const maskFields = ref('');
 const status = ref(0);
 const saving = ref(false);
 const testing = ref(false);
@@ -177,9 +243,9 @@ const exprHint = '{{步骤名.路径}}';
 const paramsHint = '{{params.xxx}}';
 
 const stepLabel = (t: StepDraft['type']) =>
-  ({ sql: 'SQL', http: 'HTTP', map: '映射', save: '落库' })[t];
+  ({ sql: 'SQL', http: 'HTTP', map: '映射', save: '落库', collect: '直连', switch: '路由', invoke: '子流程' })[t];
 const stepColor = (t: StepDraft['type']) =>
-  ({ sql: 'blue', http: 'purple', map: 'orange', save: 'green' })[t];
+  ({ sql: 'blue', http: 'purple', map: 'orange', save: 'green', collect: 'cyan', switch: 'volcano', invoke: 'geekblue' })[t];
 
 onMounted(async () => {
   try {
@@ -200,6 +266,10 @@ onMounted(async () => {
     apiName.value = api.apiName;
     apiKey.value = api.apiKey ?? '';
     remark.value = api.remark ?? '';
+    cacheTtl.value = api.cacheTtl ?? 0;
+    alertUsers.value = api.alertUsers ?? '';
+    responseSchema.value = api.responseSchema ?? '';
+    maskFields.value = api.maskFields ?? '';
     status.value = api.status;
     steps.value = parseStepsToDraft(api.steps ?? '[]');
   } catch {
@@ -233,6 +303,14 @@ function parseStepsToDraft(stepsJson: string): StepDraft[] {
       keepSource: false,
       fieldsText: '',
       saveSource: '',
+      collectSource: '',
+      collectTable: '',
+      collectMode: 'insert',
+      collectKeys: '',
+      switchExpr: '',
+      switchCasesText: '',
+      invokeApiCode: '',
+      invokeParamsText: '',
     };
     if (s.type === 'sql') {
       draft.datasource = cfg.datasource ? String(cfg.datasource) : '';
@@ -250,6 +328,18 @@ function parseStepsToDraft(stepsJson: string): StepDraft[] {
       draft.fieldsText = prettyJson(cfg.fields);
     } else if (s.type === 'save') {
       draft.saveSource = String(cfg.source ?? '');
+    } else if (s.type === 'collect') {
+      draft.collectSource = String(cfg.source ?? '');
+      draft.datasource = cfg.datasource ? String(cfg.datasource) : '';
+      draft.collectTable = String(cfg.table ?? '');
+      draft.collectMode = String(cfg.mode ?? 'insert').toLowerCase();
+      draft.collectKeys = String(cfg.keys ?? '');
+    } else if (s.type === 'switch') {
+      draft.switchExpr = String(cfg.expr ?? '');
+      draft.switchCasesText = prettyJson(cfg.cases);
+    } else if (s.type === 'invoke') {
+      draft.invokeApiCode = String(cfg.apiCode ?? '');
+      draft.invokeParamsText = prettyJson(cfg.params);
     }
     return draft;
   });
@@ -301,6 +391,40 @@ function buildStepsJson(): string {
       };
     } else if (s.type === 'save') {
       config = { source: s.saveSource };
+    } else if (s.type === 'collect') {
+      if (!s.collectTable.trim()) {
+        throw new Error(`步骤[${s.name}] 目标表名不能为空`);
+      }
+      config = {
+        source: s.collectSource,
+        table: s.collectTable.trim(),
+        mode: s.collectMode === 'upsert' ? 'upsert' : 'insert',
+        ...(s.collectMode === 'upsert' ? { keys: s.collectKeys.trim() } : {}),
+        ...(s.datasource ? { datasource: s.datasource } : {}),
+      };
+    } else if (s.type === 'switch') {
+      if (!s.switchExpr.trim()) {
+        throw new Error(`步骤[${s.name}] 路由表达式不能为空`);
+      }
+      const cases = parseJsonField(s.switchCasesText, `步骤[${s.name}] 分支`, null) as unknown;
+      if (!Array.isArray(cases) || cases.length === 0 || cases.length > 8) {
+        throw new Error(`步骤[${s.name}] 分支须为 1~8 个元素的 JSON 数组`);
+      }
+      for (const c of cases) {
+        if (!c || typeof c !== 'object' || !(c as Record<string, unknown>).when
+          || !Array.isArray((c as Record<string, unknown>).steps)) {
+          throw new Error(`步骤[${s.name}] 每个分支须含 when 与 steps 数组`);
+        }
+      }
+      config = { expr: s.switchExpr.trim(), cases };
+    } else if (s.type === 'invoke') {
+      if (!/^[a-zA-Z][a-zA-Z0-9_-]{1,63}$/.test(s.invokeApiCode.trim())) {
+        throw new Error(`步骤[${s.name}] 目标接口编码不合法`);
+      }
+      config = {
+        apiCode: s.invokeApiCode.trim(),
+        params: parseJsonField(s.invokeParamsText, `步骤[${s.name}] 入参`, {}),
+      };
     }
     return { type: s.type, name: s.name, config };
   });
@@ -323,9 +447,31 @@ const addStep = ({ key }: { key: string }) => {
     keepSource: false,
     fieldsText: '',
     saveSource: '',
+    collectSource: '',
+    collectTable: '',
+    collectMode: 'insert',
+    collectKeys: '',
+    switchExpr: '',
+    switchCasesText: '',
+    invokeApiCode: '',
+    invokeParamsText: '',
   };
   if (key === 'sql') base.sqlText = 'SELECT 1';
   if (key === 'save') base.saveSource = 'query';
+  if (key === 'collect') {
+    base.collectSource = 'query';
+    base.collectMode = 'insert';
+  }
+  if (key === 'switch') {
+    base.switchExpr = '{{query}}';
+    base.switchCasesText = JSON.stringify([
+      { when: 'default', steps: [] },
+    ]);
+  }
+  if (key === 'invoke') {
+    base.invokeApiCode = '';
+    base.invokeParamsText = '{}';
+  }
   steps.value.push(base);
 };
 
@@ -338,6 +484,48 @@ const moveStep = (idx: number, delta: number) => {
   if (target < 0 || target >= steps.value.length) return;
   const arr = steps.value;
   [arr[idx], arr[target]] = [arr[target], arr[idx]];
+};
+
+// ---------------- 历史版本 ----------------
+const verOpen = ref(false);
+const verLoading = ref(false);
+const versions = ref<ApiVersionRecord[]>([]);
+const verColumns = [
+  { title: '版本', key: 'versionNo', align: 'center' as const, width: 70 },
+  { title: '变更说明', dataIndex: 'remark', align: 'left' as const, ellipsis: true },
+  { title: '操作人', dataIndex: 'changeBy', align: 'center' as const, width: 100 },
+  { title: '操作时间', dataIndex: 'changeTime', align: 'center' as const, width: 170 },
+  { title: '操作', key: 'operation', align: 'center' as const, width: 110 },
+];
+
+const openVersions = async () => {
+  verOpen.value = true;
+  verLoading.value = true;
+  try {
+    const res = await getVersionListApi(apiId);
+    versions.value = res.code === 200 && res.data ? res.data : [];
+  } finally {
+    verLoading.value = false;
+  }
+};
+
+const handleRollback = async (record: ApiVersionRecord) => {
+  const res = await rollbackVersionApi(record.id);
+  if (res.code === 200) {
+    message.success('回滚成功，已重新加载配置');
+    verOpen.value = false;
+    const detailRes = await getApiDetailApi(apiId);
+    if (detailRes.code === 200 && detailRes.data) {
+      const api: ApiRecord = detailRes.data;
+      status.value = api.status;
+      steps.value = parseStepsToDraft(api.steps ?? '[]');
+      responseSchema.value = api.responseSchema ?? '';
+      maskFields.value = api.maskFields ?? '';
+      apiKey.value = api.apiKey ?? '';
+    }
+  } else {
+    message.error(res.msg || '回滚失败');
+  }
 };
 
 // ---------------- 保存 / 发布 / 测试 ----------------
@@ -355,7 +543,7 @@ const handleSave = async () => {
   }
   saving.value = true;
   try {
-    const res = await saveApiApi(apiId, apiCode.value.trim(), apiName.value.trim(), apiKey.value.trim(), stepsJson, remark.value);
+    const res = await saveApiApi(apiId, apiCode.value.trim(), apiName.value.trim(), apiKey.value.trim(), stepsJson, remark.value, cacheTtl.value ?? 0, alertUsers.value.trim(), responseSchema.value.trim(), maskFields.value.trim());
     if (res.code === 200) {
       message.success('保存成功！');
       status.value = 0;

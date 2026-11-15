@@ -1,6 +1,7 @@
 package com.xuanchen.visualization.visscreen.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.xuanchen.visualization.visscreen.entity.VisDataset;
@@ -57,6 +58,7 @@ public class VisScreenServiceImpl extends ServiceImpl<VisScreenMapper, VisScreen
         copy.setScreenName(newName);
         copy.setConfigJson(source.getConfigJson());
         copy.setThumbnail(source.getThumbnail());
+        copy.setScreenType(source.getScreenType());
         copy.setStatus(0);
         copy.setRemark(source.getRemark());
         copy.setCreateBy(userName);
@@ -78,5 +80,26 @@ public class VisScreenServiceImpl extends ServiceImpl<VisScreenMapper, VisScreen
             visDatasetMapper.insert(item);
         }
         return copy.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void setHome(String id) {
+        VisScreen screen = this.getById(id);
+        if (screen == null) {
+            throw new BusinessException(400, "大屏不存在或已被删除！");
+        }
+        // 全局仅一张首页：事务内先清旧标记，再标记新首页
+        this.update(new UpdateWrapper<VisScreen>().eq("is_home", 1).set("is_home", 0));
+        VisScreen update = new VisScreen();
+        update.setId(id);
+        update.setIsHome(1);
+        this.updateById(update);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancelHome() {
+        this.update(new UpdateWrapper<VisScreen>().eq("is_home", 1).set("is_home", 0));
     }
 }

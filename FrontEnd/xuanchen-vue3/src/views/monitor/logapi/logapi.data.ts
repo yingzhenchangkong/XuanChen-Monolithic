@@ -29,6 +29,7 @@ export const queryFormItems = reactive([
       { label: '手动调用', value: 1 },
       { label: '定时采集', value: 2 },
       { label: '测试运行', value: 3 },
+      { label: '边缘推送', value: 4 },
     ] as SelectOption[],
   },
   {
@@ -69,6 +70,14 @@ export const columns = [
     dataIndex: 'apiName',
     align: 'left',
     width: 220,
+  },
+  {
+    title: '调用方',
+    dataIndex: 'appKey',
+    align: 'center',
+    width: 140,
+    ellipsis: true,
+    customRender: ({ value }: { value: string }) => value || '站内',
   },
   {
     title: '触发方式',

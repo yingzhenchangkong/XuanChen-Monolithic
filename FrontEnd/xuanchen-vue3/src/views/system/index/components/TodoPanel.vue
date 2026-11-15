@@ -1,7 +1,20 @@
 <template>
-  <a-card :bordered="false" title="我的待办">
+  <a-card :bordered="false">
+    <template #title>
+      <div class="panel-head">
+        <span class="panel-icon" style="color: #0f6e56; background-color: #e1f5ee;">
+          <CarryOutOutlined />
+        </span>
+        <span class="panel-name">我的待办</span>
+        <span class="panel-count" style="color: #0f6e56;">{{ count ?? 0 }}</span>
+      </div>
+    </template>
     <template #extra>
       <a-space>
+        <a-button type="link" size="small" @click="goToList">
+          查看全部
+          <ArrowRightOutlined />
+        </a-button>
         <a-button type="link" size="small" @click="emit('refresh')">
           <ReloadOutlined />
           刷新
@@ -15,15 +28,23 @@
     <a-empty v-if="!todos?.length" description="暂无待办，点右上角新增" :image-style="{ height: '48px' }" />
     <div v-else class="todo-list">
       <div v-for="todo in todos" :key="todo.id" class="todo-item">
-        <a-tag :color="priorityColor(todo.priority)" class="priority-tag">{{ priorityText(todo.priority) }}</a-tag>
+        <!-- 左侧标签竖排：待办类型在上、优先级在下（历史数据无类型时显示占位符，保持两行对齐） -->
+        <div class="todo-tags">
+          <a-tag :color="todoTypeColor(todo.todoType)" class="type-tag">{{ todoTypeText(todo.todoType) }}</a-tag>
+          <a-tag :color="priorityColor(todo.priority)" class="priority-tag">{{ priorityText(todo.priority) }}</a-tag>
+        </div>
         <div class="todo-main">
           <div class="todo-title" :title="todo.title">{{ todo.title }}</div>
           <div class="todo-meta">
-            <span v-if="todo.dueDate">截止：{{ todo.dueDate }}</span>
+            <template v-if="todo.dueDate">
+              <span :class="{ 'overdue-text': todo.overdue }">截止：{{ todo.dueDate }}</span>
+              <a-tag v-if="todo.overdue" color="red" class="overdue-tag">已逾期</a-tag>
+            </template>
             <span v-else>创建：{{ todo.createTime }}</span>
           </div>
         </div>
-        <a-space :size="0">
+        <!-- 右侧操作竖排：完成 / 编辑 / 删除 -->
+        <div class="todo-actions">
           <a-tooltip title="完成">
             <a-button type="text" size="small" style="color: #52c41a;" @click="handleFinish(todo)">
               <CheckCircleOutlined />
@@ -39,17 +60,17 @@
               <DeleteOutlined />
             </a-button>
           </a-popconfirm>
-        </a-space>
+        </div>
       </div>
     </div>
 
     <XCModal v-model:open="modalOpen" :title="editingId ? '编辑待办' : '新增待办'" :width="480" ok-text="保存" cancel-text="取消" @ok="handleSave">
       <a-form ref="formRef" :model="form" :rules="rules" :label-col="{ span: 5 }" :wrapper-col="{ span: 17 }">
-        <a-form-item label="标题" name="title">
-          <a-input v-model:value="form.title" placeholder="请输入待办标题" :maxlength="200" allow-clear />
+        <a-form-item label="待办类型" name="todoType">
+          <a-select v-model:value="form.todoType" :options="todoTypeOptions" placeholder="请选择待办类型" />
         </a-form-item>
-        <a-form-item label="内容" name="content">
-          <a-textarea v-model:value="form.content" placeholder="请输入待办内容（选填）" :maxlength="1000" :rows="3" />
+        <a-form-item label="待办事项" name="title">
+          <a-textarea v-model:value="form.title" placeholder="请输入待办事项" :rows="2" :maxlength="200" allow-clear />
         </a-form-item>
         <a-form-item label="优先级" name="priority">
           <a-radio-group v-model:value="form.priority">
@@ -60,6 +81,7 @@
           <a-date-picker
             v-model:value="form.dueDate"
             show-time
+            format="YYYY-MM-DD HH:mm:ss"
             value-format="YYYY-MM-DD HH:mm:ss"
             placeholder="请选择截止时间（选填）"
             style="width: 100%;"
@@ -72,20 +94,30 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import type { FormInstance, Rule } from 'ant-design-vue/es/form';
 import XCModal from '@/components/xuanchen/XCModal.vue';
 import { addTodoApi, deleteTodoApi, editTodoApi, finishTodoApi } from '../index.api';
 import { priorityColor, priorityText, TODO_PRIORITY_OPTIONS } from '../index.data';
+import { todoTypeColor, todoTypeText, todoTypeOptions, loadTodoTypeOptions } from '@/views/system/todo/todo.data';
 import type { DashboardTodo, TodoSaveParams } from '../index.types';
 
 defineProps<{
   todos?: DashboardTodo[];
+  /** 未完成总数（合并自指标卡） */
+  count?: number;
 }>();
 
 const emit = defineEmits<{
   (e: 'refresh'): void;
 }>();
+
+const router = useRouter();
+
+const goToList = () => {
+  router.push('/todo');
+};
 
 const modalOpen = ref(false);
 const submitting = ref(false);
@@ -94,30 +126,32 @@ const formRef = ref<FormInstance | null>(null);
 
 const defaultForm = () => ({
   title: '',
-  content: '',
+  todoType: 'personal',
   priority: 2,
   dueDate: '',
 });
 const form = reactive(defaultForm());
 
 const rules: Record<string, Rule[]> = {
-  title: [{ required: true, whitespace: true, message: '请输入待办标题', trigger: 'blur' }],
+  todoType: [{ required: true, whitespace: true, message: '请选择待办类型', trigger: 'change' }],
+  title: [{ required: true, whitespace: true, message: '请输入待办事项', trigger: 'blur' }],
 };
 
 const openAdd = () => {
   editingId.value = null;
   Object.assign(form, defaultForm());
   formRef.value?.resetFields();
+  void loadTodoTypeOptions();
   modalOpen.value = true;
 };
 
 const openEdit = (todo: DashboardTodo) => {
+  formRef.value?.resetFields();
   editingId.value = todo.id;
   form.title = todo.title;
-  form.content = '';
+  form.todoType = todo.todoType ?? '';
   form.priority = todo.priority ?? 2;
   form.dueDate = todo.dueDate ?? '';
-  formRef.value?.resetFields();
   modalOpen.value = true;
 };
 
@@ -132,7 +166,7 @@ const handleSave = async () => {
   try {
     const params: TodoSaveParams = {
       title: form.title.trim(),
-      content: form.content?.trim() || null,
+      todoType: form.todoType,
       priority: form.priority,
       dueDate: form.dueDate || null,
     };
@@ -173,6 +207,32 @@ const handleDelete = async (todo: DashboardTodo) => {
 </script>
 
 <style lang="scss" scoped>
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.panel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.panel-name {
+  font-size: 15px;
+}
+
+.panel-count {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .todo-list {
   display: flex;
   flex-direction: column;
@@ -190,9 +250,41 @@ const handleDelete = async (todo: DashboardTodo) => {
   }
 }
 
-.priority-tag {
+/* 待办类型在上、优先级在下：竖排两行，腾出横向空间给标题 */
+.todo-tags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   flex-shrink: 0;
-  margin-inline-end: 0;
+  gap: 2px;
+}
+
+.priority-tag,
+.type-tag {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* 完成 / 编辑 / 删除竖排，按钮压成紧凑图标条，避免行高被撑得过高 */
+.todo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  :deep(.ant-btn) {
+    width: 22px;
+    height: 20px;
+    min-width: 22px;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1;
+  }
 }
 
 .todo-main {
@@ -211,5 +303,17 @@ const handleDelete = async (todo: DashboardTodo) => {
   margin-top: 2px;
   color: rgba(0, 0, 0, 0.45);
   font-size: 12px;
+
+  .overdue-text {
+    color: #ff4d4f;
+  }
+
+  .overdue-tag {
+    margin-inline-end: 0;
+    margin-left: 6px;
+    padding: 0 4px;
+    font-size: 11px;
+    line-height: 16px;
+  }
 }
 </style>

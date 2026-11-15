@@ -33,14 +33,24 @@ public class DashboardTodoVO implements Serializable {
     private Integer priority;
 
     /**
+     * 待办类型（字典 todo_type，空=未分类）
+     */
+    private String todoType;
+
+    /**
      * 截止时间
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm", timezone = "GMT+8")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime dueDate;
 
     /**
      * 创建时间
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm", timezone = "GMT+8")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime createTime;
+
+    /**
+     * 是否已逾期（SQL 派生：未完成且截止时间早于当前时间）
+     */
+    private Boolean overdue;
 }

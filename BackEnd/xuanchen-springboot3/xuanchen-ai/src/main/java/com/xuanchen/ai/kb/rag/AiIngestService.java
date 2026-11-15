@@ -116,9 +116,17 @@ public class AiIngestService {
                     .put("kb_id", doc.getKbId())
                     .put("doc_id", doc.getId())
                     .put("file_name", doc.getFileName() == null ? "" : doc.getFileName());
-            // 3、递归分块（段落+句子边界，中文友好）
-            List<TextSegment> segments = DocumentSplitters.recursive(
-                    aiProperties.getRag().getChunkSize(), aiProperties.getRag().getChunkOverlap()).split(document);
+            // 3、分块：Markdown 走结构感知切分（标题路径前缀 + 整块切分），
+            // 其余格式走通用递归切分（段落+句子边界，中文友好）
+            String fileName = doc.getFileName() == null ? "" : doc.getFileName().toLowerCase();
+            List<TextSegment> segments;
+            if (fileName.endsWith(".md") || fileName.endsWith(".markdown")) {
+                segments = MdChunkSplitter.split(document,
+                        aiProperties.getRag().getChunkSize(), aiProperties.getRag().getChunkOverlap());
+            } else {
+                segments = DocumentSplitters.recursive(
+                        aiProperties.getRag().getChunkSize(), aiProperties.getRag().getChunkOverlap()).split(document);
+            }
             if (segments.isEmpty()) {
                 throw new IllegalStateException("未解析出任何文本内容（可能是纯图片扫描件）");
             }

@@ -40,7 +40,7 @@ public class BpmNode implements Serializable {
     private String nodeName;
 
     /**
-     * 节点类型（1用户任务 2开始 3结束 4排他网关）
+     * 节点类型（1用户任务 2开始 3结束 4排他网关 5抄送 6并行网关 7服务节点）
      */
     private Integer nodeType;
 

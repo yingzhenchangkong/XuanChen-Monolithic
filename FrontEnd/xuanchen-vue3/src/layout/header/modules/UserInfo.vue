@@ -1,6 +1,6 @@
 <template>
   <a-dropdown :trigger="['click']">
-    <a-avatar class="avatar" :src="getImageView(avatarPath)">
+    <a-avatar class="avatar" :size="28" :src="getImageView(avatarPath)">
       <template #icon>
         <UserOutlined />
       </template>
@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import router from '@/router';
+import router, { clearDynamicRoutes } from '@/router';
 import { message } from 'ant-design-vue';
 import { postAction } from '@/utils/httpAction';
 import { useMenuStore, useAuthStore, useWebSocketStore, useTabsStore } from '@/stores';
@@ -80,18 +80,26 @@ const logout = async () => {
     // 重置为"未加载"语义（undefined）而非空数组：空数组会被路由守卫误判为"菜单已加载"，
     // 导致下次登录不再拉取授权菜单；移除动态路由可避免浏览器后退访问旧会话页面
     useMenuStore().setMenuList(undefined);
-    if (router.hasRoute('parent')) {
-      router.removeRoute('parent');
-    }
+    // 统一走 clearDynamicRoutes：删动态路由根的同时放回 '/' 占位路由（同名机制），
+    // 避免后续任何对 '/' 的解析打 R0004 告警
+    clearDynamicRoutes();
   }
 };
 </script>
 
 <style scoped>
 .avatar {
-  float: right;
-  margin-right: 20px;
-  margin-top: 16px;
   cursor: pointer;
+  /* antdv Avatar 默认靠 line-height 文本机制居中，SVG 图标按基线对齐会轻微偏心；
+     改为 flex 几何居中保证图标在圆内绝对居中 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.avatar :deep(.anticon) {
+  font-size: 14px;
+  line-height: 1;
 }
 </style>

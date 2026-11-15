@@ -10,6 +10,7 @@ import com.xuanchen.auth.auth.service.IAuthService;
 import com.xuanchen.auth.service.MailSendService;
 import com.xuanchen.auth.utils.JwtUtil;
 import com.xuanchen.auth.utils.PasswordCodec;
+import com.xuanchen.common.cache.service.ConfigCacheService;
 import com.xuanchen.common.constant.AuthConst;
 import com.xuanchen.common.constant.CommonConst;
 import com.xuanchen.common.server.WebSocketServer;
@@ -42,6 +43,7 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
     private final RedisUtil redisUtil;
     private final PasswordCodec passwordCodec;
     private final MailSendService mailSendService;
+    private final ConfigCacheService configCacheService;
 
     /**
      * 邮箱验证码随机数生成器（线程内安全：SecureRandom 多线程共享安全）
@@ -73,7 +75,9 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
 
     @Override
     public String getConfigValueByKey(String configKey) {
-        return authMapper.getConfigValueByKey(configKey);
+        // 走 sys_config 本地快照（启动预热 + 版本号广播），等价于原 SQL 的
+        // del_flag = 0 AND status = 1 语义；缓存关闭或 Redis 故障时自动降级查库。
+        return configCacheService.getEffectiveValue(configKey);
     }
 
     @Override

@@ -43,8 +43,10 @@
             a.email,
             a.avatar,
             a.pwd_reset_required AS pwdResetRequired,
-            CAST(a.status AS SIGNED) AS status,
-            CAST(a.del_flag AS SIGNED) AS delFlag
+            <choose>
+              <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">CAST(a.status AS SIGNED) AS status, CAST(a.del_flag AS SIGNED) AS delFlag</when>
+              <otherwise>CAST(a.status AS INTEGER) AS status, CAST(a.del_flag AS INTEGER) AS delFlag</otherwise>
+            </choose>
         FROM sys_account a
         WHERE a.user_name = #{userName} AND a.del_flag = 0
         LIMIT 1

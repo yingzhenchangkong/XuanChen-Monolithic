@@ -55,6 +55,14 @@ public interface AuthConst {
      */
     String PREFIX_CAPTCHA_TOKEN = "PREFIX_CAPTCHA_TOKEN_";
     /**
+     * 滑块验证码缺口偏移量：Redis 键前缀（按 captchaId），值为缺口 X 偏移像素，300 秒过期
+     */
+    String PREFIX_CAPTCHA_OFFSET = "captcha:";
+    /**
+     * 滑块验证码校验频次限制：Redis 键前缀（按来源 IP），固定窗口计数，60 秒窗口
+     */
+    String PREFIX_CAPTCHA_LIMIT = "captcha:limit:";
+    /**
      * 系统参数：验证码开关（sys_config.config_key）
      */
     String CONFIG_CAPTCHA_ENABLED = "captchaEnabled";

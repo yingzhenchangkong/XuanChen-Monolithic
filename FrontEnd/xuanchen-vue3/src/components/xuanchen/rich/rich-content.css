@@ -1,0 +1,376 @@
+/* 统一富文本：编辑态与阅读态共用，避免 Quill snow.css 只在发布页局部引入导致详情丢样式 */
+.xc-rich-editor {
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+.xc-rich-editor:focus-within {
+  border-color: #4096ff;
+  box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1);
+}
+.xc-rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e5e5e5;
+  background: #fafafa;
+}
+/* 组间细分隔线，参考 DMS TiptapEditor 的 toolbar-divider */
+.xc-tool-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: #e5e5e5;
+}
+.xc-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 30px;
+  height: 30px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(0, 0, 0, 0.85);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+/* 图标按钮统一字重与大小，避免 20 个图标各自继承不同尺寸 */
+.xc-tool-btn .anticon,
+.xc-tool-color .anticon {
+  font-size: 15px;
+}
+.xc-tool-btn:hover:not(:disabled) {
+  background: #e8e8e8;
+}
+/* 撤销/重做/清除格式：无可操作内容时置灰且不可点，可用时恢复原色 */
+.xc-tool-btn:disabled {
+  color: rgba(0, 0, 0, 0.25);
+  cursor: not-allowed;
+}
+.xc-tool-btn.is-active {
+  background: #e6f4ff;
+  color: #1677ff;
+}
+/* 颜色按钮改为下拉触发的 button，显式清掉 button 默认边框/背景 */
+.xc-tool-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: rgba(0, 0, 0, 0.85);
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+.xc-tool-color:hover { background: #e8e8e8; }
+/* 图标下方的当前色条：--color-bar 由模板按选区实际颜色绑定，纯展示 */
+.xc-tool-color::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--color-bar, #000);
+  pointer-events: none;
+}
+/* 颜色色板浮层：去掉 antd Dropdown 自带样式，由面板自己绘制（浅色主题） */
+.xc-color-dropdown {
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  /* 「其他颜色」取色器溢出到浮层右侧，不能被容器裁剪 */
+  overflow: visible !important;
+}
+.xc-color-dropdown .ant-dropdown-menu {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible !important;
+}
+.xc-color-panel {
+  position: relative;
+  box-sizing: border-box;
+  width: 290px;
+  padding: 10px 11px 8px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  color: rgba(0, 0, 0, 0.85);
+  font-size: 12px;
+  user-select: none;
+}
+/* 推荐色行：紧跟「主题颜色」标题，与下方 5 档主题色网格空出一点距离以区分两组 */
+.xc-color-grid-recommend { margin-bottom: 8px; }
+.xc-color-auto {
+  display: flex;
+  /* 面板首个元素，顶部留白由 .xc-color-panel 的 padding 负责 */
+  margin-top: 0;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  background: #fafafa;
+  color: rgba(0, 0, 0, 0.85);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.xc-color-auto:hover { background: #f0f0f0; }
+.xc-color-auto.is-active { border-color: #1677ff; background: #e6f4ff; }
+.xc-color-auto-swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 2px;
+  background: #000;
+}
+/* 「无填充」：白底 + 红色斜线，用于背景色的「自动」 */
+.xc-color-auto-swatch.is-none {
+  background: #fff linear-gradient(45deg, transparent 44%, #e02020 44%, #e02020 56%, transparent 56%);
+}
+.xc-color-label {
+  margin: 10px 0 6px;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+.xc-color-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+}
+/* 浅色主题下白 / 浅色色块必须留边框才看得见 */
+.xc-color-swatch {
+  position: relative;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 2px;
+  cursor: pointer;
+}
+/* 白底下原来的白色 hover 框不可见，改深色描边；选中态仍用蓝框区分 */
+.xc-color-swatch:hover {
+  z-index: 1;
+  outline: 2px solid rgba(0, 0, 0, 0.55);
+  outline-offset: 1px;
+}
+.xc-color-swatch.is-active {
+  z-index: 2;
+  outline: 2px solid #1677ff;
+  outline-offset: 1px;
+}
+.xc-color-custom {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+  padding: 6px 8px 0;
+  border: none;
+  border-top: 1px solid #e5e5e5;
+  background: transparent;
+  color: rgba(0, 0, 0, 0.65);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.xc-color-custom:hover,
+.xc-color-custom.is-active { color: #1677ff; }
+
+/* 「其他颜色」自绘 HSV 取色器：绝对定位在色板右侧，不依赖浏览器原生取色弹窗 */
+.xc-color-picker {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  z-index: 2;
+  box-sizing: border-box;
+  width: 220px;
+  padding: 10px 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  color: rgba(0, 0, 0, 0.85);
+  font-size: 12px;
+  user-select: none;
+}
+/* 右侧空间不足时翻到左侧 */
+.xc-color-picker.is-flip {
+  left: auto;
+  right: calc(100% + 8px);
+}
+.xc-color-picker-title { margin-bottom: 8px; color: rgba(0, 0, 0, 0.45); }
+.xc-color-sv {
+  position: relative;
+  height: 132px;
+  border: 1px solid #d9d9d9;
+  border-radius: 3px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.xc-color-sv-cursor {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.xc-color-hue {
+  position: relative;
+  height: 12px;
+  margin-top: 10px;
+  border: 1px solid #d9d9d9;
+  border-radius: 3px;
+  cursor: pointer;
+  touch-action: none;
+  background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
+}
+.xc-color-hue-cursor {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 16px;
+  margin-left: -3px;
+  border: 2px solid #fff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.xc-color-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.xc-color-picker-preview {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 3px;
+}
+.xc-color-picker-hex {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid #d9d9d9;
+  border-radius: 3px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.85);
+  font-family: monospace;
+  font-size: 12px;
+  outline: none;
+}
+.xc-color-picker-hex:focus { border-color: #1677ff; }
+.xc-color-picker-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #e5e5e5;
+}
+.xc-color-picker-actions button {
+  padding: 2px 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.85);
+  font-size: 12px;
+  cursor: pointer;
+}
+.xc-color-picker-actions button:hover { background: #f0f0f0; color: #1677ff; }
+.xc-color-picker-actions button.is-primary {
+  border-color: #1677ff;
+  background: #1677ff;
+  color: #fff;
+}
+.xc-color-picker-actions button.is-primary:hover { background: #4096ff; }
+
+.xc-rich-file { display: none; }
+.xc-rich-editor .tiptap {
+  min-height: 420px;
+  padding: 12px 16px;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #333;
+  word-break: break-word;
+}
+.xc-rich-footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-top: 1px solid #f0f0f0;
+  color: #999;
+  font-size: 12px;
+}
+.xc-rich-editor .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #bbb;
+  pointer-events: none;
+}
+.xc-rich-editor .tiptap p,
+.xc-rich-view p { margin: 0 0 8px; }
+.xc-rich-editor .tiptap h1,
+.xc-rich-view h1 { font-size: 26px; margin: 16px 0 8px; }
+.xc-rich-editor .tiptap h2,
+.xc-rich-view h2 { font-size: 22px; margin: 14px 0 8px; }
+.xc-rich-editor .tiptap h3,
+.xc-rich-view h3 { font-size: 18px; margin: 12px 0 8px; }
+.xc-rich-editor .tiptap h4,
+.xc-rich-view h4 { font-size: 16px; margin: 12px 0 8px; }
+.xc-rich-editor .tiptap h5,
+.xc-rich-view h5 { font-size: 14px; margin: 10px 0 6px; }
+.xc-rich-editor .tiptap h6,
+.xc-rich-view h6 { font-size: 13px; margin: 10px 0 6px; color: #666; }
+.xc-rich-editor .tiptap ul,
+.xc-rich-editor .tiptap ol,
+.xc-rich-view ul,
+.xc-rich-view ol { padding-left: 24px; margin: 0 0 8px; }
+.xc-rich-editor .tiptap blockquote,
+.xc-rich-view blockquote {
+  margin: 0 0 8px;
+  padding: 4px 12px;
+  border-left: 3px solid #d9d9d9;
+  color: #666;
+}
+.xc-rich-editor .tiptap pre,
+.xc-rich-view pre {
+  padding: 10px 12px;
+  background: #f6f8fa;
+  border-radius: 4px;
+  overflow-x: auto;
+}
+.xc-rich-editor .tiptap code,
+.xc-rich-view code { background: #f6f8fa; padding: 1px 4px; border-radius: 3px; }
+.xc-rich-editor .tiptap hr,
+.xc-rich-view hr { border: none; border-top: 1px solid #e5e5e5; margin: 12px 0; }
+.xc-rich-editor .tiptap img,
+.xc-rich-view img { max-width: 100%; height: auto; }
+.xc-rich-editor .tiptap a,
+.xc-rich-view a { color: #1677ff; }
+.xc-rich-view { font-size: 14px; line-height: 1.8; color: #333; word-break: break-word; }

@@ -48,13 +48,24 @@ public class RedisUtil {
     }
 
     /**
-     * 获取缓存
+     * 获取缓存。
+     * 异常保护：Redis 故障时返回 null 而非抛出，调用方按「缓存未命中」降级回源，
+     * 避免登录/鉴权等强依赖链路直接 500。注意返回 null 与「键不存在」不可区分，
+     * 需要区分的场景（如会话校验 fail-close）由调用方自行决定语义。
      *
-     * @param key
-     * @return 值
+     * @param key 键
+     * @return 值；键不存在或 Redis 异常均返回 null
      */
     public Object get(String key) {
-        return key == null ? null : stringRedisTemplate.opsForValue().get(key);
+        if (key == null) {
+            return null;
+        }
+        try {
+            return stringRedisTemplate.opsForValue().get(key);
+        } catch (Exception ex) {
+            log.error("Redis读取缓存失败, key:{}", key, ex);
+            return null;
+        }
     }
 
     /**
@@ -97,17 +108,43 @@ public class RedisUtil {
     }
 
     /**
-     * 删除缓存
+     * 删除缓存。
+     * 异常保护：删除失败仅记日志，业务写操作（库已提交）不能因缓存清理失败而回滚。
      *
      * @param key 可以传一个值或多个
      */
     public void del(String... key) {
         if (key != null && key.length > 0) {
-            if (key.length == 1) {
-                stringRedisTemplate.delete(key[0]);
-            } else {
-                stringRedisTemplate.delete(Arrays.asList(key));
+            try {
+                if (key.length == 1) {
+                    stringRedisTemplate.delete(key[0]);
+                } else {
+                    stringRedisTemplate.delete(Arrays.asList(key));
+                }
+            } catch (Exception ex) {
+                log.error("Redis删除缓存失败, keys:{}", Arrays.toString(key), ex);
             }
+        }
+    }
+
+    /**
+     * 原子性 setIfAbsent（分布式锁 / 防重放 nonce 占位）。
+     * 仅当键不存在时写入并设置过期时间，返回是否写入成功。
+     * 注意：Redis 异常时返回 false（获取锁语义下视为"未抢到"，fail-safe）。
+     *
+     * @param key     键
+     * @param value   值
+     * @param seconds 过期秒数（>0）
+     * @return true=写入成功（原先不存在）false=键已存在或 Redis 异常
+     */
+    public boolean setIfAbsent(String key, String value, long seconds) {
+        try {
+            Boolean ok = stringRedisTemplate.opsForValue()
+                    .setIfAbsent(key, value, seconds, TimeUnit.SECONDS);
+            return Boolean.TRUE.equals(ok);
+        } catch (Exception ex) {
+            log.error("Redis setIfAbsent 失败, key:{}, seconds:{}", key, seconds, ex);
+            return false;
         }
     }
 

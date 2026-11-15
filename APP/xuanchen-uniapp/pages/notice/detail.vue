@@ -11,10 +11,10 @@
 		</view>
 
 		<view class="detail-content" v-if="notice">
-			<rich-text :nodes="notice.content || '暂无内容'" />
+			<rich-text :nodes="richNodes" />
 		</view>
 
-		<view class="detail-actions" v-if="notice && notice.readStatus !== 1">
+		<view class="detail-actions" v-if="notice && readStatus !== 1">
 			<button class="action-btn" @click="handleMarkRead">标记为已读</button>
 		</view>
 
@@ -27,41 +27,70 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { getAction } from '@/utils/http'
 import { useNoticeStore } from '@/stores/notice'
 import EmptyState from '@/components/empty-state.vue'
 
 const noticeStore = useNoticeStore()
-
 const notice = ref(null)
 const loading = ref(true)
+const readStatus = ref(0)
+const noticeStatusId = ref('')
+
+/** 服务端派生的 nodes 与 APP rich-text 一一对应；旧数据回退到净化 HTML / 纯文本 */
+const richNodes = computed(() => {
+	const n = notice.value
+	if (!n) return '暂无内容'
+	if (Array.isArray(n.nodes) && n.nodes.length) return n.nodes
+	return n.html || n.text || '暂无内容'
+})
 
 onMounted(async () => {
 	const pages = getCurrentPages()
 	const page = pages[pages.length - 1]
 	const id = page.options?.id
+	noticeStatusId.value = page.options?.nsid || ''
 	if (!id) {
 		loading.value = false
 		return
 	}
-	try {
-		const res = await getAction('/system/notice/listUser', { id, current: 1, size: 1 })
-		if (res.code === 200 && res.data?.records?.length > 0) {
-			notice.value = res.data.records[0]
-		} else {
-			const cached = noticeStore.noticeList.find(n => n.id === id || n.id == id)
-			if (cached) notice.value = cached
+	const cached = noticeStore.noticeList.find(n => n.id === id || n.id == id)
+	if (cached) {
+		readStatus.value = cached.readStatus ?? 0
+		noticeStatusId.value = noticeStatusId.value || cached.noticeStatusId || ''
+	}
+	const fallback = () => {
+		if (cached) {
+			notice.value = {
+				title: cached.title,
+				createTime: cached.createTime,
+				noticeType: cached.noticeType,
+				html: '',
+				text: cached.contentText,
+				nodes: []
+			}
 		}
-	} catch {} finally {
+	}
+	try {
+		// 列表接口不再回 HTML 全文，正文改走带归属校验的详情接口
+		const res = await getAction('/system/notice/detail', { id })
+		if (res.code === 200 && res.data) {
+			notice.value = { ...res.data, noticeType: cached?.noticeType }
+		} else {
+			fallback()
+		}
+	} catch {
+		fallback()
+	} finally {
 		loading.value = false
 	}
 })
 
 async function handleMarkRead() {
-	if (!notice.value) return
-	await noticeStore.markAsRead(notice.value.id)
-	notice.value.readStatus = 1
+	if (!noticeStatusId.value) return
+	await noticeStore.markAsRead(noticeStatusId.value)
+	readStatus.value = 1
 	uni.showToast({ title: '已标记为已读', icon: 'success' })
 }
 </script>

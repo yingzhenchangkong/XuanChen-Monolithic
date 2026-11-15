@@ -4,8 +4,13 @@ spring:
   profiles:
     # 默认本地开发；生产部署通过环境变量 SPRING_PROFILES_ACTIVE=prod 切换。
     # common=公共配置；ai=xuanchen-ai 模块自带配置（application-ai.yml，配置归属跟随模块）
+    # db-* = 主库方言配置（application-db-{mysql,pg,dm}.yml，配置归属跟随 common）。
+    # 默认 db-mysql；切库只改 XC_DB_PROFILE=pg|dm，并同时设置
+    #   SPRING_DATASOURCE_URL / USERNAME / PASSWORD（达梦交付包还需 -Pdb-dm 打驱动）。
+    # 🔴 不要再往 SPRING_PROFILES_ACTIVE 里追加 db-*，否则会与 include 里的
+    #    db-${XC_DB_PROFILE} 同时激活两份方言配置，优先级由顺序决定、行为不确定。
     active: ${SPRING_PROFILES_ACTIVE:dev}
-    include: common, ai
+    include: common, ai, job, db-${XC_DB_PROFILE:mysql}
 xuanchen:
   sys:
     # 统一数据源口令 AES 密钥：生产必须通过环境变量 XC_SYS_ENCRYPT_KEY 覆盖（16/24/32 字节）。
@@ -18,10 +23,15 @@ xuanchen:
   api:
     # 匿名分发接口 /open/api/{code} 每分钟调用上限（按接口编码计数，0=不限）
     invoke-rate-limit: ${XC_API_INVOKE_RATE_LIMIT:120}
+    # 定时采集 / 采集任务两个扫描器的总开关；单轮执行另有 Redis 分布式锁保证多实例只跑一份
+    scheduler-enabled: ${XUANCHEN_API_SCHEDULER_ENABLED:true}
   path:
-    #文件上传根目录：默认应用工作目录下的 upFiles（不依赖运行盘根目录写权限，换机器/容器可用）；
-    #生产环境用环境变量 XUANCHEN_UPLOAD_PATH 显式指定（如挂载卷 /data/upFiles）
-    upload: ${XUANCHEN_UPLOAD_PATH:${user.dir}/upFiles}
+    #文件上传根目录，单配置项三种写法（UploadPathUtil 解析）：
+    #1) 留空/不配置：程序所在磁盘根目录/xcuploads（程序放哪个盘就存到哪个盘根下）；
+    #2) 只写目录名（不带盘符，如 myuploads 或 data/files）：程序所在磁盘根目录/<目录名>；
+    #3) 完整路径（如 D:/data/upFiles 或 /data/upFiles）：原样使用，容器挂载卷场景用
+    #   环境变量 XUANCHEN_UPLOAD_PATH 覆盖
+    upload: ${XUANCHEN_UPLOAD_PATH:xcuploads}
   upload:
     #单个上传文件大小上限（org.springframework.util.unit.DataSize 格式）——头像等图片上传（/filemanage/upload）
     max-size: ${XUANCHEN_UPLOAD_MAX_SIZE:5MB}
@@ -48,6 +58,19 @@ xuanchen:
     clean-cron: ${XUANCHEN_FILE_CLEAN_CRON:0 0 3 * * ?}
     #未单独设置配额用户的默认配额（字节，0=不限制）；可在“配额管理”页按用户覆盖
     default-quota-bytes: ${XUANCHEN_FILE_DEFAULT_QUOTA:1073741824}
+  notice:
+    # 定时发布：扫描间隔 / 启动后首次扫描延迟（毫秒），默认每 30 秒扫描到点通知
+    publish-scan-delay: ${XUANCHEN_NOTICE_SCAN_DELAY:30000}
+    publish-initial-delay: ${XUANCHEN_NOTICE_INITIAL_DELAY:15000}
+    # 兜底开关：调度已由 Redis 分布式锁保证单实例执行，仅在 Redis 故障需人工指定单实例时设 false
+    scheduler-enabled: ${XUANCHEN_NOTICE_SCHEDULER_ENABLED:true}
+  # 统一富文本：服务端派生图片 / 链接的绝对地址基址（APP 端直接加载 img src 用）。
+  # 生产改成对外可达域名（如 https://api.xuanchen.com）；APP 模拟器调试用 http://10.0.2.2:8080。
+  rich:
+    public-base-url: ${XUANCHEN_PUBLIC_BASE_URL:http://localhost:8080}
+    # 逗号分隔的图片外链域名白名单；留空 = 只允许文件中心路径，禁止任何外链图片
+    allow-hosts: ${XUANCHEN_RICH_ALLOW_HOSTS:}
+    static-prefix: /filemanage/static/
   office:
     #ONLYOFFICE Docs（Document Server）基地址：本机以 Docker 容器运行（容器名 onlyoffice，端口 8082）
     ds-url: ${XUANCHEN_OFFICE_DS_URL:http://localhost:8082}

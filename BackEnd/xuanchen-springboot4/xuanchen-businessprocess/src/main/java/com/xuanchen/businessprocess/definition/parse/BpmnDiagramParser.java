@@ -79,6 +79,8 @@ public class BpmnDiagramParser {
                     node.setName(isBlank(name) ? "结束" : name);
                     node.setType(3);
                     model.getNodes().add(node);
+                    // 结束联动：token 到达该结束事件时实时执行（同步同事务，可选）
+                    parseHandlers(node, attrNS(el, "handlers"));
                 }
                 case "userTask" -> {
                     DiagramModel.NodeModel node = new DiagramModel.NodeModel();
@@ -92,6 +94,7 @@ public class BpmnDiagramParser {
                     if (!isBlank(rulesJson)) {
                         parseRules(model, id, rulesJson);
                     }
+                    parseHandlers(node, attrNS(el, "handlers"));
                 }
                 case "sendTask" -> {
                     // 抄送节点：仅知会不审批，规则仅允许 指定用户/指定角色
@@ -104,6 +107,16 @@ public class BpmnDiagramParser {
                     if (!isBlank(rulesJson)) {
                         parseRules(model, id, rulesJson);
                     }
+                    parseHandlers(node, attrNS(el, "handlers"));
+                }
+                case "serviceTask" -> {
+                    // 服务节点：走到即执行配置的后端处理器（同步同事务，不生成待办）
+                    DiagramModel.NodeModel node = new DiagramModel.NodeModel();
+                    node.setKey(id);
+                    node.setName(isBlank(name) ? "服务节点" : name);
+                    node.setType(7);
+                    model.getNodes().add(node);
+                    parseHandlers(node, attrNS(el, "handlers"));
                 }
                 case "exclusiveGateway" -> {
                     DiagramModel.NodeModel node = new DiagramModel.NodeModel();
@@ -141,8 +154,13 @@ public class BpmnDiagramParser {
                      "multiInstanceLoopCharacteristics", "laneSet" -> {
                     // 任务/网关的子元素或忽略项，跳过
                 }
+                case "textAnnotation", "group", "dataObjectReference", "dataStoreReference",
+                     "association", "text" -> {
+                    // 纯视觉/注释类元素（仅设计器标注用），不参与流转，解析时忽略
+                }
                 default -> throw new IllegalArgumentException(
-                        "流程包含不支持的元素：<" + localName + ">，仅允许 开始/结束/审批节点/抄送节点/排他网关/并行网关/连线");
+                        "流程包含不支持的元素：<" + localName
+                                + ">，仅允许 开始/结束/审批节点/抄送节点/服务节点/排他网关/并行网关/连线");
             }
         }
         for (DiagramModel.FlowModel flow : model.getFlows()) {
@@ -177,6 +195,46 @@ public class BpmnDiagramParser {
             rule.setRuleType(type.asInt());
             rule.setRuleValue(value == null ? null : value.asText());
             model.getRules().add(rule);
+        }
+    }
+
+    /**
+     * 解析节点后端联动处理器（xc:handlers JSON 数组）
+     *
+     * <p>格式：[{"code":"deductStock","phase":"SERVICE","params":"{\"orderId\":\"${form.orderId}\"}",
+     * "async":false,"failPolicy":1}]；缺省 phase=SERVICE、failPolicy=1（中止）。</p>
+     */
+    private static void parseHandlers(DiagramModel.NodeModel node, String handlersJson) throws Exception {
+        if (isBlank(handlersJson)) {
+            return;
+        }
+        var arr = com.xuanchen.common.utils.JsonUtils.parseToJsonNode(handlersJson);
+        if (arr == null || !arr.isArray()) {
+            throw new IllegalArgumentException("节点后端联动配置格式错误（应为 JSON 数组）");
+        }
+        int seq = 0;
+        for (var item : arr) {
+            var code = item.get("code");
+            if (code == null || code.isNull() || code.asText().isBlank()) {
+                continue;
+            }
+            DiagramModel.HandlerModel handler = new DiagramModel.HandlerModel();
+            handler.setCode(code.asText());
+            var phase = item.get("phase");
+            handler.setPhase(phase == null || phase.isNull() || phase.asText().isBlank()
+                    ? com.xuanchen.businessprocess.handler.BpmNodePhase.SERVICE : phase.asText());
+            var params = item.get("params");
+            if (params != null && !params.isNull()) {
+                // 前端可能存成 JSON 对象，统一序列化为字符串
+                handler.setParams(params.isTextual() ? params.asText()
+                        : com.xuanchen.common.utils.JsonUtils.toJson(params));
+            }
+            var asyncNode = item.get("async");
+            handler.setAsync(asyncNode != null && !asyncNode.isNull() && asyncNode.asBoolean());
+            var failPolicy = item.get("failPolicy");
+            handler.setFailPolicy(failPolicy == null || failPolicy.isNull() ? 1 : failPolicy.asInt());
+            handler.setSeq(++seq);
+            node.getHandlers().add(handler);
         }
     }
 

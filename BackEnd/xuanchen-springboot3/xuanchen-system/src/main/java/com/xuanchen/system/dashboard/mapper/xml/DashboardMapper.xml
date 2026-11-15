@@ -6,7 +6,7 @@
             COUNT(*)
         FROM
             sys_notice_status SNS
-            INNER JOIN sys_notice SN ON SNS.notice_id = SN.id AND SN.`status` = 1
+            INNER JOIN sys_notice SN ON SNS.notice_id = SN.id AND SN.status = 1
         WHERE
             read_status = 0 AND user_id = #{userName}
     </select>
@@ -39,36 +39,42 @@
             sys_notice SN
             INNER JOIN sys_notice_status SNS ON SN.id = SNS.notice_id
         WHERE
-            SN.`status` = 1
+            SN.status = 1
             AND SNS.read_status = 0
             AND SNS.user_id = #{userName}
         ORDER BY
             SN.create_time DESC
-        LIMIT #{limit}
     </select>
 
+    <!-- 逾期置顶；其次按优先级；有截止时间的排在未设置截止时间之前（全量返回，由前端滚动展示） -->
     <select id="listPendingTodo" resultType="com.xuanchen.system.dashboard.vo.DashboardTodoVO">
         SELECT
             ST.id,
             ST.title,
             ST.priority,
+            ST.todo_type,
             ST.due_date,
-            ST.create_time
+            ST.create_time,
+            CASE WHEN ST.due_date IS NOT NULL AND ST.due_date &lt; CURRENT_TIMESTAMP THEN 1 ELSE 0 END AS overdue
         FROM
             sys_todo ST
         WHERE
             ST.status = 0
             AND ST.user_name = #{userName}
         ORDER BY
+            CASE WHEN ST.due_date IS NOT NULL AND ST.due_date &lt; CURRENT_TIMESTAMP THEN 0 ELSE 1 END ASC,
             ST.priority ASC,
+            CASE WHEN ST.due_date IS NULL THEN 1 ELSE 0 END ASC,
             ST.due_date ASC,
             ST.create_time DESC
-        LIMIT #{limit}
     </select>
 
     <select id="countLoginGroupByDay" resultType="com.xuanchen.system.dashboard.vo.LoginTrendVO">
         SELECT
-            DATE_FORMAT(LL.login_time, '%Y-%m-%d') AS date,
+            <choose>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(LL.login_time, '%Y-%m-%d')</when>
+            <otherwise>TO_CHAR(LL.login_time, 'YYYY-MM-DD')</otherwise>
+        </choose> AS date,
             COUNT(*) AS count
         FROM
             log_login LL
@@ -77,8 +83,87 @@
             AND LL.login_time &gt;= #{beginTime}
             AND LL.login_time &lt; #{endTime}
         GROUP BY
-            DATE_FORMAT(LL.login_time, '%Y-%m-%d')
+            <choose>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(LL.login_time, '%Y-%m-%d')</when>
+            <otherwise>TO_CHAR(LL.login_time, 'YYYY-MM-DD')</otherwise>
+        </choose>
         ORDER BY
             date ASC
+    </select>
+
+    <!-- 日历：按截止日期标点的个人待办（含已完成，前端可勾选完成/恢复） -->
+    <select id="listCalendarTodo" resultType="com.xuanchen.system.dashboard.vo.DashboardCalendarVO">
+        SELECT
+            'todo' AS type,
+            ST.id,
+            ST.title,
+            <choose>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(ST.due_date, '%Y-%m-%d')</when>
+            <otherwise>TO_CHAR(ST.due_date, 'YYYY-MM-DD')</otherwise>
+        </choose> AS date,
+            ST.status,
+            ST.priority,
+            ST.todo_type,
+            CASE WHEN ST.status = 0 AND ST.due_date &lt; CURRENT_TIMESTAMP THEN 1 ELSE 0 END AS overdue
+        FROM
+            sys_todo ST
+        WHERE
+            ST.user_name = #{userName}
+            AND ST.due_date IS NOT NULL
+            AND ST.due_date &gt;= #{beginTime}
+            AND ST.due_date &lt; #{endTime}
+        ORDER BY
+            ST.due_date ASC,
+            ST.priority ASC
+    </select>
+
+    <!-- 日历：按任务生成时间标点的待我审批（仅未处理），摘要取流程实例业务摘要 -->
+    <!-- 日历审批事项：按任务生成日期标点，已处理/已作废的任务也保留在当天（不再过滤 status=1），
+         与「我的待办」完成后仍显示一致；前端按 status 区分待处理与已办结，只读展示 -->
+    <select id="listCalendarApprove" resultType="com.xuanchen.system.dashboard.vo.DashboardCalendarVO">
+        SELECT
+            'approve' AS type,
+            BT.id,
+            BI.business_summary AS title,
+            <choose>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(BT.create_time, '%Y-%m-%d')</when>
+            <otherwise>TO_CHAR(BT.create_time, 'YYYY-MM-DD')</otherwise>
+        </choose> AS date,
+            BT.status,
+            BT.result,
+            BT.node_name AS node_name,
+            BT.instance_id AS instance_id
+        FROM
+            bpm_task BT
+            LEFT JOIN bpm_instance BI ON BT.instance_id = BI.id
+        WHERE
+            BT.assignee = #{userName}
+            AND BT.create_time &gt;= #{beginTime}
+            AND BT.create_time &lt; #{endTime}
+        ORDER BY
+            BT.create_time ASC
+    </select>
+
+    <!-- 日历：按发布时间标点的已发布公告（仅本人可见范围，与用户公告列表同口径），带阅读状态供标记已读 -->
+    <select id="listCalendarNotice" resultType="com.xuanchen.system.dashboard.vo.DashboardCalendarVO">
+        SELECT
+            'notice' AS type,
+            SN.id,
+            SN.title,
+            <choose>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(COALESCE(SN.publish_time, SN.create_time), '%Y-%m-%d')</when>
+            <otherwise>TO_CHAR(COALESCE(SN.publish_time, SN.create_time), 'YYYY-MM-DD')</otherwise>
+        </choose> AS date,
+            SNS.read_status AS status,
+            SNS.id AS notice_status_id
+        FROM
+            sys_notice SN
+            INNER JOIN sys_notice_status SNS ON SN.id = SNS.notice_id AND SNS.user_id = #{userName}
+        WHERE
+            SN.status = 1
+            AND COALESCE(SN.publish_time, SN.create_time) &gt;= #{beginTime}
+            AND COALESCE(SN.publish_time, SN.create_time) &lt; #{endTime}
+        ORDER BY
+            COALESCE(SN.publish_time, SN.create_time) ASC
     </select>
 </mapper>

@@ -74,7 +74,7 @@ async function loadList() {
 	if (loading.value) return
 	loading.value = true
 	try {
-		const res = await getAction('/system/post/list', {
+		const res = await getAction('/masterdata/post/list', {
 			postName: keyword.value,
 			pageNo: pageNo.value,
 			pageSize
@@ -116,9 +116,9 @@ function openEdit(item) {
 async function handleSubmit(data) {
 	try {
 		if (data.id) {
-			await putAction('/system/post/edit', data, { showLoading: true })
+			await putAction('/masterdata/post/edit', data, { showLoading: true })
 		} else {
-			await postAction('/system/post/add', data, { showLoading: true })
+			await postAction('/masterdata/post/add', data, { showLoading: true })
 		}
 		uni.showToast({ title: '保存成功', icon: 'success' })
 		modalVisible.value = false
@@ -128,7 +128,7 @@ async function handleSubmit(data) {
 
 async function toggleStatus(item) {
 	try {
-		await putAction('/system/post/changeStatus', {
+		await putAction('/masterdata/post/changeStatus', {
 			id: item.id,
 			status: item.status === 1 ? 0 : 1
 		}, { showLoading: true })
@@ -144,7 +144,7 @@ function handleDelete(item) {
 		success: async (res) => {
 			if (!res.confirm) return
 			try {
-				await deleteAction(`/system/post/delete?id=${item.id}`, null, { showLoading: true })
+				await deleteAction(`/masterdata/post/delete?id=${item.id}`, null, { showLoading: true })
 				uni.showToast({ title: '删除成功', icon: 'success' })
 				reload()
 			} catch {}

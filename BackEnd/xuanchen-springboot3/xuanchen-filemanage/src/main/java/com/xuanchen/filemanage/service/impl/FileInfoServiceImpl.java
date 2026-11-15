@@ -247,6 +247,21 @@ public class FileInfoServiceImpl extends ServiceImpl<FileInfoMapper, FileInfo> i
             throw new IllegalArgumentException("文件不存在或已被删除！");
         }
         checkOwner(info, username, isAdmin);
+        return previewUrlOf(info, inline);
+    }
+
+    @Override
+    public String getUrlInternal(String id, boolean inline) {
+        FileInfo info = this.getById(id);
+        if (info == null) {
+            throw new IllegalArgumentException("文件不存在或已被删除！");
+        }
+        //不做属主校验：调用方（如 AI 知识库共享文档预览）已完成自身业务鉴权
+        return previewUrlOf(info, inline);
+    }
+
+    /** 生成预览/下载 URL 的公共主体（鉴权由各公开方法自行负责） */
+    private String previewUrlOf(FileInfo info, boolean inline) {
         return storageService.previewUrl(info.getBucket(), info.getObjectKey(), info.getOriginalName(), inline,
                 info.getContentType());
     }
@@ -258,6 +273,21 @@ public class FileInfoServiceImpl extends ServiceImpl<FileInfoMapper, FileInfo> i
             throw new IllegalArgumentException("文件不存在或已被删除！");
         }
         checkOwner(info, username, isAdmin);
+        return textContentOf(info, charset, maxBytes);
+    }
+
+    @Override
+    public Map<String, Object> textContentInternal(String id, String charset, int maxBytes) {
+        FileInfo info = this.getById(id);
+        if (info == null) {
+            throw new IllegalArgumentException("文件不存在或已被删除！");
+        }
+        //不做属主校验：调用方（如 AI 知识库共享文档预览）已完成自身业务鉴权
+        return textContentOf(info, charset, maxBytes);
+    }
+
+    /** 文本预览读取与解码的公共主体（鉴权由各公开方法自行负责） */
+    private Map<String, Object> textContentOf(FileInfo info, String charset, int maxBytes) {
         String ext = info.getExt() == null ? "" : info.getExt().toLowerCase(Locale.ROOT);
         if (!TEXT_EXTS.contains(ext)) {
             throw new IllegalArgumentException("该文件不是文本类型，不支持文本预览！");
@@ -270,7 +300,7 @@ public class FileInfoServiceImpl extends ServiceImpl<FileInfoMapper, FileInfo> i
             truncated = buffer.length > maxBytes;
             bytes = truncated ? Arrays.copyOf(buffer, maxBytes) : buffer;
         } catch (Exception e) {
-            log.error("文本内容读取失败 id={} objectKey={}", id, info.getObjectKey(), e);
+            log.error("文本内容读取失败 id={} objectKey={}", info.getId(), info.getObjectKey(), e);
             throw new IllegalStateException("文件内容读取失败，请重试！");
         }
         Charset target;

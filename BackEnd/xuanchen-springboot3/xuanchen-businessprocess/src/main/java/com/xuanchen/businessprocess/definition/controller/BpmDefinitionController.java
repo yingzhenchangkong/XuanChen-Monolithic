@@ -6,6 +6,8 @@ import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.businessprocess.definition.entity.BpmDefinition;
+import com.xuanchen.businessprocess.definition.entity.BpmDefinitionVO;
+import com.xuanchen.businessprocess.definition.service.BpmDefinitionCacheService;
 import com.xuanchen.businessprocess.definition.service.IBpmDefinitionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.shiro.authz.annotation.RequiresRoles;
@@ -39,6 +41,8 @@ public class BpmDefinitionController {
     private IBpmDefinitionService definitionService;
     @Autowired
     private IAuthServiceCommon authServiceCommon;
+    @Autowired
+    private BpmDefinitionCacheService definitionCacheService;
 
     /**
      * 分页列表
@@ -171,7 +175,7 @@ public class BpmDefinitionController {
      */
     @GetMapping("/getDiagram")
     public Result<Map<String, String>> getDiagram(@RequestParam(name = "id") String id) {
-        BpmDefinition definition = definitionService.getById(id);
+        BpmDefinitionVO definition = definitionCacheService.get(id);
         if (definition == null) {
             return Result.badRequest("流程定义不存在或已被删除！");
         }

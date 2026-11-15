@@ -1,16 +1,31 @@
 <template>
-  <a-card :bordered="false" title="未读公告">
+  <a-card :bordered="false">
+    <template #title>
+      <div class="panel-head">
+        <span class="panel-icon" style="color: #1677ff; background-color: #e6f1fb;">
+          <BellOutlined />
+        </span>
+        <span class="panel-name">未读公告</span>
+        <span class="panel-count" style="color: #1677ff;">{{ count ?? 0 }}</span>
+      </div>
+    </template>
     <template #extra>
-      <a-button type="link" size="small" @click="emit('refresh')">
-        <ReloadOutlined />
-        刷新
-      </a-button>
+      <a-space>
+        <a-button type="link" size="small" @click="goToList">
+          查看全部
+          <ArrowRightOutlined />
+        </a-button>
+        <a-button type="link" size="small" @click="emit('refresh')">
+          <ReloadOutlined />
+          刷新
+        </a-button>
+      </a-space>
     </template>
     <a-empty v-if="!notices?.length" description="暂无未读公告" :image-style="{ height: '48px' }" />
     <div v-else class="notice-list">
       <div v-for="notice in notices" :key="notice.noticeStatusId" class="notice-item">
         <div class="notice-main">
-          <div class="notice-title" :title="notice.title">{{ notice.title }}</div>
+          <a class="notice-title notice-title-link" :title="notice.title" @click="handleOpenDetail(notice)">{{ notice.title }}</a>
           <div class="notice-time">{{ notice.createTime }}</div>
         </div>
         <a-popconfirm title="标记为已读？" ok-text="标记" cancel-text="取消" @confirm="handleSetRead(notice)">
@@ -18,24 +33,73 @@
         </a-popconfirm>
       </div>
     </div>
+
+    <!-- 公告详情：标记已读由本组件在点击瞬间完成，弹窗只展示正文；关闭后再兜底刷新 -->
+    <Detail ref="refDetail" :auto-read="false" @childOK="handleDetailClosed" />
   </a-card>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
+import Detail from '@/views/system/notice/modal/Detail.vue';
 import { setNoticeReadApi } from '../index.api';
 import type { DashboardNotice } from '../index.types';
 
 defineProps<{
   notices?: DashboardNotice[];
+  /** 未读总数（合并自指标卡） */
+  count?: number;
 }>();
 
 const emit = defineEmits<{
   (e: 'refresh'): void;
 }>();
 
+const router = useRouter();
+
+const goToList = () => {
+  router.push('/notice/list');
+};
+
+/** 复用「我的通知」详情弹窗：只负责正文渲染，标记已读由本组件负责 */
+const refDetail = ref();
+/** 标记已读请求进行中：避免快速连点 / 与「已读」按钮重复提交 */
 const marking = ref(false);
+
+/**
+ * 点标题看正文：先弹窗，再立即标记已读并刷新汇总。
+ * 原先依赖 Detail.vue 内部异步标已读 + 关闭弹窗才 @childOK 刷新，
+ * 标记失败会被静默吞掉，且弹窗显示期间列表状态一直不变。
+ */
+const handleOpenDetail = async (notice: DashboardNotice) => {
+  refDetail.value?.detail({
+    id: notice.id,
+    title: notice.title,
+    noticeStatusId: notice.noticeStatusId,
+    createTime: notice.createTime,
+  });
+  if (marking.value || !notice.noticeStatusId) return;
+  marking.value = true;
+  try {
+    const ok = await setNoticeReadApi(notice.noticeStatusId);
+    if (ok) {
+      emit('refresh');
+    } else {
+      message.error('标记已读失败，请重试');
+    }
+  } catch {
+    message.error('标记已读失败，请重试');
+  } finally {
+    marking.value = false;
+  }
+};
+
+/** 关闭详情时刷新汇总：refresh=true 会绕过 60s 缓存，数量与列表同步减一 */
+const handleDetailClosed = () => {
+  emit('refresh');
+};
 
 const handleSetRead = async (notice: DashboardNotice) => {
   if (marking.value) return;
@@ -55,6 +119,32 @@ const handleSetRead = async (notice: DashboardNotice) => {
 </script>
 
 <style lang="scss" scoped>
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.panel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.panel-name {
+  font-size: 15px;
+}
+
+.panel-count {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .notice-list {
   display: flex;
   flex-direction: column;
@@ -65,7 +155,8 @@ const handleSetRead = async (notice: DashboardNotice) => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 0;
+  /* 与待办 / 审批 / 报表等面板的列表项保持同一节奏，避免行内条目错位 */
+  padding: 7px 0;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 
   &:last-child {
@@ -79,10 +170,22 @@ const handleSetRead = async (notice: DashboardNotice) => {
 }
 
 .notice-title {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+}
+
+/* 标题即详情入口：平时保持正文色，hover 才提示可点 */
+.notice-title-link {
+  color: inherit;
+  cursor: pointer;
+  transition: color 0.2s;
+
+  &:hover {
+    color: #1677ff;
+  }
 }
 
 .notice-time {

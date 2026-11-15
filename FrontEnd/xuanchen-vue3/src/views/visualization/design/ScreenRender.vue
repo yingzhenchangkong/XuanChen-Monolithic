@@ -2,6 +2,10 @@
   <!-- 只读画布：按设计分辨率等比缩放铺到容器，设计器预览与展示页共用 -->
   <div ref="viewportRef" class="bs-render">
     <div class="bs-render-stage" :style="stageStyle">
+      <!-- 三维场景层：仅在混合/三维模式下挂载，置于 2D 组件之下（zIndex 0） -->
+      <Screen3DLayer v-if="config.mode !== '2d'" :config="config" :interactive="true"
+        :dataset-map="datasetMap" @node-click="onNodeClick" />
+
       <div v-for="widget in sortedWidgets" :key="widget.id" class="bs-render-item"
         :style="itemStyle(widget)">
         <ScreenWidget :widget="widget" :rows="rowsOf(widget)" :columns="columnsOf(widget)" />
@@ -14,6 +18,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import ScreenWidget from './ScreenWidget.vue';
+import Screen3DLayer from './Screen3DLayer.vue';
 import type { ScreenConfig, ScreenWidget as ScreenWidgetType } from '../visualization.types';
 
 const props = withDefaults(defineProps<{
@@ -23,6 +28,12 @@ const props = withDefaults(defineProps<{
 }>(), {
   datasetMap: () => ({}),
 });
+
+const emit = defineEmits<{
+  (e: 'node-click', nodeId: string): void;
+}>();
+
+const onNodeClick = (nodeId: string) => emit('node-click', nodeId);
 
 const viewportRef = ref<HTMLDivElement | null>(null);
 const scaleX = ref(1);

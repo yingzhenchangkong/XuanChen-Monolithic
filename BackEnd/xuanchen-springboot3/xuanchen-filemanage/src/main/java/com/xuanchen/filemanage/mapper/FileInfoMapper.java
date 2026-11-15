@@ -58,7 +58,7 @@ public interface FileInfoMapper extends BaseMapper<FileInfo> {
      * 条件而永远匹配不到回收站中的行）。folderId 传 null 表示回落根目录。
      */
     @Update("UPDATE file_info SET del_flag = 0, delete_time = NULL, folder_id = #{folderId},"
-            + " update_time = NOW() WHERE id = #{id}")
+            + " update_time = CURRENT_TIMESTAMP WHERE id = #{id}")
     int restoreById(@Param("id") String id, @Param("folderId") String folderId);
 
     /**

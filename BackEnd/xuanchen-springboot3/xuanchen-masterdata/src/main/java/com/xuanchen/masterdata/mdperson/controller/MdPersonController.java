@@ -6,13 +6,17 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.common.constant.AuthConst;
 import com.xuanchen.common.constant.TipConst;
+import com.xuanchen.common.guard.RateLimit;
+import com.xuanchen.common.task.AsyncExportManager;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.excel.FesodSheetListener;
 import com.xuanchen.common.utils.FileSecurityUtil;
 import com.xuanchen.common.utils.StringUtil;
+import com.xuanchen.filemanage.storage.ExportArtifactUploader;
 import com.xuanchen.masterdata.mddept.entity.MdDept;
 import com.xuanchen.masterdata.mddept.service.IMdDeptService;
-import com.xuanchen.masterdata.mdperson.mapper.MdDictItemMapper;
+import com.xuanchen.common.api.DictApi.service.DictCacheService;
+import com.xuanchen.masterdata.cache.MdCacheService;
 import com.xuanchen.masterdata.mdperson.entity.MdPerson;
 import com.xuanchen.masterdata.mdperson.entity.MdPersonImport;
 import com.xuanchen.masterdata.mdperson.mapper.MdPersonMapper;
@@ -69,7 +73,7 @@ import java.util.regex.Pattern;
  * @date 2026-10-17
  */
 @RestController
-@RequestMapping("/system/person")
+@RequestMapping("/masterdata/person")
 public class MdPersonController {
     private static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_BATCH_IDS = 100;
@@ -83,14 +87,20 @@ public class MdPersonController {
     @Autowired
     private MdPersonMapper mdPersonMapper;
     @Autowired
+    private MdCacheService mdCacheService;
+    @Autowired
+    private AsyncExportManager asyncExportManager;
+    @Autowired
+    private ExportArtifactUploader exportArtifactUploader;
+    @Autowired
     private IMdPersonDeptService mdPersonDeptService;
     @Autowired
     private IMdPersonPostService mdPersonPostService;
     /**
-     * 仅用于导入：把 Excel 里的字典文案（如「在职」）换算成编码值
+     * 仅用于导入：把 Excel 里的字典文案（如「在职」）换算成编码值（走 Redis 字典缓存）
      */
     @Autowired
-    private MdDictItemMapper mdDictItemMapper;
+    private DictCacheService dictCacheService;
     /**
      * 仅用于列表回填部门/岗位名称（只读，不做维护）
      */
@@ -491,7 +501,7 @@ public class MdPersonController {
         QueryWrapper<MdPerson> qw = new QueryWrapper<MdPerson>()
                 .select("id", "real_name", "person_code")
                 .orderByAsc("order_no");
-        return Result.success(mdPersonMapper.selectList(qw));
+        return Result.success(mdCacheService.personSelect(() -> mdPersonMapper.selectList(qw)));
     }
 
     /**
@@ -529,6 +539,7 @@ public class MdPersonController {
      */
     @GetMapping(value = "/exportExcel")
     @RequiresRoles("admin")
+    @RateLimit(windowSeconds = 60, limit = 10)
     public void exportExcel(HttpServletResponse response) throws IOException {
         List<MdPerson> persons = mdPersonMapper.selectList(new QueryWrapper<MdPerson>().orderByDesc("create_time"));
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -540,6 +551,31 @@ public class MdPersonController {
                 .build()) {
             writer.write(persons, FesodSheet.writerSheet(0, "人员管理").build());
         }
+    }
+
+    /**
+     * 异步导出Excel：提交后台任务后返回 taskId，前端轮询 /task/export/progress
+     * 拿到下载地址后触发下载。
+     *
+     * @return taskId
+     */
+    @PostMapping(value = "/exportExcelAsync")
+    @RequiresRoles("admin")
+    @RateLimit(windowSeconds = 60, limit = 5)
+    public Result<String> exportExcelAsync() {
+        String taskId = asyncExportManager.submit("人员管理",
+                (tempFile, rows) -> {
+                    List<MdPerson> persons = mdPersonMapper.selectList(
+                            new QueryWrapper<MdPerson>().orderByDesc("create_time"));
+                    rows.accept(persons == null ? 0L : persons.size());
+                    try (ExcelWriter writer = FesodSheet.write(Files.newOutputStream(tempFile), MdPerson.class)
+                            .excelType(org.apache.fesod.sheet.support.ExcelTypeEnum.XLSX)
+                            .build()) {
+                        writer.write(persons, FesodSheet.writerSheet(0, "人员管理").build());
+                    }
+                },
+                exportArtifactUploader::upload);
+        return Result.success(taskId);
     }
 
     /**
@@ -679,7 +715,7 @@ public class MdPersonController {
         dicts.put("person_type", labelMap("正式员工", "1", "外协", "2", "临时人员", "3"));
         dicts.put("person_status", labelMap("在职", "1", "试用", "2", "离职", "3", "退休", "4"));
         List<String> codes = new ArrayList<>(dicts.keySet());
-        List<Map<String, Object>> items = mdDictItemMapper.selectByCodes(codes);
+        List<Map<String, Object>> items = dictCacheService.selectByCodes(codes);
         for (Map<String, Object> item : items) {
             String dictCode = dictColumn(item, "dictCode");
             String value = dictColumn(item, "dictItemValue");

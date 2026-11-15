@@ -45,6 +45,12 @@ export const columnsIndex = [
     align: 'left',
   },
   {
+    title: '内容摘要',
+    dataIndex: 'contentText',
+    align: 'left',
+    ellipsis: true,
+  },
+  {
     title: '发布人',
     dataIndex: 'createName',
     align: 'center',
@@ -106,28 +112,52 @@ export const columnsManage = [
     align: 'left',
   },
   {
+    title: '内容摘要',
+    dataIndex: 'contentText',
+    align: 'left',
+    ellipsis: true,
+  },
+  {
     title: '发布人',
     dataIndex: 'createName',
     align: 'center',
-    width: 150
+    width: 120
   },
   {
-    title: '发布时间',
+    title: '创建时间',
     dataIndex: 'createTime',
     align: 'center',
     width: 150
   },
   {
+    title: '发布方式',
+    dataIndex: 'publishTypeName',
+    align: 'center',
+    width: 100,
+  },
+  {
+    title: '定时发布时间',
+    dataIndex: 'publishTime',
+    align: 'center',
+    width: 160,
+  },
+  {
+    title: '接收范围',
+    dataIndex: 'targetSummary',
+    align: 'left',
+    ellipsis: true,
+  },
+  {
     title: '状态',
     dataIndex: 'statusName',
     align: 'center',
-    width: 100,
+    width: 110,
   },
   {
     title: '操作',
     dataIndex: 'operation',
     align: 'center',
-    width: 200
+    width: 260
   },
 ];
 

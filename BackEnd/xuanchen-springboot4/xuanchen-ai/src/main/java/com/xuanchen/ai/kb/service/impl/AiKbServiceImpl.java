@@ -10,11 +10,15 @@ import com.xuanchen.ai.kb.mapper.AiDocumentMapper;
 import com.xuanchen.ai.kb.mapper.AiKbMapper;
 import com.xuanchen.ai.kb.rag.AiIngestService;
 import com.xuanchen.ai.kb.service.IAiKbService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Service接口实现类-->AI知识库
@@ -22,6 +26,7 @@ import java.util.List;
  * @author XuanChen
  * @date 2026-10-29
  */
+@Slf4j
 @Service
 public class AiKbServiceImpl extends ServiceImpl<AiKbMapper, AiKb> implements IAiKbService {
 
@@ -70,6 +75,23 @@ public class AiKbServiceImpl extends ServiceImpl<AiKbMapper, AiKb> implements IA
             documentMapper.hardDeleteByKbId(id);
         }
         baseMapper.deleteRecycleBin(idList);
+    }
+
+    @Override
+    public List<String> resolveAccessibleKbIds(List<String> requested, String userName) {
+        if (requested == null || requested.isEmpty()) {
+            return Collections.emptyList();
+        }
+        // 仅返回「存在且启用」的 KB；@TableLogic 已自动附加 del_flag=0，无需手写
+        List<AiKb> accessible = list(new QueryWrapper<AiKb>()
+                .in("id", requested).eq("status", 1));
+        if (accessible.size() != requested.size()) {
+            Set<String> ok = accessible.stream().map(AiKb::getId).collect(Collectors.toSet());
+            List<String> rejected = requested.stream()
+                    .filter(id -> !ok.contains(id)).collect(Collectors.toList());
+            log.warn("用户 {} 请求了不可访问的知识库(不存在/已停用/已删除)：{}", userName, rejected);
+        }
+        return accessible.stream().map(AiKb::getId).collect(Collectors.toList());
     }
 }
 

@@ -41,7 +41,7 @@
         <WidgetPalette @add="handleAddWidget" />
         <CanvasStage :config="config" :selected-id="selectedId" :dataset-map="datasetMap" @select="handleSelect"
           @add-widget="handleAddWidgetAt" @change="markDirty" />
-        <PropertyPanel :widget="selectedWidget" :canvas="config.canvas" :datasets="datasets"
+        <PropertyPanel :widget="selectedWidget" :config="config" :canvas="config.canvas" :datasets="datasets"
           :dataset-cache="datasetMap" :loading-key="loadingKey" @change="markDirty" @delete="handleDeleteWidget"
           @to-front="handleToFront" @to-back="handleToBack" @load-data="handleLoadData"
           @manage-dataset="datasetOpen = true" />
@@ -80,7 +80,8 @@ import DatasetModal from './modal/DatasetModal.vue';
 import ScreenRender from './ScreenRender.vue';
 import { createWidget } from './widgetCatalog';
 import { getScreenConfigApi, previewScreenDatasetApi, saveScreenConfigApi } from '../visualization.api';
-import { parseScreenConfig, screenStatusColor, screenStatusText } from '../visualization.data';
+import { createDefaultConfig, parseScreenConfig, screenStatusColor, screenStatusText } from '../visualization.data';
+import { modeFromScreenType } from './SceneManager';
 import type {
   VisualizationRecord, ScreenConfig, ScreenDataset, ScreenWidget, WidgetType,
 } from '../visualization.types';
@@ -97,7 +98,7 @@ const previewOpen = ref(false);
 const loadingKey = ref('');
 
 const screen = reactive<VisualizationRecord>({ screenName: '', screenCode: '', status: 0 });
-const config = reactive<ScreenConfig>({ canvas: parseScreenConfig().canvas, widgets: [] });
+const config = reactive<ScreenConfig>(createDefaultConfig());
 const datasets = ref<ScreenDataset[]>([]);
 /** 数据集取数缓存：datasetKey -> 行/列，画布与预览共用 */
 const datasetMap = reactive<Record<string, { rows: Record<string, unknown>[]; columns: string[] }>>({});
@@ -292,8 +293,15 @@ onMounted(async () => {
     const data = await getScreenConfigApi(id);
     Object.assign(screen, data.screen ?? {});
     const parsed = parseScreenConfig(data.screen?.configJson);
+    config.version = parsed.version;
     config.canvas = parsed.canvas;
+    config.scene = parsed.scene;
     config.widgets = parsed.widgets;
+    // 新增大屏尚无画布配置时，用创建弹窗选的「大屏类型」决定初始形态；
+    // 已有配置则完全以配置内的 mode 为准（screenType 由 saveConfig 自动同步）
+    config.mode = !data.screen?.configJson && screen.screenType != null
+      ? modeFromScreenType(screen.screenType)
+      : parsed.mode;
     datasets.value = data.datasets ?? [];
     await preloadDatasets();
   } catch (e) {

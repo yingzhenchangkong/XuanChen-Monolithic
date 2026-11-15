@@ -46,6 +46,10 @@ public class OnlineUserInfo implements Serializable {
      */
     private String ip;
     /**
+     * 会话 ID（贯穿该会话的访问令牌轮换，与"记住我"刷新令牌绑定）
+     */
+    private String sessionId;
+    /**
      * 终端类型（PC / 移动端 / 未知）
      */
     private String deviceType;

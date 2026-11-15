@@ -1,0 +1,20 @@
+# 统一调度中心配置（common.job）
+# 由 boot 的 spring.profiles.include 追加 job 激活；线程池 size 已在 application-common.yml 的
+# spring.task.scheduling.pool.size 配置（统一 tick 由该池驱动）。
+xuanchen:
+  job:
+    enabled: ${XUANCHEN_JOB_ENABLED:true}
+    tick-ms: ${XUANCHEN_JOB_TICK_MS:1000}
+    batch-size: ${XUANCHEN_JOB_BATCH:200}
+    executor-core: 4
+    executor-max: 8
+    executor-queue: 200
+    default-timeout-seconds: 300
+    default-retry-max: 3
+    default-retry-backoff-seconds: 60
+    log-retention-days: 30
+    # P2 业务任务镜像模式：true 时 api_schedule/api_collect 每行业务任务在 sys_job 建镜像行直驱
+    # （job_code=apiSchedule:<id>/apiCollect:<id>，扫描器自动退出）；false 时扫描器驱动（P1 行为）。
+    # 切换后重启生效，ApiJobMirrorSync 启动时自动 reconcile。
+    business-mirror: ${XUANCHEN_JOB_BUSINESS_MIRROR:false}
+    zone: Asia/Shanghai

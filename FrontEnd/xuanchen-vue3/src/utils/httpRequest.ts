@@ -1,5 +1,5 @@
 import axios from "axios";
-import router from "@/router";
+import router, { clearDynamicRoutes } from "@/router";
 import { message } from "ant-design-vue";
 import { useAuthStore, useMenuStore, useWebSocketStore } from "@/stores";
 import type { LoginResult, Result } from "@/types/api";
@@ -62,9 +62,9 @@ export const handleUnauthorized = (reason?: string) => {
   // 先跳静态登录页，再清理菜单状态与动态路由，避免在激活路由上 removeRoute 触发 No match 错误
   router.push('/login').then(() => {
     useMenuStore().setMenuList(undefined);
-    if (router.hasRoute('parent')) {
-      router.removeRoute('parent');
-    }
+    // 统一走 clearDynamicRoutes：删动态路由根的同时放回 '/' 占位路由（同名机制），
+    // 避免后续任何对 '/' 的解析打 R0004 告警
+    clearDynamicRoutes();
   }).catch(() => {
     // 导航被重定向/取消时不影响调用方拿到原始 reject
   }).finally(() => {
@@ -98,6 +98,37 @@ let pendingRequests: Array<{
   reject: (reason?: any) => void;
   config: any;
 }> = [];
+
+/** 刷新令牌进行中的 Promise：axios 和 fetch 共用，避免重复刷新 */
+let refreshPromise: Promise<string | null> | null = null;
+
+/**
+ * 刷新令牌：用 httpOnly cookie 中的刷新令牌静默换取新访问令牌。
+ * <p>并发去重：刷新进行中时再次调用会复用同一次请求，返回相同的 Promise。</p>
+ * @returns 新 token 字符串，失败返回 null（调用方应自行处理登出）
+ */
+export const refreshAccessToken = async (): Promise<string | null> => {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+  refreshPromise = (async () => {
+    try {
+      const res = await service.post('/auth/refresh', {}, { _isRefreshRequest: true } as any) as unknown as Result<LoginResult>;
+      if (res?.code === 200 && res.data?.token) {
+        const { token, ...userInfo } = res.data;
+        useAuthStore().setToken(token);
+        useAuthStore().setUserInfo(userInfo);
+        return token;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+};
 
 /**
  * 尝试用 httpOnly cookie 中的刷新令牌静默换取新访问令牌。

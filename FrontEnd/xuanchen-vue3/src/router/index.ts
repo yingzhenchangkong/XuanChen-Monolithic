@@ -1,8 +1,25 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { markRaw } from 'vue';
+import { defineComponent, markRaw } from 'vue';
 import Layout from '@/layout/Index.vue';
 
+/**
+ * 未登录冷启动访问 / 时的占位路由：此时首页（home）还是动态路由、尚未注入，
+ * 不占位的话 router 安装期首次匹配 / 会打出 [VUE_ROUTER_R0004] No match 告警。
+ * name 必须与动态路由根的 name 'parent' 一致（见 permission.ts loadMenus）：
+ * 登录后 addRoute(dynamicRoutes) 按 vue-router 的同名替换规则把它顶掉，/ 落回真正的 Layout+home。
+ * 组件渲染为空：该路由只在“首跳被守卫重定向/中断”的瞬间被匹配，永远不会真正渲染。
+ * 不能用 redirect: '/login'——已登录但菜单加载失败（如后端 5xx，守卫 return false）时
+ * 会形成 / → login → / 的无限重定向，被 vue-router 以 infinite redirection 拒绝。
+ */
+export const homePlaceholderRoute = {
+  path: '/',
+  name: 'parent',
+  component: markRaw(defineComponent({ name: 'RouteHomePlaceholder', render: () => null })),
+  hidden: true,
+}
+
 export const routes = [
+  homePlaceholderRoute,
   {
     path: '/login',
     name: 'login',
@@ -135,6 +152,16 @@ export const routes = [
     hidden: true,
   },
   {
+    // 甘特图编辑器：全屏独立页面（不包 Layout），由在线文档 → 甘特图列表进入
+    path: '/onlinedoc/gantt/edit/:id',
+    name: 'ganttEditor',
+    component: () => import('@/views/plan/PlanGantt.vue'),
+    meta: {
+      title: '甘特图编辑',
+    },
+    hidden: true,
+  },
+  {
     // ONLYOFFICE 协同编辑：全屏独立页面，由「我的文件」进入
     path: '/fileedit/:id',
     name: 'officeEditor',
@@ -183,5 +210,22 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: routes,
 })
+
+/**
+ * 清理动态路由根（name 'parent'，由 permission.ts loadMenus 注入）。
+ *
+ * 占位路由与动态路由根同名——同名替换正是 '/' 能落回 Layout+home 的机制，
+ * 因此 removeRoute('parent') 会把占位一并删掉；删完必须立刻放回，否则在
+ * loadMenus 重新注入完成前，任何对 '/' 的解析（如 Login.vue 登录成功后
+ * 刻意与 loadMenus 并行的 router.push('/')）都会打出 R0004 告警。
+ * 登录成功（Login.vue）、退出登录（UserInfo.vue）、401 登出（httpRequest.ts）
+ * 三处统一走本方法，不要各自手写 hasRoute/removeRoute。
+ */
+export const clearDynamicRoutes = () => {
+  if (router.hasRoute('parent')) {
+    router.removeRoute('parent');
+    router.addRoute(homePlaceholderRoute);
+  }
+}
 
 export default router

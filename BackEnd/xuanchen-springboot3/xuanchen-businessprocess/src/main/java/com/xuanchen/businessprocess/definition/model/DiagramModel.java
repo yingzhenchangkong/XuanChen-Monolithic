@@ -46,10 +46,33 @@ public class DiagramModel implements Serializable {
         private String key;
         /** 名称 */
         private String name;
-        /** 节点类型：1用户任务 2开始 3结束 4排他网关 5抄送 6并行网关 */
+        /** 节点类型：1用户任务 2开始 3结束 4排他网关 5抄送 6并行网关 7服务节点 */
         private Integer type;
         /** 审批方式：1或签 2会签（仅用户任务） */
         private Integer approvalMode;
+        /** 后端联动处理器（用户任务/抄送节点/服务节点可配，按 seq 顺序执行） */
+        private List<HandlerModel> handlers = new ArrayList<>();
+    }
+
+    /**
+     * 节点后端联动处理器
+     */
+    @Data
+    public static class HandlerModel implements Serializable {
+        private static final long serialVersionUID = 1L;
+
+        /** 处理器标识（BpmNodeHandler.code，白名单内） */
+        private String code;
+        /** 执行阶段：SERVICE / ON_ENTER / ON_APPROVE / ON_REJECT */
+        private String phase;
+        /** 参数（JSON 对象字符串，值支持 ${form.xxx} 变量引用） */
+        private String params;
+        /** 是否事务提交后异步执行（true=不阻断流转，失败只记日志） */
+        private Boolean async;
+        /** 失败策略：1中止（回滚） 2重试后中止 3忽略 */
+        private Integer failPolicy;
+        /** 执行顺序 */
+        private Integer seq;
     }
 
     /**

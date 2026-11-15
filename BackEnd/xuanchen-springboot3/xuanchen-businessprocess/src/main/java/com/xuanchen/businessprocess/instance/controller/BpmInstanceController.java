@@ -3,6 +3,7 @@ package com.xuanchen.businessprocess.instance.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.common.entity.Result;
+import com.xuanchen.common.guard.Idempotent;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.businessprocess.instance.dto.BpmSubmitDTO;
 import com.xuanchen.businessprocess.instance.entity.BpmInstance;
@@ -37,6 +38,7 @@ public class BpmInstanceController {
      * 发起申请
      */
     @PostMapping("/submit")
+    @Idempotent(windowSeconds = 10)
     public Result<String> submit(@RequestBody BpmSubmitDTO dto, HttpServletRequest request) {
         String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         String error = instanceService.submit(userName, dto);

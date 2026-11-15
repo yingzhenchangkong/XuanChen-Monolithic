@@ -87,6 +87,7 @@ const url = reactive({
   delete: PersonApiUrl.INDEX_DELETE,
   deleteBatch: PersonApiUrl.INDEX_DELETE_BATCH,
   exportExcel: PersonApiUrl.INDEX_EXPORT_EXCEL,
+  exportExcelAsync: PersonApiUrl.INDEX_EXPORT_EXCEL_ASYNC,
   importExcel: PersonApiUrl.INDEX_IMPORT_EXCEL,
 });
 

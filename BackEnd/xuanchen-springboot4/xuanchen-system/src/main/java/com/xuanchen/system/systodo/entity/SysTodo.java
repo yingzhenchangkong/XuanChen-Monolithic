@@ -1,5 +1,6 @@
 package com.xuanchen.system.systodo.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
@@ -33,14 +34,14 @@ public class SysTodo implements Serializable {
     private String userName;
 
     /**
-     * 待办标题
+     * 待办事项
      */
     private String title;
 
     /**
-     * 待办内容
+     * 待办类型（字典 todo_type，接口层必填；历史数据可能为空）
      */
-    private String content;
+    private String todoType;
 
     /**
      * 优先级（1高 2中 3低）
@@ -63,6 +64,12 @@ public class SysTodo implements Serializable {
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime finishTime;
+
+    /**
+     * 是否已逾期（服务端按 status + dueDate 派生，不落库）
+     */
+    @TableField(exist = false)
+    private Boolean overdue;
 
     /**
      * 创建人（MybatisInterceptor 自动填充）

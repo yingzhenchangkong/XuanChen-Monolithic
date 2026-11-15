@@ -4,6 +4,10 @@
     <div ref="stageRef" class="bs-canvas-stage" :style="stageStyle" @pointerdown.self="emit('select', null)">
       <div v-if="config.canvas.showGrid" class="bs-canvas-grid"></div>
 
+      <!-- 三维场景层（设计器只读呈现，interactive=false 不拦截拖拽）：混合/三维模式挂载，置于组件之下 -->
+      <Screen3DLayer v-if="config.mode !== '2d'" :config="config" :interactive="false"
+        :dataset-map="datasetMap" />
+
       <div v-for="widget in sortedWidgets" :key="widget.id" class="bs-canvas-item"
         :class="{ 'is-selected': widget.id === selectedId }" :style="itemStyle(widget)"
         @pointerdown="startDrag($event, widget, 'move')">
@@ -32,6 +36,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import ScreenWidget from '../ScreenWidget.vue';
+import Screen3DLayer from '../Screen3DLayer.vue';
 import type { ScreenConfig, ScreenWidget as ScreenWidgetType, WidgetType } from '../../visualization.types';
 
 type DragMode = 'move' | 'resize-nw' | 'resize-ne' | 'resize-sw' | 'resize-se';

@@ -7,6 +7,7 @@ import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.system.systodo.dto.TodoIdDTO;
+import com.xuanchen.system.systodo.dto.TodoCountVO;
 import com.xuanchen.system.systodo.entity.SysTodo;
 import com.xuanchen.system.systodo.service.ISysTodoService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,7 +39,7 @@ public class SysTodoController {
     /**
      * 我的待办分页列表
      *
-     * @param sysTodo  查询条件（title 模糊 / status 精确）
+     * @param sysTodo  查询条件（title 模糊 / status、todoType 精确）
      * @param pageNo   页码
      * @param pageSize 每页条数
      * @param req      请求
@@ -59,9 +60,24 @@ public class SysTodoController {
     }
 
     /**
+     * 我的待办计数（未完成 / 其中逾期），供顶栏铃铛一次取两个数字
+     *
+     * @param req 请求
+     * @return 计数结果
+     */
+    @GetMapping("/count")
+    public Result<TodoCountVO> count(HttpServletRequest req) {
+        String userName = authServiceCommon.getUserNameByToken(req.getHeader("XC-ACCESS-TOKEN"));
+        if (StringUtil.isEmpty(userName)) {
+            return Result.unauthorized("未登录或登录已过期，请重新登录！");
+        }
+        return Result.success(sysTodoService.countMine(userName));
+    }
+
+    /**
      * 新增待办（归属当前登录用户）
      *
-     * @param sysTodo 待办内容
+     * @param sysTodo 待办事项
      * @param req     请求
      * @return 结果
      */
@@ -72,14 +88,19 @@ public class SysTodoController {
             return Result.unauthorized("未登录或登录已过期，请重新登录！");
         }
         if (StringUtil.isEmpty(sysTodo.getTitle())) {
-            return Result.badRequest("待办标题不能为空！");
+            return Result.badRequest("待办事项不能为空！");
         }
         if (sysTodo.getTitle().length() > 200) {
-            return Result.badRequest("待办标题不能超过200字！");
+            return Result.badRequest("待办事项不能超过200字！");
         }
-        if (sysTodo.getContent() != null && sysTodo.getContent().length() > 1000) {
-            return Result.badRequest("待办内容不能超过1000字！");
+        String todoType = normalizeTodoType(sysTodo.getTodoType());
+        if (StringUtil.isEmpty(todoType)) {
+            return Result.badRequest("待办类型不能为空！");
         }
+        if (todoType.length() > 32) {
+            return Result.badRequest("待办类型不能超过32个字符！");
+        }
+        sysTodo.setTodoType(todoType);
         // 归属与初始状态由服务端决定，不接受客户端传入
         sysTodo.setId(null);
         sysTodo.setUserName(userName);
@@ -92,7 +113,7 @@ public class SysTodoController {
     /**
      * 编辑待办（仅本人，仅未完成状态可编辑）
      *
-     * @param sysTodo 待办内容（须含 id）
+     * @param sysTodo 待办事项（须含 id）
      * @param req     请求
      * @return 结果
      */
@@ -106,20 +127,27 @@ public class SysTodoController {
             return Result.badRequest("待办ID不能为空！");
         }
         if (StringUtil.isEmpty(sysTodo.getTitle())) {
-            return Result.badRequest("待办标题不能为空！");
+            return Result.badRequest("待办事项不能为空！");
         }
-        if (sysTodo.getContent() != null && sysTodo.getContent().length() > 1000) {
-            return Result.badRequest("待办内容不能超过1000字！");
+        String todoType = normalizeTodoType(sysTodo.getTodoType());
+        if (StringUtil.isEmpty(todoType)) {
+            return Result.badRequest("待办类型不能为空！");
         }
-        // 归属字段不允许通过编辑修改
-        sysTodo.setUserName(null);
-        sysTodo.setStatus(null);
-        sysTodo.setFinishTime(null);
+        if (todoType.length() > 32) {
+            return Result.badRequest("待办类型不能超过32个字符！");
+        }
+        // 只更新允许编辑的字段：显式 set 保证清空截止时间能真正写入 NULL
+        //（update(entity, wrapper) 会忽略实体里的 null 字段），归属字段也无从被客户端改写；
+        // todo_type 已必填，此处不会写入 NULL
         UpdateWrapper<SysTodo> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.eq("id", sysTodo.getId())
+        updateWrapper.set("title", sysTodo.getTitle())
+                .set("priority", sysTodo.getPriority() == null ? 2 : sysTodo.getPriority())
+                .set("due_date", sysTodo.getDueDate())
+                .set("todo_type", todoType)
+                .eq("id", sysTodo.getId())
                 .eq("user_name", userName)
                 .eq("status", 0);
-        boolean updated = sysTodoService.update(sysTodo, updateWrapper);
+        boolean updated = sysTodoService.update(updateWrapper);
         if (!updated) {
             return Result.badRequest("待办不存在、已完成或无权操作他人待办！");
         }
@@ -153,6 +181,36 @@ public class SysTodoController {
             return Result.badRequest("待办不存在或无权操作他人待办！");
         }
         return Result.success("完成成功！");
+    }
+
+    /**
+     * 恢复待办（仅本人，已完成 -> 未完成；供工作台日历/列表误操作回退）
+     *
+     * @param dto 仅含待办 id
+     * @param req 请求
+     * @return 结果
+     */
+    @PostMapping("/reopen")
+    public Result<String> reopen(@RequestBody TodoIdDTO dto, HttpServletRequest req) {
+        String userName = authServiceCommon.getUserNameByToken(req.getHeader("XC-ACCESS-TOKEN"));
+        if (StringUtil.isEmpty(userName)) {
+            return Result.unauthorized("未登录或登录已过期，请重新登录！");
+        }
+        String id = dto == null ? null : dto.getId();
+        if (StringUtil.isEmpty(id)) {
+            return Result.badRequest("待办ID不能为空！");
+        }
+        UpdateWrapper<SysTodo> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.set("status", 0)
+                .set("finish_time", null)
+                .eq("id", id)
+                .eq("user_name", userName)
+                .eq("status", 1);
+        boolean updated = sysTodoService.update(updateWrapper);
+        if (!updated) {
+            return Result.badRequest("待办不存在、未完成或无权操作他人待办！");
+        }
+        return Result.success("恢复成功！");
     }
 
     /**
@@ -223,5 +281,18 @@ public class SysTodoController {
         sysTodoService.remove(
                 new UpdateWrapper<SysTodo>().in("id", listIds).eq("user_name", userName));
         return Result.success("删除成功!");
+    }
+
+    /**
+     * 待办类型归一化：去首尾空白，空串归一为 null 供 add/edit 做必填校验；
+     * 长度上限与 sys_todo.todo_type 列一致。类型值取自数据字典 todo_type，后端不硬编码枚举，
+     * 管理员可在字典管理页自行扩充分类。历史库里已存在的 NULL 数据仍可正常查询与展示。
+     */
+    private String normalizeTodoType(String todoType) {
+        if (todoType == null) {
+            return null;
+        }
+        String value = todoType.trim();
+        return value.isEmpty() ? null : value;
     }
 }

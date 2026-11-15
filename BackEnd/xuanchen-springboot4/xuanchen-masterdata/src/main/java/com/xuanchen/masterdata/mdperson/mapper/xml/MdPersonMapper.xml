@@ -38,24 +38,24 @@
 
     <!-- 回收站 彻底删除 人员部门关系（限定 person_id 仍处于回收站中，避免误删已还原人员的关系） -->
     <delete id="deleteRecycleBinDept">
-        DELETE d FROM md_person_dept d
-        INNER JOIN md_person p ON p.id = d.person_id
-        WHERE p.del_flag = 1
-        AND p.id IN
+        DELETE FROM md_person_dept
+        WHERE person_id IN (
+            SELECT p.id FROM md_person p WHERE p.del_flag = 1 AND p.id IN
         <foreach collection="personIds" index="index" item="id" open="(" separator="," close=")">
             #{id}
         </foreach>
+        )
     </delete>
 
     <!-- 回收站 彻底删除 人员岗位关系 -->
     <delete id="deleteRecycleBinPost">
-        DELETE r FROM md_person_post r
-        INNER JOIN md_person p ON p.id = r.person_id
-        WHERE p.del_flag = 1
-        AND p.id IN
+        DELETE FROM md_person_post
+        WHERE person_id IN (
+            SELECT p.id FROM md_person p WHERE p.del_flag = 1 AND p.id IN
         <foreach collection="personIds" index="index" item="id" open="(" separator="," close=")">
             #{id}
         </foreach>
+        )
     </delete>
 
     <!-- 回收站 还原 -->

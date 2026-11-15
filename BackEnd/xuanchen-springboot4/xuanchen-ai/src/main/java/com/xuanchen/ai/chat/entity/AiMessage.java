@@ -36,6 +36,9 @@ public class AiMessage implements Serializable {
     /** 引用列表（JSON 数组字符串：[{fileName,docId,score,snippet}]） */
     private String refs;
 
+    /** 用户反馈：0 无 / 1 赞 / -1 踩 */
+    private Integer feedback;
+
     /** 创建时间 */
     private LocalDateTime createTime;
 }

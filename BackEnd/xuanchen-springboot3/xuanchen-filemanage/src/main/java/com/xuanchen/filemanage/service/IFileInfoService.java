@@ -86,6 +86,28 @@ public interface IFileInfoService extends IService<FileInfo> {
     Map<String, Object> textContent(String id, String charset, int maxBytes, String username, boolean isAdmin);
 
     /**
+     * 签发预览/下载地址（内部通道：不做文件属主校验）。
+     * <p>仅供调用方已完成自身业务鉴权的场景使用——例如 AI 知识库共享文档预览：
+     * 文件在知识库内跨用户共享，「我的文件」的属主防线在此不适用，
+     * 访问权限由业务侧（能否看到该知识库文档）自行把关。</p>
+     *
+     * @param id     文件元数据 id
+     * @param inline true=内联预览
+     * @return 访问 URL
+     */
+    String getUrlInternal(String id, boolean inline);
+
+    /**
+     * 读取文本类文件内容（内部通道：不做文件属主校验，鉴权归调用方，编码探测规则同 {@link #textContent}）
+     *
+     * @param id       文件元数据 id
+     * @param charset  指定编码（空=自动探测）
+     * @param maxBytes 单次最多读取的字节数，超出按字符边界截断
+     * @return {content=文本内容, charset=实际编码, truncated=是否截断, fileSize=文件总字节数}
+     */
+    Map<String, Object> textContentInternal(String id, String charset, int maxBytes);
+
+    /**
      * 删除（本人或 admin）：进回收站——逻辑删元数据并记录 delete_time，
      * 存储对象保留，由回收站恢复 / 彻底删除 / 超期定时清理负责移除
      */

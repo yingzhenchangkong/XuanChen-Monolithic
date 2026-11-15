@@ -2,6 +2,7 @@ package com.xuanchen.filemanage.controller;
 
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.utils.FileSecurityUtil;
+import com.xuanchen.common.utils.UploadPathUtil;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -49,7 +50,7 @@ public class FileManageController {
 
     @PostConstruct
     public void initUploadRoot() {
-        uploadRoot = Paths.get(uploadPath).toAbsolutePath().normalize();
+        uploadRoot = UploadPathUtil.resolve(uploadPath);
         try {
             Files.createDirectories(uploadRoot);
             log.info("文件上传根目录初始化成功: {}", uploadRoot);
@@ -149,7 +150,7 @@ public class FileManageController {
         String dbRelativePath = subPath.isEmpty() ? storedName : subPath + "/" + storedName;
         Path target;
         try {
-            target = FileSecurityUtil.resolveUnderRoot(Paths.get(uploadPath), dbRelativePath);
+            target = FileSecurityUtil.resolveUnderRoot(UploadPathUtil.resolve(uploadPath), dbRelativePath);
         } catch (IllegalArgumentException e) {
             return Result.badRequest(e.getMessage());
         }

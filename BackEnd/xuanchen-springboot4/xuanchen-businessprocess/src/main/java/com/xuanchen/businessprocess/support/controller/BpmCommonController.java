@@ -5,6 +5,8 @@ import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.businessprocess.definition.entity.BpmDefinition;
+import com.xuanchen.businessprocess.definition.entity.BpmDefinitionVO;
+import com.xuanchen.businessprocess.definition.service.BpmDefinitionCacheService;
 import com.xuanchen.businessprocess.definition.entity.BpmNode;
 import com.xuanchen.businessprocess.definition.entity.BpmNodeRule;
 import com.xuanchen.businessprocess.definition.mapper.BpmNodeMapper;
@@ -49,6 +51,8 @@ public class BpmCommonController {
     private IBpmDelegateService delegateService;
     @Autowired
     private IAuthServiceCommon authServiceCommon;
+    @Autowired
+    private BpmDefinitionCacheService definitionCacheService;
 
     /**
      * 启用账号下拉（用户名 + 昵称；发起人自选审批人、角色规则值参考用）
@@ -63,31 +67,26 @@ public class BpmCommonController {
      */
     @GetMapping("/chooserNodes")
     public Result<List<Map<String, Object>>> chooserNodes(@RequestParam(name = "definitionId") String definitionId) {
-        BpmDefinition definition = definitionService.getById(definitionId);
-        if (definition == null || definition.getStatus() == null || definition.getStatus() != 1) {
+        // 定义 + 节点名 + 自选审批人规则聚合缓存，命中时零 SQL；
+        // 定义写端点提交后会递增 BPM 域版本，启用后编辑也能即时反映到发起页。
+        BpmDefinitionVO definition = definitionCacheService.get(definitionId);
+        if (definition == null || !definition.isEnabled()) {
             return Result.badRequest("流程定义不存在或未启用！");
         }
-        Map<String, String> nameMap = new HashMap<>();
-        List<BpmNode> nodes = nodeMapper.selectList(new LambdaQueryWrapper<BpmNode>()
-                .eq(BpmNode::getDefinitionId, definitionId));
-        if (nodes != null) {
-            nodes.forEach(n -> nameMap.put(n.getNodeKey(), n.getNodeName()));
-        }
-        List<BpmNodeRule> rules = ruleMapper.selectList(new LambdaQueryWrapper<BpmNodeRule>()
-                .eq(BpmNodeRule::getDefinitionId, definitionId)
-                .eq(BpmNodeRule::getRuleType, 3));
+        Map<String, String> nameMap = definition.getNodeNames() == null
+                ? new HashMap<>() : definition.getNodeNames();
+        List<String> nodeKeys = definition.getSelfSelectNodeKeys() == null
+                ? new ArrayList<>() : definition.getSelfSelectNodeKeys();
         List<Map<String, Object>> data = new ArrayList<>();
-        if (rules != null) {
-            for (BpmNodeRule rule : rules) {
-                // 节点不存在（脏规则）时跳过
-                if (!nameMap.containsKey(rule.getNodeKey())) {
-                    continue;
-                }
-                Map<String, Object> item = new HashMap<>();
-                item.put("key", rule.getNodeKey());
-                item.put("name", nameMap.get(rule.getNodeKey()));
-                data.add(item);
+        for (String nodeKey : nodeKeys) {
+            // 节点不存在（脏规则）时跳过
+            if (nodeKey == null || !nameMap.containsKey(nodeKey)) {
+                continue;
             }
+            Map<String, Object> item = new HashMap<>();
+            item.put("key", nodeKey);
+            item.put("name", nameMap.get(nodeKey));
+            data.add(item);
         }
         return Result.success(data);
     }

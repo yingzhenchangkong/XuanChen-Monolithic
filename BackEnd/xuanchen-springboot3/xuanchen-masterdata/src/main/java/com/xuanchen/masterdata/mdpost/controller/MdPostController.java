@@ -11,6 +11,7 @@ import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.excel.FesodSheetListener;
 import com.xuanchen.common.excel.FesodSheetExportUtil;
 import com.xuanchen.common.utils.StringUtil;
+import com.xuanchen.masterdata.cache.MdCacheService;
 import com.xuanchen.masterdata.mdpost.entity.MdPost;
 import com.xuanchen.masterdata.mdpost.service.IMdPostService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,10 +37,12 @@ import java.util.Map;
  */
 @RestController
 @RequiresRoles("admin")
-@RequestMapping("/system/post")
+@RequestMapping("/masterdata/post")
 public class MdPostController {
     @Autowired
     private IMdPostService mdPostService;
+    @Autowired
+    private MdCacheService mdCacheService;
 
     /**
      * 分页列表查询
@@ -257,7 +260,7 @@ public class MdPostController {
     public Result<List<MdPost>> select() {
         QueryWrapper<MdPost> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("del_flag", CommonConst.DEL_FLAG_NORMAL).eq("status", CommonConst.STATUS_ENABLED).orderByAsc("order_no");
-        List<MdPost> list = mdPostService.list(queryWrapper);
+        List<MdPost> list = mdCacheService.postSelect(() -> mdPostService.list(queryWrapper));
         return Result.success(list);
     }
 

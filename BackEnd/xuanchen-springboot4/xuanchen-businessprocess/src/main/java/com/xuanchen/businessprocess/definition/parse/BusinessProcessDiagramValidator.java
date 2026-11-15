@@ -18,7 +18,7 @@ import java.util.Set;
  * 图模型校验器-->流程设计保存前的结构校验
  *
  * <p>校验项：唯一开始/可达结束、规则必配、排他网关条件覆盖、抄送节点恰 1 出边、
- * 并行网关分叉/汇聚形态（同一网关不得同时多入多出）。</p>
+ * 并行网关分叉/汇聚形态（同一网关不得同时多入多出）、服务节点处理器必配且单出边。</p>
 
  * @author XuanChen
  * @date 2026-10-23
@@ -117,6 +117,27 @@ public final class BusinessProcessDiagramValidator {
                         }
                     }
                 }
+            }
+        }
+        // 服务节点校验：必须有处理器、单条出边、不得配审批人规则
+        for (DiagramModel.NodeModel node : model.getNodes()) {
+            if (node.getType() != 7) {
+                continue;
+            }
+            if (node.getHandlers() == null || node.getHandlers().isEmpty()) {
+                return "服务节点【" + safeName(node) + "】未配置后端处理器！";
+            }
+            for (DiagramModel.HandlerModel handler : node.getHandlers()) {
+                if (handler.getCode() == null || handler.getCode().isBlank()) {
+                    return "服务节点【" + safeName(node) + "】存在未选择处理器的配置项！";
+                }
+            }
+            List<DiagramModel.FlowModel> outs = outFlows(model, node.getKey());
+            if (outs.isEmpty()) {
+                return "服务节点【" + safeName(node) + "】没有出边！";
+            }
+            if (outs.size() > 1) {
+                return "服务节点【" + safeName(node) + "】只能有 1 条出边，多分支请接网关！";
             }
         }
         // 网关出边校验：有条件或标记默认；非网关节点不允许 default 流

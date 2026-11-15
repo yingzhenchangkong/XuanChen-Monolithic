@@ -1,8 +1,8 @@
 <template>
-  <div class="office-editor-page">
-    <!-- 顶栏：返回 / 文件名 / 刷新 -->
+  <div class="office-editor-page" :class="{ 'is-embedded': embedded }">
+    <!-- 顶栏：返回 / 文件名 / 刷新（嵌入工作台全屏弹窗时由弹窗标题栏负责关闭，不显示返回） -->
     <div class="editor-topbar">
-      <a-button type="text" @click="goBack">
+      <a-button v-if="!embedded" type="text" @click="goBack">
         <template #icon><ArrowLeftOutlined /></template>
         返回
       </a-button>
@@ -51,13 +51,23 @@ declare global {
 const route = useRoute();
 const router = useRouter();
 
+/**
+ * embedded=true：由工作台「在线文档」面板放进全屏弹窗里复用，
+ * 文件 id 由 props 传入、隐藏返回按钮、高度改为铺满父容器；
+ * 独立路由页行为完全不变。
+ */
+const props = withDefaults(
+  defineProps<{ fileId?: string; embedded?: boolean }>(),
+  { fileId: '', embedded: false },
+);
+
 const docTitle = ref('');
 const booting = ref(false);
 const loadError = ref('');
 let editorInstance: DocsApiEditor | null = null;
 let loadedScriptSrc = '';
 
-const fileId = String(route.params.id ?? '');
+const currentFileId = props.fileId || String(route.params.id ?? '');
 
 /** 动态加载 DS 的 api.js（同一地址只加载一次） */
 function loadScript(src: string): Promise<void> {
@@ -79,14 +89,14 @@ function loadScript(src: string): Promise<void> {
 }
 
 async function boot() {
-  if (!fileId) {
+  if (!currentFileId) {
     loadError.value = '缺少文件参数';
     return;
   }
   booting.value = true;
   loadError.value = '';
   try {
-    const res = await getOfficeConfigApi(fileId);
+    const res = await getOfficeConfigApi(currentFileId);
     if (res.code !== 200 || !res.data) {
       message.error(res.msg || '获取编辑配置失败');
       loadError.value = res.msg || '获取编辑配置失败';
@@ -129,6 +139,11 @@ onBeforeUnmount(() => {
   flex-direction: column;
   height: 100vh;
   background: #f5f6f8;
+
+  &.is-embedded {
+    height: 100%;
+    min-height: 0;
+  }
 }
 
 .editor-topbar {

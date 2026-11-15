@@ -14,15 +14,16 @@ spring:
       time-between-eviction-runs-millis: 60000
       min-evictable-idle-time-millis: 300000
       # 连接有效性检测：仅 test-while-idle，借出时不做额外校验（性能优先）
-      validation-query: SELECT 1
+      # 各数据库探活语句由 application-db-{mysql,pg,dm}.yml 覆盖；此处为 MySQL 默认值
+      validation-query: ${XC_DB_VALIDATION_QUERY:SELECT 1}
       test-while-idle: true
       test-on-borrow: false
       test-on-return: false
-      # 开启 PSCache（MySQL 5.5+ 建议开启）
-      pool-prepared-statements: true
+      # PSCache 与 wall 防火墙是与方言相关的，由 application-db-{mysql,pg,dm}.yml 覆盖
+      pool-prepared-statements: ${XC_DB_PSCACHE:true}
       max-pool-prepared-statement-per-connection-size: 20
-      # stat：SQL 执行统计；wall：SQL 注入防火墙
-      filters: stat,wall
+      # stat：SQL 执行统计；wall：SQL 注入防火墙（按 MySQL 语法解析，切库后默认关闭）
+      filters: ${XC_DB_DRUID_FILTERS:stat,wall}
       filter:
         stat:
           enabled: true
@@ -66,7 +67,15 @@ spring:
       mail.smtp.ssl.enable: ${SPRING_MAIL_SSL_ENABLE:true}
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
-      mail.smtp.writetimeout: 5000
+      mail.smtp.      writetimeout: 5000
+  task:
+    scheduling:
+      # 定时任务调度池：Spring Boot 默认 pool.size=1，所有 @Scheduled 串行执行。
+      # 当前 6 个调度任务（文件清理/通知发布/接口定时采集/采集任务/TTL 清理/缓存对齐）
+      # 共用该池，任一任务阻塞会饿死其余任务；显式扩到 4 并发。
+      pool:
+        size: ${XUANCHEN_SCHEDULING_POOL_SIZE:4}
+      thread-name-prefix: xc-sched-
 mybatis-plus:
   mapper-locations: classpath*:com/xuanchen/**/xml/*Mapper.xml
   global-config:
@@ -75,6 +84,13 @@ mybatis-plus:
   # common 被 dev/prod 共同 include，这里开启会导致生产环境向控制台泄露全部 SQL 与参数
 
 xuanchen:
+  db:
+    # 主库厂商：留空时按 spring.datasource.url 自动推断；显式配置便于审计
+    vendor: ${XC_DB_VENDOR:}
+    # true=方言配置与 JDBC URL 不一致时启动失败（推荐生产开启）
+    strict: ${XC_DB_STRICT:false}
+    # true=分页交给 MyBatis-Plus 按 JDBC URL 自动识别 DbType
+    auto-detect-pagination: ${XC_DB_AUTO_DETECT_PAGINATION:true}
   security:
     # 可信反向代理网段（逗号分隔 CIDR）：只有直连对端命中这些网段时，才采信 X-Forwarded-For/X-Real-IP；
     # 留空（生产默认）= 只认 TCP 对端 RemoteAddr，客户端伪造的代理头一律无效。
@@ -112,3 +128,33 @@ xuanchen:
     # 发件人地址（含昵称时形如：萱晨管理系统 <noreply@example.com>）；留空则回退为 spring.mail.username。
     # 生产使用找回密码功能前必须配置 SPRING_MAIL_* 与 XUANCHEN_MAIL_FROM，否则邮件无法真正发出
     from: ${XUANCHEN_MAIL_FROM:}
+  dict:
+    # 字典缓存总开关：false = 所有字典读请求直查数据库（Redis 故障时可一键降级）
+    cache-enabled: ${XUANCHEN_DICT_CACHE_ENABLED:true}
+    # 字典项 / 主表缓存有效期（秒），默认 24h；写操作提交后立即重建，TTL 仅作兜底
+    cache-ttl-seconds: ${XUANCHEN_DICT_CACHE_TTL:86400}
+    # 空字典 / 不存在编码的负缓存有效期（秒），防止不存在的 dictCode 每次打库
+    negative-ttl-seconds: ${XUANCHEN_DICT_NEGATIVE_TTL:300}
+    # 定时全量对齐由 CacheSupport.scheduledReconcile 统一负责（见 xuanchen.cache.reconcile-*），此处不再单独配置
+  cache:
+    # 业务元数据缓存总开关：false = 所有新增缓存直查数据库（Redis 故障一键降级）。
+    # 注意字典使用独立的 xuanchen.dict.cache-enabled，不受此开关影响。
+    enabled: ${XUANCHEN_CACHE_ENABLED:true}
+    # 各缓存 TTL（秒）。写操作提交后通过版本号即时失效，TTL 只是兜底回收旧键。
+    default-ttl-seconds: ${XUANCHEN_CACHE_DEFAULT_TTL:3600}
+    config-local-ttl-seconds: ${XUANCHEN_CACHE_CONFIG_LOCAL_TTL:60}
+    auth-ttl-seconds: ${XUANCHEN_CACHE_AUTH_TTL:900}
+    menu-ttl-seconds: ${XUANCHEN_CACHE_MENU_TTL:1800}
+    md-ttl-seconds: ${XUANCHEN_CACHE_MD_TTL:3600}
+    bpm-ttl-seconds: ${XUANCHEN_CACHE_BPM_TTL:3600}
+    notice-ttl-seconds: ${XUANCHEN_CACHE_NOTICE_TTL:30}
+    todo-ttl-seconds: ${XUANCHEN_CACHE_TODO_TTL:30}
+    collab-ttl-seconds: ${XUANCHEN_CACHE_COLLAB_TTL:600}
+    screen-ttl-seconds: ${XUANCHEN_CACHE_SCREEN_TTL:3600}
+    report-ttl-seconds: ${XUANCHEN_CACHE_REPORT_TTL:3600}
+    # 开放接口路由缓存：修复原 set 无 TTL（永久驻留）与未发布接口无负缓存
+    api-route-ttl-seconds: ${XUANCHEN_CACHE_API_ROUTE_TTL:3600}
+    api-route-negative-ttl-seconds: ${XUANCHEN_CACHE_API_ROUTE_NEGATIVE_TTL:300}
+    # 定时全量对齐（毫秒）：递增所有域版本，覆盖 DBA 直改库等绕过业务入口的变更
+    reconcile-delay-ms: ${XUANCHEN_CACHE_RECONCILE_DELAY_MS:3600000}
+    reconcile-initial-delay-ms: ${XUANCHEN_CACHE_RECONCILE_INITIAL_DELAY_MS:60000}

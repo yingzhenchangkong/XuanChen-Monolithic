@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.businessprocess.gantt.mapper.GanttTaskMapper">
+    <!--
+      计划详情：一次取回项目下全部未删除任务。
+      DATE_FORMAT 统一输出 yyyy-MM-dd 字符串，避免 Jackson2 / Jackson3 日期序列化差异；
+      暂不 JOIN 人员表（全量 SQL 中用户表仍为 sys_account，profile 拆分未完成），
+      展示名直接取 assignee_user_name。
+    -->
+    <select id="selectPlanTasks" resultType="com.xuanchen.businessprocess.gantt.vo.GanttTaskVO">
+        SELECT t.id,
+               t.project_id,
+               t.parent_id,
+               t.task_name,
+               t.task_type,
+               <choose>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(t.start_date, '%Y-%m-%d')</when>
+            <otherwise>TO_CHAR(t.start_date, 'YYYY-MM-DD')</otherwise>
+        </choose> AS start_date,
+               <choose>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(t.end_date, '%Y-%m-%d')</when>
+            <otherwise>TO_CHAR(t.end_date, 'YYYY-MM-DD')</otherwise>
+        </choose>   AS end_date,
+               t.duration,
+               t.progress,
+               t.assignee_user_name,
+               t.assignee_user_name                   AS assignee_name,
+               t.priority,
+               t.sort_no,
+               t.status
+        FROM gantt_task t
+        WHERE t.project_id = #{projectId}
+          AND t.del_flag = 0
+        ORDER BY t.sort_no ASC, t.start_date ASC, t.id ASC
+    </select>
+</mapper>

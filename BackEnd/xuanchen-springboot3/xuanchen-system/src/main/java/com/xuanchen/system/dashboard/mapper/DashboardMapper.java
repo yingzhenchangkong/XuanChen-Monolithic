@@ -1,5 +1,6 @@
 package com.xuanchen.system.dashboard.mapper;
 
+import com.xuanchen.system.dashboard.vo.DashboardCalendarVO;
 import com.xuanchen.system.dashboard.vo.DashboardNoticeVO;
 import com.xuanchen.system.dashboard.vo.DashboardTodoVO;
 import com.xuanchen.system.dashboard.vo.LoginTrendVO;
@@ -48,22 +49,20 @@ public interface DashboardMapper {
     Integer countTodayLogin(@Param("beginTime") LocalDateTime beginTime);
 
     /**
-     * 未读公告 top N
+     * 全部未读公告（按发布时间倒序，不截断；工作台面板固定高度滚动展示）
      *
      * @param userName 登录名
-     * @param limit    条数
      * @return 通知列表
      */
-    List<DashboardNoticeVO> listUnreadNotice(@Param("userName") String userName, @Param("limit") int limit);
+    List<DashboardNoticeVO> listUnreadNotice(@Param("userName") String userName);
 
     /**
-     * 未完成待办 top N（按优先级升序、截止时间升序）
+     * 全部未完成待办（逾期置顶，其次按优先级 / 截止时间升序，不截断）
      *
      * @param userName 登录名
-     * @param limit    条数
      * @return 待办列表
      */
-    List<DashboardTodoVO> listPendingTodo(@Param("userName") String userName, @Param("limit") int limit);
+    List<DashboardTodoVO> listPendingTodo(@Param("userName") String userName);
 
     /**
      * 区间内按天成功登录次数（缺日由 service 层补零）
@@ -74,4 +73,40 @@ public interface DashboardMapper {
      */
     List<LoginTrendVO> countLoginGroupByDay(@Param("beginTime") LocalDateTime beginTime,
                                             @Param("endTime") LocalDateTime endTime);
+
+    /**
+     * 区间内按截止日期标点的个人待办（含已完成，日历展示 + 勾选操作）
+     *
+     * @param userName  登录名
+     * @param beginTime 起始时间（含）
+     * @param endTime   结束时间（不含）
+     * @return 日历事项
+     */
+    List<DashboardCalendarVO> listCalendarTodo(@Param("userName") String userName,
+                                               @Param("beginTime") LocalDateTime beginTime,
+                                               @Param("endTime") LocalDateTime endTime);
+
+    /**
+     * 区间内按任务生成时间标点的待我审批（bpm_task.status=1）
+     *
+     * @param userName  登录名
+     * @param beginTime 起始时间（含）
+     * @param endTime   结束时间（不含）
+     * @return 日历事项
+     */
+    List<DashboardCalendarVO> listCalendarApprove(@Param("userName") String userName,
+                                                  @Param("beginTime") LocalDateTime beginTime,
+                                                  @Param("endTime") LocalDateTime endTime);
+
+    /**
+     * 区间内按发布时间标点的已发布公告（本人可见范围，含阅读状态）
+     *
+     * @param userName  登录名
+     * @param beginTime 起始时间（含）
+     * @param endTime   结束时间（不含）
+     * @return 日历事项
+     */
+    List<DashboardCalendarVO> listCalendarNotice(@Param("userName") String userName,
+                                                 @Param("beginTime") LocalDateTime beginTime,
+                                                 @Param("endTime") LocalDateTime endTime);
 }

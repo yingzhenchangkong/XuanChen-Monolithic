@@ -10,6 +10,7 @@ import com.xuanchen.common.utils.JsonUtils;
 import com.xuanchen.common.utils.RedisUtil;
 import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.monitor.onlineuser.entity.OnlineUserInfo;
+import com.xuanchen.monitor.onlineuser.entity.OnlineUserStat;
 import com.xuanchen.monitor.onlineuser.service.IOnlineUserInfoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,8 +38,17 @@ public class OnlineUserController {
                                                            @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                                                            @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {
         Page<OnlineUserInfo> page = new Page<>(pageNo, pageSize);
-        IPage<OnlineUserInfo> pageList = onlineUserInfoService.list(page);
+        IPage<OnlineUserInfo> pageList = onlineUserInfoService.list(page, onlineUserInfo.getUserName());
         return Result.success(pageList);
+    }
+
+    /**
+     * 在线会话概览统计（总数 / PC / 移动端 / 未知），供列表页顶部卡片展示。
+     * 口径为全局在线会话数，不随列表搜索条件变化。
+     */
+    @GetMapping("/stat")
+    public Result<OnlineUserStat> getOnlineUserStat() {
+        return Result.success(onlineUserInfoService.stat());
     }
 
     /**

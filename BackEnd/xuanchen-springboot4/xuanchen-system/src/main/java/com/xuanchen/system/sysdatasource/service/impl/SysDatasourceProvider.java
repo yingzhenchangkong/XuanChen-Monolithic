@@ -1,12 +1,13 @@
 package com.xuanchen.system.sysdatasource.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.xuanchen.common.cache.CacheDomains;
+import com.xuanchen.common.cache.CacheSupport;
 import com.xuanchen.common.datasource.DatasourceConnectionFactory;
 import com.xuanchen.common.datasource.DatasourceProvider;
 import com.xuanchen.common.entity.DatasourceInfo;
 import com.xuanchen.common.entity.DatasourceOption;
 import com.xuanchen.common.exception.BusinessException;
-import com.xuanchen.common.utils.RedisUtil;
 import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.common.utils.SysAesUtil;
 import com.xuanchen.system.sysdatasource.entity.SysDatasource;
@@ -22,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 /**
  * 统一数据源读取实现（{@link DatasourceProvider} 的唯一实现方）。
@@ -32,8 +32,8 @@ import java.util.UUID;
  * {@link #listEnabled()} / {@link #listOptions()} / {@link #getBatch(Collection)}
  * 返回的 DTO 不含密码，避免明文口令长期驻留堆内存、也避免某一条坏口令拖垮全部模块。
  * <p>
- * 多实例：写操作除本地 evict 外，还会 bump Redis 全局版本号；其他实例在 load 时
- * 发现版本变化即丢弃本地快照并关闭全部连接池，避免旧口令被无限期复用。
+ * 多实例：写操作除本地 evict 外，还会通过 {@link CacheSupport} bump DATASOURCE 域版本号；
+ * 其他实例在 load 时发现版本变化即丢弃本地快照并关闭全部连接池，避免旧口令被无限期复用。
  *
  * @author XuanChen
  * @date 2026-11-05
@@ -42,14 +42,10 @@ import java.util.UUID;
 @Service
 public class SysDatasourceProvider implements DatasourceProvider {
 
-    /** 全局版本号（Redis），用于跨实例失效 */
-    public static final String VERSION_KEY = "sys:datasource:version";
-    private static final String VERSION_INITIAL = "0";
-
     private final ISysDatasourceService datasourceService;
     private final SysAesUtil aesUtil;
     private final DatasourceConnectionFactory connectionFactory;
-    private final RedisUtil redisUtil;
+    private final CacheSupport cacheSupport;
 
     /** 快照有效期（秒），0 表示不缓存 */
     @Value("${xuanchen.datasource.cache-ttl-seconds:60}")
@@ -60,11 +56,11 @@ public class SysDatasourceProvider implements DatasourceProvider {
     public SysDatasourceProvider(ISysDatasourceService datasourceService,
                                  SysAesUtil aesUtil,
                                  DatasourceConnectionFactory connectionFactory,
-                                 RedisUtil redisUtil) {
+                                 CacheSupport cacheSupport) {
         this.datasourceService = datasourceService;
         this.aesUtil = aesUtil;
         this.connectionFactory = connectionFactory;
-        this.redisUtil = redisUtil;
+        this.cacheSupport = cacheSupport;
     }
 
     @Override
@@ -178,21 +174,12 @@ public class SysDatasourceProvider implements DatasourceProvider {
     }
 
     private String currentVersion() {
-        try {
-            Object value = redisUtil.get(VERSION_KEY);
-            return value == null ? VERSION_INITIAL : String.valueOf(value);
-        } catch (Exception e) {
-            log.warn("[DS-PROVIDER] 读取数据源版本失败，按本地快照处理", e);
-            return VERSION_INITIAL;
-        }
+        // CacheSupport.version 已内置异常/开关降级：Redis 故障返回哨兵值，按本地快照继续服务到 TTL 到期
+        return cacheSupport.version(CacheDomains.DATASOURCE);
     }
 
     private void bumpVersion() {
-        try {
-            redisUtil.set(VERSION_KEY, UUID.randomUUID().toString());
-        } catch (Exception e) {
-            log.warn("[DS-PROVIDER] 广播数据源版本变化失败，其他实例可能最多延迟一个 TTL 生效", e);
-        }
+        cacheSupport.bump(CacheDomains.DATASOURCE);
     }
 
     /** 只有需要真实连接时才解密；下拉/名称回填一律 password=null */

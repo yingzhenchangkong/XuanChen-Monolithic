@@ -19,7 +19,7 @@ export enum TodoApiUrl {
 }
 
 /** 新增/编辑待办 */
-export const saveOrUpdateTodoApi = (data: { id?: string; title: string; content?: string | null; priority: number; dueDate?: string | null }): Promise<Result<null>> => {
+export const saveOrUpdateTodoApi = (data: { id?: string; title: string; priority: number; dueDate?: string | null; todoType: string }): Promise<Result<null>> => {
   return postAction<null>(data.id ? TodoApiUrl.OPERATION_EDIT : TodoApiUrl.OPERATION_ADD, data);
 }
 

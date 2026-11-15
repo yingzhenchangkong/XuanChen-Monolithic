@@ -8,6 +8,7 @@ import com.xuanchen.visualization.visscreen.entity.VisScreen;
 import com.xuanchen.visualization.visscreen.service.IVisDatasetService;
 import com.xuanchen.visualization.visscreen.service.IVisScreenService;
 import com.xuanchen.visualization.util.ScreenDataExecutor;
+import com.xuanchen.common.cache.service.DefinitionCacheService;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.common.utils.StringUtil;
@@ -29,6 +30,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 控制器-->数据大屏
@@ -46,7 +49,12 @@ public class VisScreenController {
     @Autowired
     private ScreenDataExecutor screenDataExecutor;
     @Autowired
+    private DefinitionCacheService definitionCacheService;
+    @Autowired
     private IAuthServiceCommon authServiceCommon;
+
+    /** 轻量解析 config_json 的 mode 字段（自有配置，正则足够） */
+    private static final Pattern MODE_PATTERN = Pattern.compile("\"mode\"\\s*:\\s*\"(\\w+)\"");
 
     /**
      * 分页列表（管理/画廊共用，列表不返回 configJson 大字段）
@@ -74,6 +82,9 @@ public class VisScreenController {
             return Result.badRequest("大屏编码已存在！");
         }
         visScreen.setStatus(0);
+        if (visScreen.getScreenType() == null) {
+            visScreen.setScreenType(0);
+        }
         visScreen.setCreateBy(authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN")));
         visScreen.setCreateTime(LocalDateTime.now());
         visScreenService.save(visScreen);
@@ -102,6 +113,9 @@ public class VisScreenController {
         update.setScreenName(visScreen.getScreenName());
         update.setThumbnail(visScreen.getThumbnail());
         update.setRemark(visScreen.getRemark());
+        if (visScreen.getScreenType() != null) {
+            update.setScreenType(visScreen.getScreenType());
+        }
         update.setUpdateBy(authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN")));
         update.setUpdateTime(LocalDateTime.now());
         if (!visScreenService.updateById(update)) {
@@ -228,6 +242,8 @@ public class VisScreenController {
         VisScreen update = new VisScreen();
         update.setId(visScreen.getId());
         update.setConfigJson(visScreen.getConfigJson());
+        // 大屏类型由 config_json 的 mode 派生（2d→0 / hybrid→2 / 3d→1），以配置为单一事实源
+        update.setScreenType(deriveScreenType(visScreen.getConfigJson()));
         update.setUpdateBy(authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN")));
         update.setUpdateTime(LocalDateTime.now());
         if (!visScreenService.updateById(update)) {
@@ -242,36 +258,107 @@ public class VisScreenController {
      */
     @GetMapping("/viewConfig")
     public Result<Map<String, Object>> viewConfig(@RequestParam(name = "code") String code) {
-        QueryWrapper<VisScreen> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("screen_code", code).eq("status", 1);
-        VisScreen screen = visScreenService.getOne(queryWrapper, false);
-        if (screen == null) {
+        // 只缓存静态定义（配置 JSON + 数据集元信息），数据集 SQL 仍每次执行，
+        // 不把查询结果放进 Redis，避免大屏展示陈旧数据或越权串数据。
+        Map<String, Object> def = definitionCacheService.screenDef(code, () -> {
+            QueryWrapper<VisScreen> queryWrapper = new QueryWrapper<>();
+            queryWrapper.eq("screen_code", code).eq("status", 1);
+            VisScreen screen = visScreenService.getOne(queryWrapper, false);
+            if (screen == null) {
+                return null;
+            }
+            Map<String, Object> snapshot = new HashMap<>();
+            snapshot.put("id", screen.getId());
+            snapshot.put("screenCode", screen.getScreenCode());
+            snapshot.put("screenName", screen.getScreenName());
+            snapshot.put("configJson", screen.getConfigJson());
+            List<Map<String, Object>> datasetDefs = new ArrayList<>();
+            for (VisDataset ds : visDatasetService.listByScreen(screen.getId())) {
+                Map<String, Object> defItem = new HashMap<>();
+                defItem.put("datasetKey", ds.getDatasetKey());
+                defItem.put("datasetName", ds.getDatasetName());
+                defItem.put("sqlText", ds.getSqlText());
+                datasetDefs.add(defItem);
+            }
+            snapshot.put("datasetDefs", datasetDefs);
+            return snapshot;
+        });
+        if (def == null) {
             return Result.badRequest("大屏不存在、未发布或已停用！");
         }
         Map<String, Object> data = new HashMap<>();
-        data.put("id", screen.getId());
-        data.put("screenCode", screen.getScreenCode());
-        data.put("screenName", screen.getScreenName());
-        data.put("configJson", screen.getConfigJson());
+        data.put("id", def.get("id"));
+        data.put("screenCode", def.get("screenCode"));
+        data.put("screenName", def.get("screenName"));
+        data.put("configJson", def.get("configJson"));
 
         // 数据集逐个执行：单个数据集失败只标记该数据集，不阻塞整屏渲染
         List<Map<String, Object>> datasets = new ArrayList<>();
-        for (VisDataset ds : visDatasetService.listByScreen(screen.getId())) {
-            Map<String, Object> item = new HashMap<>();
-            item.put("datasetKey", ds.getDatasetKey());
-            item.put("datasetName", ds.getDatasetName());
-            try {
-                ScreenDataExecutor.ScreenData result = screenDataExecutor.execute(ds.getSqlText(), null);
-                item.put("columns", result.columns());
-                item.put("rows", result.rows());
-            } catch (Exception e) {
-                item.put("columns", new ArrayList<>());
-                item.put("rows", new ArrayList<>());
-                item.put("error", e.getMessage());
+        Object datasetDefs = def.get("datasetDefs");
+        if (datasetDefs instanceof List<?> defs) {
+            for (Object row : defs) {
+                if (!(row instanceof Map<?, ?> ds)) {
+                    continue;
+                }
+                Map<String, Object> item = new HashMap<>();
+                item.put("datasetKey", ds.get("datasetKey"));
+                item.put("datasetName", ds.get("datasetName"));
+                try {
+                    Object sqlText = ds.get("sqlText");
+                    ScreenDataExecutor.ScreenData result = screenDataExecutor.execute(
+                            sqlText == null ? null : String.valueOf(sqlText), null);
+                    item.put("columns", result.columns());
+                    item.put("rows", result.rows());
+                } catch (Exception e) {
+                    item.put("columns", new ArrayList<>());
+                    item.put("rows", new ArrayList<>());
+                    item.put("error", e.getMessage());
+                }
+                datasets.add(item);
             }
-            datasets.add(item);
         }
         data.put("datasets", datasets);
+        return Result.success(data);
+    }
+
+    /**
+     * 设置大屏首页（全局唯一，重复设置自动顶替旧首页）
+     */
+    @PostMapping("/setHome")
+    @RequiresRoles("admin")
+    public Result<String> setHome(@RequestBody VisScreen visScreen) {
+        if (StringUtil.isEmpty(visScreen.getId())) {
+            return Result.badRequest("缺少大屏ID！");
+        }
+        visScreenService.setHome(visScreen.getId());
+        return Result.success("设置成功!");
+    }
+
+    /**
+     * 取消大屏首页（清除全局首页标记；无首页时静默成功）
+     */
+    @PostMapping("/cancelHome")
+    @RequiresRoles("admin")
+    public Result<String> cancelHome() {
+        visScreenService.cancelHome();
+        return Result.success("已取消大屏首页!");
+    }
+
+    /**
+     * 当前大屏首页（登录即可访问；无首页返回 data=null，前端回退大屏管理列表）
+     */
+    @GetMapping("/home")
+    public Result<Map<String, Object>> home() {
+        QueryWrapper<VisScreen> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("is_home", 1).last("LIMIT 1");
+        VisScreen screen = visScreenService.getOne(queryWrapper, false);
+        if (screen == null) {
+            return Result.success(null);
+        }
+        Map<String, Object> data = new HashMap<>();
+        data.put("screenCode", screen.getScreenCode());
+        data.put("screenName", screen.getScreenName());
+        data.put("status", screen.getStatus());
         return Result.success(data);
     }
 
@@ -289,5 +376,26 @@ public class VisScreenController {
             return "大屏名称长度不能超过100！";
         }
         return null;
+    }
+
+    /**
+     * 由配置 JSON 的 mode 派生大屏类型：2d→0 / hybrid→2 / 3d→1（缺省 0）。
+     * 轻量正则解析（仅取自有配置，避免引入 Jackson 依赖）；与前端 screenTypeOptions 对齐。
+     */
+    private Integer deriveScreenType(String configJson) {
+        if (configJson == null) {
+            return 0;
+        }
+        Matcher matcher = MODE_PATTERN.matcher(configJson);
+        if (matcher.find()) {
+            String mode = matcher.group(1);
+            if ("3d".equals(mode)) {
+                return 1;
+            }
+            if ("hybrid".equals(mode)) {
+                return 2;
+            }
+        }
+        return 0;
     }
 }

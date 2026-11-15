@@ -1,11 +1,15 @@
 <template>
   <XCModal v-model:open="visible" :title="operationTitle" :width="500" :show-fullscreen-btn="false" @ok="handleOk">
     <a-form :model="model" :rules="rules" ref="rulesRef" autoComplete="off" class="modal-form-style">
-      <a-form-item name="title" label="标题" :labelCol="labelCol" :wrapperCol="wrapperCol">
-        <a-input v-model:value="model.title" placeholder="请输入待办标题" :maxlength="200" allowClear />
+      <a-form-item name="todoType" label="待办类型" :labelCol="labelCol" :wrapperCol="wrapperCol">
+        <a-select
+          v-model:value="model.todoType"
+          :options="todoTypeOptions"
+          placeholder="请选择待办类型"
+        />
       </a-form-item>
-      <a-form-item name="content" label="内容" :labelCol="labelCol" :wrapperCol="wrapperCol">
-        <a-textarea v-model:value="model.content" placeholder="请输入待办内容（选填）" :maxlength="1000" :rows="3" />
+      <a-form-item name="title" label="待办事项" :labelCol="labelCol" :wrapperCol="wrapperCol">
+        <a-textarea v-model:value="model.title" placeholder="请输入待办事项" :rows="2" :maxlength="200" allowClear />
       </a-form-item>
       <a-form-item name="priority" label="优先级" :labelCol="labelCol" :wrapperCol="wrapperCol">
         <a-radio-group v-model:value="model.priority">
@@ -16,6 +20,7 @@
         <a-date-picker
           v-model:value="model.dueDate"
           show-time
+          format="YYYY-MM-DD HH:mm:ss"
           value-format="YYYY-MM-DD HH:mm:ss"
           placeholder="请选择截止时间（选填）"
           style="width: 100%;"
@@ -31,7 +36,7 @@ import type { Rule } from 'ant-design-vue/es/form';
 import { message } from 'ant-design-vue';
 import XCModal from '@/components/xuanchen/XCModal.vue';
 import { saveOrUpdateTodoApi } from '../todo.api';
-import { TODO_PRIORITY_OPTIONS } from '../todo.data';
+import { TODO_PRIORITY_OPTIONS, todoTypeOptions, loadTodoTypeOptions } from '../todo.data';
 
 defineProps({
   operationTitle: {
@@ -50,15 +55,18 @@ const visible = ref(false);
 const model = reactive({
   id: '',
   title: '',
-  content: '',
+  todoType: 'personal',
   priority: 2,
   dueDate: '' as string | undefined,
 })
 
 const rulesRef = ref();
 const rules: Record<string, Rule[]> = {
+  todoType: [
+    { required: true, whitespace: true, message: '请选择待办类型', trigger: 'change' },
+  ],
   title: [
-    { required: true, whitespace: true, message: '请输入待办标题', trigger: 'blur' },
+    { required: true, whitespace: true, message: '请输入待办事项', trigger: 'blur' },
   ],
 }
 
@@ -70,9 +78,10 @@ const add = () => {
   }
   model.id = '';
   model.title = '';
-  model.content = '';
+  model.todoType = 'personal';
   model.priority = 2;
   model.dueDate = '';
+  void loadTodoTypeOptions();
 }
 
 //打开弹窗（编辑，仅未完成的待办可编辑）
@@ -83,9 +92,10 @@ const edit = (records: Record<string, any>) => {
   }
   model.id = records.id;
   model.title = records.title;
-  model.content = records.content ?? '';
+  model.todoType = records.todoType ?? '';
   model.priority = records.priority ?? 2;
   model.dueDate = records.dueDate ?? '';
+  void loadTodoTypeOptions();
 }
 
 const handleOk = async () => {
@@ -94,7 +104,7 @@ const handleOk = async () => {
     const res = await saveOrUpdateTodoApi({
       id: model.id || undefined,
       title: model.title.trim(),
-      content: model.content?.trim() || null,
+      todoType: model.todoType,
       priority: model.priority,
       dueDate: model.dueDate || null,
     });

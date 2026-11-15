@@ -295,7 +295,7 @@ public class AuthController {
         map.put("bgImage", captchaResult.get("bgImage"));
         map.put("sliderImage", captchaResult.get("sliderImage"));
         map.put("sliderTop", captchaResult.get("offsetY"));
-        redisUtil.set("captcha:" + captchaId, String.valueOf(captchaResult.get("offsetX")), 300);
+        redisUtil.set(AuthConst.PREFIX_CAPTCHA_OFFSET + captchaId, String.valueOf(captchaResult.get("offsetX")), 300);
         return Result.success(map);
     }
 
@@ -305,14 +305,14 @@ public class AuthController {
     @PostMapping("/captcha/verify")
     public Result<Map<String, Object>> captchaVerify(HttpServletRequest request, @RequestBody JsonNode jsonObject) {
         String clientIp = IPUtil.getClientIpAddress(request);
-        String limitKey = "captcha:limit:" + clientIp;
+        String limitKey = AuthConst.PREFIX_CAPTCHA_LIMIT + clientIp;
         long count = redisUtil.incrWithExpire(limitKey, 60);
         if (count > AuthConst.CAPTCHA_MAX_VERIFY_TIMES_PER_MINUTE) {
             return Result.error("验证次数过多，请稍后再试！");
         }
         String captchaId = jsonObject.get("captchaId").asText();
         Double captchaOffset = jsonObject.get("captchaOffset").asDouble();
-        Object storedCaptchaInfo = redisUtil.get("captcha:" + captchaId);
+        Object storedCaptchaInfo = redisUtil.get(AuthConst.PREFIX_CAPTCHA_OFFSET + captchaId);
         if (storedCaptchaInfo == null) {
             return Result.error("验证失败，请重新验证！");
         }
@@ -322,7 +322,7 @@ public class AuthController {
             return Result.error("验证失败，请重新验证！");
         }
         String captchaToken = JwtUtil.createCaptchaToken(captchaId, JwtUtil.CAPTCHA_EXPIRE_SECONDS);
-        redisUtil.del("captcha:" + captchaId);
+        redisUtil.del(AuthConst.PREFIX_CAPTCHA_OFFSET + captchaId);
         redisUtil.set(AuthConst.PREFIX_CAPTCHA_TOKEN + captchaToken, "1", JwtUtil.CAPTCHA_EXPIRE_SECONDS);
         Map<String, Object> map = new HashMap<>();
         map.put("captchaToken", captchaToken);

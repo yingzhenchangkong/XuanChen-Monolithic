@@ -8,6 +8,7 @@ import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.api.entity.Api;
 import com.xuanchen.api.entity.ApiData;
 import com.xuanchen.api.entity.ApiSchedule;
+import com.xuanchen.api.entity.ApiVersion;
 import com.xuanchen.api.service.IApiInvokeService;
 import com.xuanchen.api.service.IApiService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -94,13 +95,44 @@ public class ApiController {
         try {
             Api api = apiService.saveDoc(request.getParameter("id"), request.getParameter("apiCode"),
                     request.getParameter("apiName"), request.getParameter("apiKey"),
-                    request.getParameter("steps"), request.getParameter("remark"), username);
+                    request.getParameter("steps"), request.getParameter("remark"),
+                    parseNullableInt(request.getParameter("cacheTtl")),
+                    request.getParameter("alertUsers"),
+                    request.getParameter("responseSchema"), request.getParameter("maskFields"),
+                    username);
             return Result.success("保存成功!", api);
         } catch (IllegalArgumentException e) {
             return Result.badRequest(e.getMessage());
         } catch (Exception e) {
             log.error("接口配置保存失败", e);
             return Result.error("保存失败，请重试！");
+        }
+    }
+
+    /**
+     * 版本快照列表（按版本号倒序，最多 50 条）
+     */
+    @GetMapping("/version/list")
+    public Result<List<ApiVersion>> versionList(@RequestParam(name = "apiId") String apiId) {
+        return Result.success(apiService.versionList(apiId));
+    }
+
+    /**
+     * 回滚到指定版本（回滚前自动为当前配置留快照）
+     */
+    @PostMapping("/version/rollback")
+    public Result<Void> rollbackVersion(@RequestParam(name = "id") String id, HttpServletRequest request) {
+        if (!isAdmin()) {
+            return Result.error("仅管理员可回滚版本！");
+        }
+        try {
+            apiService.rollbackVersion(id, currentUsername(request));
+            return Result.success("回滚成功!", null);
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        } catch (Exception e) {
+            log.error("版本回滚失败 id={}", id, e);
+            return Result.error("回滚失败，请重试！");
         }
     }
 
@@ -239,6 +271,36 @@ public class ApiController {
         }
     }
 
+    /**
+     * 手动触发一次定时采集（立即执行引擎；仅记录 lastRunTime，不改 nextRunTime 节奏）
+     */
+    @PostMapping("/schedule/run")
+    public Result<Map<String, Object>> scheduleRun(@RequestParam(name = "id") String id, HttpServletRequest request) {
+        if (!isAdmin()) {
+            return Result.error("仅管理员可手动触发定时采集！");
+        }
+        try {
+            return Result.success("执行完成!", apiService.scheduleRun(id, currentUsername(request)));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return Result.badRequest(e.getMessage());
+        } catch (Exception e) {
+            log.error("定时采集手动触发失败 id={}", id, e);
+            return Result.error("执行失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * cron 下次执行时间预览（保存前确认采集节奏）
+     */
+    @GetMapping("/schedule/next")
+    public Result<String> scheduleNext(@RequestParam(name = "cron") String cron) {
+        try {
+            return Result.success(apiService.scheduleNextTime(cron).toString().replace('T', ' '));
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        }
+    }
+
     // ---------------- 采集数据 / 调用日志 ----------------
 
     /**
@@ -268,6 +330,10 @@ public class ApiController {
             log.error("采集数据删除失败 id={}", id, e);
             return Result.error("删除失败，请重试！");
         }
+    }
+
+    private static Integer parseNullableInt(String s) {
+        return s == null || s.isBlank() ? null : Integer.valueOf(s);
     }
 
     private String currentUsername(HttpServletRequest request) {

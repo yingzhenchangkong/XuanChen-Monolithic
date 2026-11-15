@@ -14,6 +14,8 @@
       <div class="xc-ai-head">
         <span class="xc-ai-head-title">
           <RobotOutlined /> AI 助手
+          <span v-if="health" class="xc-ai-health" :class="health.allUp ? 'up' : 'down'"
+            :title="health.allUp ? 'AI 服务正常' : 'AI 服务部分不可用：' + healthSummary"></span>
         </span>
         <a-space :size="4">
           <a-button type="link" size="small" @click="newSession">
@@ -67,6 +69,18 @@
                 [{{ i + 1 }}] {{ ref.fileName || '未知文档' }}
               </a-tag>
             </div>
+            <div v-if="msg.error && !msg.streaming" class="xc-ai-error">
+              <WarningOutlined /> {{ msg.error }}
+            </div>
+            <!-- 助手消息操作：复制 / 重新生成 / 点赞 / 点踩 -->
+            <div v-if="msg.role === 'assistant' && !msg.streaming" class="xc-ai-actions">
+              <span class="xc-ai-act" title="复制" @click="copyText(msg.content)"><CopyOutlined /></span>
+              <span class="xc-ai-act" title="重新生成" @click="regenerate(msg.id)"><ReloadOutlined /></span>
+              <span class="xc-ai-act" :class="{ active: msg.feedback === 1 }" title="赞"
+                @click="toggleFeedback(msg, 1)"><LikeOutlined /></span>
+              <span class="xc-ai-act" :class="{ active: msg.feedback === -1 }" title="踩"
+                @click="toggleFeedback(msg, -1)"><DislikeOutlined /></span>
+            </div>
           </template>
         </div>
       </div>
@@ -74,22 +88,42 @@
 
     <!-- 输入区 -->
     <div class="xc-ai-input">
-      <a-textarea v-model:value="input" placeholder="输入问题，Enter 发送，Shift+Enter 换行"
-        :auto-size="{ minRows: 1, maxRows: 4 }" :disabled="streaming" @keydown.enter.exact.prevent="onSend" />
-      <a-button v-if="!streaming" type="primary" :disabled="!input.trim()" @click="onSend">
-        <SendOutlined />
-      </a-button>
-      <a-button v-else danger @click="stop">
-        <PauseCircleOutlined /> 停止
-      </a-button>
+      <!-- 模型 / 知识库选择条 -->
+      <div class="xc-ai-selectors">
+        <a-select v-model:value="selectedModel" class="xc-ai-model-select" size="small"
+          placeholder="默认模型" :options="modelOptions" :disabled="streaming"
+          :allow-clear="!!selectedModel" title="选择对话模型" />
+        <a-select v-model:value="selectedKbIds" class="xc-ai-kb-select" size="small" mode="multiple"
+          placeholder="知识库：全库检索" :options="kbOptions" :disabled="streaming"
+          :max-tag-count="1" title="选择检索的知识库范围，不选 = 全库" />
+      </div>
+      <div class="xc-ai-input-row">
+        <a-textarea v-model:value="input" placeholder="输入问题，Enter 发送，Shift+Enter 换行"
+          :auto-size="{ minRows: 1, maxRows: 4 }" :disabled="streaming" @keydown.enter.exact.prevent="onSend" />
+        <a-button v-if="!streaming" type="primary" :disabled="!input.trim()" @click="onSend">
+          <SendOutlined />
+        </a-button>
+        <a-button v-else danger @click="stop">
+          <PauseCircleOutlined /> 停止
+        </a-button>
+      </div>
     </div>
   </a-drawer>
 </template>
 
 <script lang="ts" setup>
 import { ref, computed, nextTick, watch } from 'vue';
+import { message } from 'ant-design-vue';
 import MarkdownIt from 'markdown-it';
 import { useAiChat } from '@/views/ai/assistant/useAiChat';
+import {
+  healthApi,
+  listModelsApi,
+  listKbOptionsApi,
+  type AiHealthStatus,
+  type AiModelInfo,
+  type AiKbOptionItem,
+} from '@/views/ai/assistant/assistant.api';
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
@@ -104,17 +138,52 @@ const {
   streaming,
   thinking,
   streamingContent,
+  selectedModel,
+  selectedKbIds,
   loadSessions,
   openSession,
   newSession,
   removeSession,
   send,
+  regenerate,
+  sendFeedback,
   stop,
 } = useAiChat();
+
+/** 模型 / 知识库下拉选项 */
+const modelOptions = ref<{ label: string; value: string }[]>([]);
+const kbOptions = ref<{ label: string; value: string }[]>([]);
+
+/** 拉取可选模型与启用中的知识库（打开抽屉时） */
+async function loadSelectors() {
+  listModelsApi().then((res) => {
+    const list: AiModelInfo[] = res.code === 200 ? res.data || [] : [];
+    modelOptions.value = list.map((m) => ({ label: m.name || m.model, value: m.id }));
+  }).catch(() => {
+    /* 拉取失败不阻塞对话，模型留空走后端默认 */
+  });
+  listKbOptionsApi().then((res) => {
+    const list: AiKbOptionItem[] = res.code === 200 ? res.data?.records || [] : [];
+    kbOptions.value = list.map((k) => ({ label: k.kbName, value: k.id }));
+  }).catch(() => {
+    /* 拉取失败不阻塞对话 */
+  });
+}
 
 const visible = ref(false);
 const input = ref('');
 const listRef = ref<HTMLDivElement>();
+
+/** AI 健康状态（打开抽屉时探测） */
+const health = ref<AiHealthStatus>();
+const healthSummary = computed(() => {
+  if (!health.value) return '';
+  const parts: string[] = [];
+  if (health.value.ollamaChat !== 'up') parts.push('对话模型');
+  if (health.value.ollamaEmbed !== 'up') parts.push('向量模型');
+  if (health.value.vector !== 'up') parts.push('向量库');
+  return parts.join('、') + '不可达';
+});
 
 /** 悬浮球位置（右下角默认） */
 const fabPos = ref({ x: window.innerWidth - 88, y: window.innerHeight - 120 });
@@ -153,10 +222,16 @@ function openDrawer() {
   visible.value = true;
 }
 
-/** 首次打开时加载会话列表 */
+/** 首次打开时加载会话列表、健康状态与模型/知识库选项 */
 function onDrawerOpen(open: boolean) {
   if (open) {
     loadSessions();
+    loadSelectors();
+    healthApi().then((res) => {
+      if (res.code === 200) health.value = res.data || undefined;
+    }).catch(() => {
+      health.value = { ollamaChat: 'down', ollamaEmbed: 'down', vector: 'down', rerank: { enabled: false, model: '' }, allUp: false, time: '' };
+    });
     scrollBottom();
   }
 }
@@ -182,6 +257,21 @@ function onSend() {
 
 function delSession(id: string) {
   removeSession(id);
+}
+
+/** 复制助手消息的 Markdown 原文 */
+function copyText(text: string) {
+  if (!text) return;
+  navigator.clipboard?.writeText(text).then(
+    () => message.success('已复制到剪贴板'),
+    () => message.error('复制失败，请手动选择'),
+  );
+}
+
+/** 点赞/点踩：再次点击同值则取消 */
+function toggleFeedback(msg: { id: string; feedback?: number }, value: number) {
+  const next = msg.feedback === value ? 0 : value;
+  sendFeedback(msg.id, next);
 }
 
 // 流式增量 / 消息变化时跟随滚动到底部
@@ -241,6 +331,24 @@ async function scrollBottom() {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* AI 健康状态指示点 */
+.xc-ai-health {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.xc-ai-health.up {
+  background: #52c41a;
+  box-shadow: 0 0 4px rgba(82, 196, 26, 0.6);
+}
+
+.xc-ai-health.down {
+  background: #ff4d4f;
+  box-shadow: 0 0 4px rgba(255, 77, 79, 0.6);
 }
 
 .xc-ai-session-item {
@@ -356,13 +464,79 @@ async function scrollBottom() {
   text-overflow: ellipsis;
 }
 
+.xc-ai-error {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fff2f0;
+  border: 1px solid #ffccc7;
+  color: #cf1322;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xc-ai-actions {
+  margin-top: 8px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.xc-ai-msg.assistant:hover .xc-ai-actions {
+  opacity: 1;
+}
+
+.xc-ai-act {
+  cursor: pointer;
+  color: #8c8c8c;
+  font-size: 14px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.xc-ai-act:hover {
+  color: #4f7cff;
+  background: #f0f3ff;
+}
+
+.xc-ai-act.active {
+  color: #4f7cff;
+}
+
 .xc-ai-input {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 8px;
   padding: 12px;
   border-top: 1px solid #e8eaee;
   background: #fff;
+}
+
+/* 模型 / 知识库选择条 */
+.xc-ai-selectors {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.xc-ai-model-select {
+  width: 150px;
+  flex-shrink: 0;
+}
+
+.xc-ai-kb-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.xc-ai-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 /* Markdown 内容基础样式（scoped 下用 :deep 穿透 v-html） */

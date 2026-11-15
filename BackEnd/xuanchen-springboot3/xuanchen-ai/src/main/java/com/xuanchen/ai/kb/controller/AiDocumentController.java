@@ -4,16 +4,19 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.ai.kb.dto.AiDocImportDTO;
+import com.xuanchen.ai.kb.dto.AiDocReparseDTO;
 import com.xuanchen.ai.kb.dto.AiDocTextDTO;
 import com.xuanchen.ai.kb.entity.AiDocument;
 import com.xuanchen.ai.kb.entity.AiKb;
 import com.xuanchen.ai.kb.rag.AiIngestService;
 import com.xuanchen.ai.kb.service.IAiDocumentService;
 import com.xuanchen.ai.kb.service.IAiKbService;
+import com.xuanchen.ai.service.IAiAuditService;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.filemanage.entity.FileInfo;
 import com.xuanchen.filemanage.service.IFileInfoService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +35,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,6 +44,7 @@ import java.util.Set;
  * @author XuanChen
  * @date 2026-10-29
  */
+@Slf4j
 @RestController
 @RequestMapping("/ai/kb/doc")
 public class AiDocumentController {
@@ -53,6 +58,11 @@ public class AiDocumentController {
      * 手动录入正文长度上限（字符），防止超大文本一次性打爆向量化
      */
     private static final int TEXT_MAX_CHARS = 200_000;
+
+    /**
+     * 文本预览单次最大读取字节数（与文件中心 FileInfoController 预览口径一致）
+     */
+    private static final int TEXT_PREVIEW_MAX_BYTES = 512 * 1024;
 
     /**
      * AI 知识库支持解析的文档扩展名白名单（Apache Tika 可抽取文本并适合向量入库的格式）
@@ -82,6 +92,8 @@ public class AiDocumentController {
     private IFileInfoService fileInfoService;
     @Autowired
     private IAuthServiceCommon authServiceCommon;
+    @Autowired
+    private IAiAuditService auditService;
 
     /**
      * 分页查询知识库下的文档
@@ -128,6 +140,8 @@ public class AiDocumentController {
         documentService.save(doc);
         // 上传即解析：失败可重试，状态前端轮询
         ingestService.submitParse(doc.getId());
+        auditService.log(authServiceCommon.getCurrentUserName(), "doc_upload", "ai-kb",
+                doc.getId(), file.getOriginalFilename(), null);
         return Result.success("上传成功，解析中!");
     }
 
@@ -166,6 +180,7 @@ public class AiDocumentController {
         AiDocument doc = buildDoc(dto.getKbId(), info, md5);
         documentService.save(doc);
         ingestService.submitParse(doc.getId());
+        auditService.log(username, "doc_text", "ai-kb", doc.getId(), title, null);
         return Result.success("录入成功，解析中!");
     }
 
@@ -227,6 +242,8 @@ public class AiDocumentController {
         if (toSave.isEmpty()) {
             return Result.badRequest("没有可导入的文件：" + String.join("、", skipped));
         }
+        auditService.log(username, "doc_import", "ai-kb", null,
+                "从文件中心导入 " + toSave.size() + " 个文档", null);
         String msg = "成功导入 " + toSave.size() + " 个文档，解析中!";
         if (!skipped.isEmpty()) {
             msg += " 跳过 " + skipped.size() + " 个：" + String.join("、", skipped);
@@ -245,12 +262,119 @@ public class AiDocumentController {
         if (doc == null) {
             return Result.badRequest("文档不存在或已被删除！");
         }
-        if ("parsing".equals(doc.getStatus()) && doc.getUpdateTime() != null
-                && doc.getUpdateTime().isAfter(LocalDateTime.now().minusMinutes(10))) {
+        if (isParsingFresh(doc)) {
             return Result.badRequest("正在解析中，请耐心等待（大文档为分钟级任务）！");
         }
         ingestService.submitParse(id);
+        auditService.log(authServiceCommon.getCurrentUserName(), "doc_parse", "ai-kb", id, null, null);
         return Result.success("已提交解析!");
+    }
+
+    /**
+     * 批量（重新）解析：循环复用单条解析的「卡死看护」逻辑，适合换模型/调参后全量重建。
+     * <p>对不存在、已删除、正在解析（且未超 10 分钟卡死阈值）的文档自动跳过，
+     * 仅统计成功入队数量，不中断其余文档；返回成功/跳过汇总。</p>
+     */
+    @PostMapping("/reparseBatch")
+    public Result<String> reparseBatch(@RequestBody AiDocReparseDTO dto) {
+        List<String> ids = dto.getIds();
+        if (ids == null || ids.isEmpty()) {
+            return Result.badRequest("请选择要重新解析的文档！");
+        }
+        int queued = 0;
+        List<String> skipped = new ArrayList<>();
+        for (String id : ids) {
+            AiDocument doc = documentService.getById(id);
+            if (doc == null) {
+                skipped.add(id + "(不存在或已删除)");
+                continue;
+            }
+            if (isParsingFresh(doc)) {
+                skipped.add(doc.getFileName() + "(解析中，请稍后再试)");
+                continue;
+            }
+            ingestService.submitParse(id);
+            queued++;
+        }
+        if (queued == 0) {
+            return Result.badRequest("没有可重新解析的文档：" + String.join("、", skipped));
+        }
+        auditService.log(authServiceCommon.getCurrentUserName(), "doc_reparse", "ai-kb", null,
+                "批量重解析 " + queued + " 个文档：" + String.join(",", ids), null);
+        String msg = "已提交 " + queued + " 个文档重新解析，解析中!";
+        if (!skipped.isEmpty()) {
+            msg += " 跳过 " + skipped.size() + " 个：" + String.join("、", skipped);
+        }
+        return Result.success(msg);
+    }
+
+    /**
+     * 原文件预览地址（预签名 URL）：图片/PDF 内联打开，CAD 取带有效期预签名供前端解析渲染。
+     * <p>权限口径：文档列表/解析/删除等管理操作同层——能看到该知识库文档即可预览其原文件，
+     * 文件中心「我的文件」的属主防线不适用于知识库共享场景，故走 filemanage 内部通道（无属主校验）。</p>
+     */
+    @GetMapping("/viewUrl")
+    public Result<String> viewUrl(@RequestParam("docId") String docId,
+                                  @RequestParam(name = "inline", defaultValue = "true") boolean inline) {
+        AiDocument doc = requireDocWithFile(docId);
+        if (doc == null) {
+            return Result.badRequest("文档不存在或已被删除！");
+        }
+        try {
+            String url = fileInfoService.getUrlInternal(doc.getFileId(), inline);
+            auditService.log(authServiceCommon.getCurrentUserName(), "doc_preview", "ai-kb",
+                    doc.getId(), doc.getFileName(), null);
+            return Result.success("获取成功!", url);
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        } catch (Exception e) {
+            log.error("获取知识库文档预览地址失败 docId={}", docId, e);
+            return Result.error("获取预览地址失败，请重试！");
+        }
+    }
+
+    /**
+     * 原文件文本内容（txt/md 预览）：服务端探测/指定编码解码，权限口径同 {@link #viewUrl}。路径避开手动录入 POST /text
+     */
+    @GetMapping("/textContent")
+    public Result<Map<String, Object>> docText(@RequestParam("docId") String docId,
+                                               @RequestParam(name = "charset", required = false) String charset) {
+        AiDocument doc = requireDocWithFile(docId);
+        if (doc == null) {
+            return Result.badRequest("文档不存在或已被删除！");
+        }
+        try {
+            return Result.success("获取成功!", fileInfoService.textContentInternal(doc.getFileId(), charset,
+                    TEXT_PREVIEW_MAX_BYTES));
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        } catch (Exception e) {
+            log.error("知识库文档文本预览失败 docId={}", docId, e);
+            return Result.error("文本预览失败，请重试！");
+        }
+    }
+
+    /**
+     * 预览前置校验：文档存在且关联了文件中心文件，返回文档；否则返回 null
+     */
+    private AiDocument requireDocWithFile(String docId) {
+        if (docId == null || docId.isBlank()) {
+            return null;
+        }
+        AiDocument doc = documentService.getById(docId);
+        if (doc == null || doc.getFileId() == null || doc.getFileId().isBlank()) {
+            return null;
+        }
+        return doc;
+    }
+
+    /**
+     * 卡死看护：parsing 状态且更新时间在过去 10 分钟内，视为正常解析中，禁止重复入队。
+     * <p>超过 10 分钟视为解析线程异常中断（典型场景：IDE Debug 断点挂起异步线程），允许强制重新入队。</p>
+     */
+    private boolean isParsingFresh(AiDocument doc) {
+        return "parsing".equals(doc.getStatus()) && doc.getUpdateTime() != null
+                && doc.getUpdateTime().isAfter(LocalDateTime.now().minusMinutes(10));
     }
 
     /**

@@ -32,7 +32,9 @@ public class AiSearchController {
         if (dto.getQuery() == null || dto.getQuery().isBlank()) {
             return Result.badRequest("检索内容不能为空！");
         }
-        return Result.success(searchService.search(dto.getQuery(), dto.getKbIds()));
+        // 检索测试页：指定了 kbIds 则限定范围，否则全库检索（便于调参）
+        boolean restrict = dto.getKbIds() != null && !dto.getKbIds().isEmpty();
+        return Result.success(searchService.search(dto.getQuery(), dto.getKbIds(), restrict));
     }
 
     /**

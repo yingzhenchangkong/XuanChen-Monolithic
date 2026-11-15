@@ -1,5 +1,8 @@
 package com.xuanchen.common.datasource;
 
+import com.xuanchen.common.db.DbVendor;
+import com.xuanchen.common.utils.SqlGuard;
+
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -44,7 +47,10 @@ public final class QueryRunner {
     public static QueryResult run(Connection conn, String sql, List<Object> params,
                                   int maxRows, int timeoutSeconds) throws SQLException {
         int limit = Math.max(1, maxRows);
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        // 按实际连接的 JDBC URL 判定方言：把 MySQL 的 LIMIT offset,n 归一，并拦截 MySQL 专有函数
+        DbVendor vendor = DbVendor.fromJdbcUrl(conn.getMetaData().getURL());
+        String executableSql = SqlGuard.adaptToVendor(sql, vendor);
+        try (PreparedStatement ps = conn.prepareStatement(executableSql)) {
             ps.setMaxRows(limit);
             ps.setQueryTimeout(Math.max(1, timeoutSeconds));
             if (params != null) {

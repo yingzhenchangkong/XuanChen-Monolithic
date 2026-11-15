@@ -32,6 +32,7 @@ enum BpmApiUrl {
 
   // ---------- 公共 ----------
   COMMON_USER_SELECT = '/businessprocess/common/userSelect',
+  COMMON_HANDLERS = '/businessprocess/handler/list',
 }
 
 export { BpmApiUrl };
@@ -119,6 +120,21 @@ export const getUserOptionsApi = async (): Promise<BpmUserOption[]> => {
   const res = await getAction<BpmUserOption[]>(BpmApiUrl.COMMON_USER_SELECT);
   if (res.code !== 200) {
     return Promise.reject(res.msg || '加载用户列表失败');
+  }
+  return res.data ?? [];
+};
+
+/** 节点后端处理器（白名单，仅已注册项可选） */
+export interface BpmNodeHandlerOption {
+  code: string;
+  name: string;
+  params?: Array<{ name: string; label?: string; required?: boolean; defaultValue?: string }>;
+}
+
+export const getNodeHandlerListApi = async (): Promise<BpmNodeHandlerOption[]> => {
+  const res = await getAction<BpmNodeHandlerOption[]>(BpmApiUrl.COMMON_HANDLERS);
+  if (res.code !== 200) {
+    return Promise.reject(res.msg || '加载节点处理器失败');
   }
   return res.data ?? [];
 };

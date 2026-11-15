@@ -39,6 +39,12 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- 主库切 PostgreSQL 或外部数据源为 PG 时共用同一驱动；版本由 Boot BOM 管理 -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
@@ -66,6 +72,32 @@
             <groupId>org.apache.fesod</groupId>
             <artifactId>fesod-sheet</artifactId>
         </dependency>
+
+        <!-- 统一富文本：存量 HTML 白名单清洗 + 净化 HTML 解析为 uni-app 节点 -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.21.2</version>
+        </dependency>
     </dependencies>
+
+    <!-- 多数据库交付：默认打 MySQL + PostgreSQL 驱动（开发与测试零配置）。
+         达梦驱动不在公共 Maven 仓库，需先从 DM 安装目录 drivers/jdbc/ 安装到私服：
+         mvn install:install-file -DgroupId=com.dameng -DartifactId=DmJdbcDriver18
+         -Dversion=8.1.3.140 -Dpackaging=jar -Dfile=DmJdbcDriver18.jar
+         交付达梦包时加 -Pdb-dm；非激活 profile 的依赖不会被解析，离线编译不受影响。 -->
+    <profiles>
+        <profile>
+            <id>db-dm</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.dameng</groupId>
+                    <artifactId>DmJdbcDriver18</artifactId>
+                    <version>${dm.jdbc.version}</version>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
 </project>

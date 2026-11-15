@@ -12,6 +12,7 @@ public final class Dialects {
 
     private static final DatabaseDialect MYSQL = new MySqlDialect();
     private static final DatabaseDialect POSTGRESQL = new PostgresDialect();
+    private static final DatabaseDialect DM = new DmDialect();
 
     private Dialects() {
     }
@@ -19,7 +20,7 @@ public final class Dialects {
     /**
      * 按连接类型取方言；空值按 MySQL 处理（兼容历史数据）。
      *
-     * @param connType 连接类型（mysql / mariadb / postgresql / postgres / pg）
+     * @param connType 连接类型（mysql / mariadb / postgresql / postgres / pg / dm / dameng / dm8）
      * @return 方言实现
      */
     public static DatabaseDialect of(String connType) {
@@ -30,7 +31,10 @@ public final class Dialects {
         if ("postgresql".equals(key) || "postgres".equals(key) || "pg".equals(key)) {
             return POSTGRESQL;
         }
-        throw new BusinessException(400, "暂不支持的数据库类型：" + connType + "（当前支持 mysql / postgresql）");
+        if ("dm".equals(key) || "dameng".equals(key) || "dm8".equals(key)) {
+            return DM;
+        }
+        throw new BusinessException(400, "暂不支持的数据库类型：" + connType + "（当前支持 mysql / postgresql / dm）");
     }
 
     public static DatabaseDialect mysql() {

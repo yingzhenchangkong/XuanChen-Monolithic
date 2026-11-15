@@ -3,23 +3,24 @@ import type { SelectOption } from '@/types/api';
 import type { PersonSaveParams } from './person.types';
 
 enum PersonApiUrl {
-  INDEX_LIST = '/system/person/list',
-  INDEX_DELETE = '/system/person/delete',
-  INDEX_DELETE_BATCH = '/system/person/deleteBatch',
-  INDEX_EXPORT_EXCEL = '/system/person/exportExcel',
-  INDEX_IMPORT_EXCEL = '/system/person/importExcel',
+  INDEX_LIST = '/masterdata/person/list',
+  INDEX_DELETE = '/masterdata/person/delete',
+  INDEX_DELETE_BATCH = '/masterdata/person/deleteBatch',
+  INDEX_EXPORT_EXCEL = '/masterdata/person/exportExcel',
+  INDEX_EXPORT_EXCEL_ASYNC = '/masterdata/person/exportExcelAsync',
+  INDEX_IMPORT_EXCEL = '/masterdata/person/importExcel',
 
-  REC_BIN_LIST = '/system/person/listRecycleBin',
-  REC_BIN_DELETE = '/system/person/deleteRecycleBin',
-  REC_BIN_DELETE_BATCH = '/system/person/deleteRecycleBinBatch',
-  REC_BIN_REVERT = '/system/person/revertRecycleBin',
-  REC_BIN_REVERT_BATCH = '/system/person/revertRecycleBinBatch',
+  REC_BIN_LIST = '/masterdata/person/listRecycleBin',
+  REC_BIN_DELETE = '/masterdata/person/deleteRecycleBin',
+  REC_BIN_DELETE_BATCH = '/masterdata/person/deleteRecycleBinBatch',
+  REC_BIN_REVERT = '/masterdata/person/revertRecycleBin',
+  REC_BIN_REVERT_BATCH = '/masterdata/person/revertRecycleBinBatch',
 
-  OPERATION_ADD = '/system/person/add',
-  OPERATION_EDIT = '/system/person/edit',
-  OPERATION_VALIDATE = '/system/person/validate',
+  OPERATION_ADD = '/masterdata/person/add',
+  OPERATION_EDIT = '/masterdata/person/edit',
+  OPERATION_VALIDATE = '/masterdata/person/validate',
 
-  SELECT = '/system/person/select',
+  SELECT = '/masterdata/person/select',
 }
 
 export { PersonApiUrl };

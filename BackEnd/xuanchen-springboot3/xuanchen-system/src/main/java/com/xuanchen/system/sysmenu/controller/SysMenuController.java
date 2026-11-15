@@ -12,6 +12,7 @@ import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.system.sysmenu.entity.SysMenu;
 import com.xuanchen.system.sysmenu.entity.SysMenuTree;
 import com.xuanchen.system.sysmenu.service.ISysMenuService;
+import com.xuanchen.system.sysmenu.service.MenuCacheService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,8 @@ public class SysMenuController {
     private ISysMenuService sysMenuService;
     @Autowired
     private IAuthServiceCommon authServiceCommon;
+    @Autowired
+    private MenuCacheService menuCacheService;
 
     /**
      * 树形列表 无分页
@@ -199,9 +202,12 @@ public class SysMenuController {
     public Result<List<SysMenuTree>> authList(HttpServletRequest request) {
         String token = request.getHeader(AuthConst.XC_ACCESS_TOKEN);
         String userName = authServiceCommon.getUserNameByToken(token);
-        List<SysMenu> listMenu = sysMenuService.listMenuByUserName(userName);
-        List<SysMenuTree> listMenuTree = new ArrayList<>();
-        sysMenuService.listToTree(listMenuTree, listMenu, null);
+        List<SysMenuTree> listMenuTree = menuCacheService.tree(userName, () -> {
+            List<SysMenu> listMenu = sysMenuService.listMenuByUserName(userName);
+            List<SysMenuTree> tree = new ArrayList<>();
+            sysMenuService.listToTree(tree, listMenu, null);
+            return tree;
+        });
         return Result.success(listMenuTree);
     }
 

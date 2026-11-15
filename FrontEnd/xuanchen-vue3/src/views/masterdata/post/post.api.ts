@@ -3,31 +3,31 @@ import type { Result, SelectOption, PageResult } from '@/types/api';
 import type { PostModel, UnAssignUserOption } from './post.types';
 
 enum PostApiUrl {
-  INDEX_LIST = '/system/post/list',
-  INDEX_DELETE = '/system/post/delete',
-  INDEX_DELETE_BATCH = '/system/post/deleteBatch',
-  INDEX_EXPORT_EXCEL = '/system/post/exportExcel',
-  INDEX_IMPORT_EXCEL = '/system/post/importExcel',
-  INDEX_CHANGE_STATUS = '/system/post/changeStatus',
+  INDEX_LIST = '/masterdata/post/list',
+  INDEX_DELETE = '/masterdata/post/delete',
+  INDEX_DELETE_BATCH = '/masterdata/post/deleteBatch',
+  INDEX_EXPORT_EXCEL = '/masterdata/post/exportExcel',
+  INDEX_IMPORT_EXCEL = '/masterdata/post/importExcel',
+  INDEX_CHANGE_STATUS = '/masterdata/post/changeStatus',
 
-  OPERATION_ADD = '/system/post/add',
-  OPERATION_EDIT = '/system/post/edit',
-  OPERATION_VALIDATE = '/system/post/validate',
+  OPERATION_ADD = '/masterdata/post/add',
+  OPERATION_EDIT = '/masterdata/post/edit',
+  OPERATION_VALIDATE = '/masterdata/post/validate',
 
-  RECBIN_LIST = '/system/post/listRecycleBin',
-  RECBIN_DELETE = '/system/post/deleteRecycleBin',
-  RECBIN_DELETE_BATCH = '/system/post/deleteRecycleBinBatch',
-  RECBIN_REVERT = '/system/post/revertRecycleBin',
-  RECBIN_REVERT_BATCH = '/system/post/revertRecycleBinBatch',
+  RECBIN_LIST = '/masterdata/post/listRecycleBin',
+  RECBIN_DELETE = '/masterdata/post/deleteRecycleBin',
+  RECBIN_DELETE_BATCH = '/masterdata/post/deleteRecycleBinBatch',
+  RECBIN_REVERT = '/masterdata/post/revertRecycleBin',
+  RECBIN_REVERT_BATCH = '/masterdata/post/revertRecycleBinBatch',
 
-  SELECT = '/system/post/select',
+  SELECT = '/masterdata/post/select',
 
-  ASSIGN_USER_LIST_ASSIGN_USER = '/system/personpost/listAssignUser',
-  ASSIGN_USER_LIST_UN_ASSIGN_USER = '/system/personpost/listUnAssignUser',
-  ASSIGN_USER_ASSIGN = '/system/personpost/assign',
-  ASSIGN_USER_ASSIGN_BATCH = '/system/personpost/assignBatch',
-  ASSIGN_USER_CANCEL_ASSIGN = '/system/personpost/cancelAssign',
-  ASSIGN_USER_CANCEL_ASSIGN_BATCH = '/system/personpost/cancelAssignBatch',
+  ASSIGN_USER_LIST_ASSIGN_USER = '/masterdata/personpost/listAssignUser',
+  ASSIGN_USER_LIST_UN_ASSIGN_USER = '/masterdata/personpost/listUnAssignUser',
+  ASSIGN_USER_ASSIGN = '/masterdata/personpost/assign',
+  ASSIGN_USER_ASSIGN_BATCH = '/masterdata/personpost/assignBatch',
+  ASSIGN_USER_CANCEL_ASSIGN = '/masterdata/personpost/cancelAssign',
+  ASSIGN_USER_CANCEL_ASSIGN_BATCH = '/masterdata/personpost/cancelAssignBatch',
 }
 
 export { PostApiUrl };

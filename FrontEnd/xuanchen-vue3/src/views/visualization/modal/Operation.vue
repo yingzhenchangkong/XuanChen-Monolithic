@@ -28,6 +28,17 @@
           </a-form-item>
         </a-col>
       </a-row>
+      <a-row style="width: 100%">
+        <a-col :span="24">
+          <a-form-item label="大屏类型" :labelCol="{ span: 4 }" :wrapperCol="{ span: 20 }">
+            <a-radio-group v-model:value="model.screenType" button-style="solid">
+              <a-radio-button :value="0">二维</a-radio-button>
+              <a-radio-button :value="1">三维</a-radio-button>
+              <a-radio-button :value="2">混合</a-radio-button>
+            </a-radio-group>
+          </a-form-item>
+        </a-col>
+      </a-row>
     </a-form>
     <div class="code-tip">
       提示：大屏编码创建后不可修改，展示页通过编码访问（/visualization/viewer/编码）。
@@ -73,6 +84,7 @@ const model = reactive({
   screenName: '',
   remark: '',
   thumbnail: '',
+  screenType: 0 as number,
 });
 
 const isEdit = computed(() => !!model.id);
@@ -92,6 +104,7 @@ const add = () => {
   model.screenName = '';
   model.remark = '';
   model.thumbnail = '';
+  model.screenType = 0;
   rulesRef.value?.clearValidate();
 };
 
@@ -102,6 +115,7 @@ const edit = (record: VisualizationRecord) => {
   model.screenName = record?.screenName ? String(record.screenName) : '';
   model.remark = record?.remark ? String(record.remark) : '';
   model.thumbnail = record?.thumbnail ? String(record.thumbnail) : '';
+  model.screenType = record?.screenType != null ? Number(record.screenType) : 0;
   rulesRef.value?.clearValidate();
 };
 
@@ -113,6 +127,7 @@ const handleOk = async () => {
     screenName: model.screenName.trim(),
     remark: model.remark,
     thumbnail: model.thumbnail,
+    screenType: model.screenType,
   });
   if (res.code !== 200) {
     message.error(res.msg || '保存失败');

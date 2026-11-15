@@ -1,0 +1,5 @@
+{
+  "note": "主 dump 中与表结构不一致的 INSERT，生成 seed 时按此规则修复；建议同步修正主 dump",
+  "fixes": [],
+  "skipped": []
+}

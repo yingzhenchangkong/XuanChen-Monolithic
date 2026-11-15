@@ -5,7 +5,8 @@
 # ============================================================
 spring:
   datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 驱动类由激活的 application-db-{mysql,pg,dm}.yml 覆盖；也可直接用环境变量指定
+    # 🔴 driver-class-name 统一由 application-db-{mysql,pg,dm}.yml 独占提供；此处声明会以更高优先级覆盖方言驱动，导致切库后仍加载 MySQL 驱动。仍可用 SPRING_DATASOURCE_DRIVER 覆盖。
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}

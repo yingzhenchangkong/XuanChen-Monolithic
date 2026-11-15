@@ -33,6 +33,48 @@ for (const rel of files) {
   copied++;
 }
 
+// mtext worker 的字体加载失败被静默吞掉（catch 后只置 FailedToLoad，无任何日志），
+// 排查「目录有但加载失败」类问题时只能瞎猜。这里给三个吞异常点加探针日志，
+// worker 的 console 会出现在浏览器主控制台（按 worker 名分组）。
+const mtextWorker = join(destDir, 'mtext-renderer-worker.js');
+if (existsSync(mtextWorker)) {
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  let js = readFileSync(mtextWorker, 'utf8');
+  const orig = js;
+  //1) requestFont 的整体失败（含 fonts.json 拉取失败）
+  js = js.replace(
+    '.catch(() => (i === this.loadEpoch && this.fontRequestFailed.add(e), [',
+    '.catch((xcErr) => (console.error("[XC字体探针] requestFont 失败:", e, xcErr && (xcErr.message || xcErr)), i === this.loadEpoch && this.fontRequestFailed.add(e), [',
+  );
+  //2) 单个字体文件加载抛错（fetch / SHX 解析）
+  js = js.replace(
+    `i.forEach((r, a) => {\n        const o = t[a].url,`,
+    `i.forEach((r, a) => {\n        if (r.status === "rejected") console.error("[XC字体探针] loadFont 抛错:", t[a] && (t[a].file || t[a].url), r.reason && (r.reason.message || r.reason));\n        const o = t[a].url,`,
+  );
+  //3) setFontUrl 时目录拉取失败（baseUrl 未生效等）
+  js = js.replace(
+    `try {\n          await Ft.getAvailableFonts();\n        } catch {\n        }`,
+    `try {\n          await Ft.getAvailableFonts();\n        } catch (xcErr) {\n          console.error("[XC字体探针] worker 端 fonts.json 拉取失败:", xcErr && (xcErr.message || xcErr));\n        }`,
+  );
+  //4) fontLoaded 消息按 fonts.json catalog 别名扩展。上游缺陷：worker 端加载成功后
+  //   clearRequestStateForNames 已把「主名+别名」的 missed 记录清掉，但 postMessage 给
+  //   主线程的 fontLoaded 只带主名（romans.shx→"romans"、ISO.shx→"iso"）；主线程桥接
+  //   applyRemoteFontLoaded(fontName) 只按消息名清 missedFonts，而主线程 missedFonts 记
+  //   的是图纸样式名（romans__/iso3098b 等）→ 字体明明加载成功，缺失告警却永久残留。
+  //   修复：按 catalog 条目的 name[] 逐别名各发一条 fontLoaded（主线程每条都会
+  //   applyRemoteFontLoaded + 触发 renderer 重绘/告警清理），并保留原主名消息。
+  js = js.replace(
+    `Ft.events.fontLoaded.addEventListener((s) => {\n  self.postMessage({\n    type: "fontLoaded",\n    id: "",\n    success: !0,\n    data: { fontName: s == null ? void 0 : s.fontName }\n  });\n});`,
+    `Ft.events.fontLoaded.addEventListener((s) => {\n  const xcName = (s == null ? void 0 : s.fontName) || "";\n  const xcSend = (n) => self.postMessage({ type: "fontLoaded", id: "", success: !0, data: { fontName: n } });\n  xcSend(xcName);\n  try {\n    const xcLower = String(xcName).toLowerCase();\n    const xcStem = (f) => { const t = String(f || "").lastIndexOf("."); return t >= 0 ? String(f).substring(0, t) : String(f); };\n    const xcCatalog = (Ft.fontLoader && Ft.fontLoader._avaiableFonts) || [];\n    const xcEntry = xcCatalog.find((e2) => xcStem(e2.file).toLowerCase() === xcLower);\n    if (xcEntry && Array.isArray(xcEntry.name)) {\n      for (const xcAlias of xcEntry.name) {\n        if (xcAlias && String(xcAlias).toLowerCase() !== xcLower) xcSend(xcAlias);\n      }\n    }\n  } catch (xcErr) {\n    console.error("[XC字体探针] fontLoaded 别名扩展失败:", xcErr && (xcErr.message || xcErr));\n  }\n});`,
+  );
+  if (js !== orig) {
+    writeFileSync(mtextWorker, js);
+    console.log('[copy-cad-workers] 已给 mtext-renderer-worker 注入字体加载探针');
+  } else {
+    console.warn('[copy-cad-workers] ⚠ mtext worker 探针未命中（依赖升级后需核对原文）');
+  }
+}
+
 // cad-viewer.js 内部自带 `import './cad-viewer.css'`，Vite 会解析包内原始 CSS。
 // 两类问题都在 node_modules 里就地修补（postinstall 每次安装后都会执行，幂等）：
 // 1) 产物含未编译的 v-bind() 媒体查询占位，lightningcss 压缩直接报错；

@@ -31,6 +31,11 @@ public class LogApi implements Serializable {
     private String apiCode;
 
     /**
+     * 调用方应用Key（开放平台接入方，空=站内/匿名调用）
+     */
+    private String appKey;
+
+    /**
      * 触发方式（1手动调用，2定时采集，3测试运行）
      */
     private Integer triggerType;

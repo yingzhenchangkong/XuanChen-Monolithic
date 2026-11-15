@@ -30,16 +30,48 @@ public class SysNotice implements Serializable {
     private String title;
 
     /**
-     * 通知内容
+     * 通知内容（兼容列）：服务端派生的净化 HTML，供旧客户端 / 导出 / 全文检索使用
      */
     private String content;
 
     /**
-     * 状态
+     * 权威副本：schema v1 的 Tiptap JSON，仅服务端可写
+     */
+    private String contentJson;
+
+    /**
+     * 纯文本摘要：列表 / 检索用，服务端派生，最长 500 字
+     */
+    private String contentText;
+
+    /**
+     * 内容格式：1=存量 Quill HTML，2=Tiptap JSON
+     */
+    private Integer contentFormat;
+
+    /**
+     * 发布方式：1=立即发布，2=定时发布
+     */
+    private Integer publishType;
+
+    /**
+     * 定时发布时间（publishType=2 时有值）
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime publishTime;
+
+    /**
+     * 状态：0=待发布 1=已发布 2=已撤销 3=已取消定时
      */
     private Integer status;
     @TableField(exist = false)
     private String statusName;
+    /** 发布方式显示名（管理列表 SQL 派生） */
+    @TableField(exist = false)
+    private String publishTypeName;
+    /** 接收范围显示名汇总（管理列表子查询派生） */
+    @TableField(exist = false)
+    private String targetSummary;
 
     /**
      * 创建人

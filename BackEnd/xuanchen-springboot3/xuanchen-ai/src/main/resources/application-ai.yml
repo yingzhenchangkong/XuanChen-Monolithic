@@ -2,7 +2,7 @@
 # xuanchen-ai 模块配置（profile 文件，由 xuanchen-boot 的
 # spring.profiles.include 中的 "ai" 激活；文件名 application-ai.yml 全局唯一）
 # AI 模块（LangChain4j + 本地 Ollama + pgvector）：全部本地推理，数据不出内网
-# 与 sb4 版保持同构
+# 与 sb3 版保持同构
 # ===================================================================
 xuanchen:
   ai:
@@ -11,8 +11,19 @@ xuanchen:
       base-url: ${AI_OLLAMA_URL:http://localhost:11434}
       model: ${AI_CHAT_MODEL:gemma4}
       temperature: 0.7
-      # 本地 CPU 推理较慢，超时放宽到 5 分钟
-      timeout-seconds: 300
+      # 本地 CPU 推理较慢，超时放宽到 2 分钟（流式问答整体上限，超时后端主动断流）
+      timeout-seconds: 120
+    # 可选对话模型清单（前端下拉选择；首个为默认；id 对应请求体 model 字段）
+    # 部署前需确认 Ollama 已拉取对应模型（ollama pull gemma4 / minicpm-v4.6）
+    models:
+      - id: gemma4
+        name: Gemma4 高质量
+        model: ${AI_CHAT_MODEL:gemma4}
+        temperature: 0.7
+      - id: minicpm
+        name: MiniCPM 快速
+        model: ${AI_CHAT_FAST_MODEL:minicpm-v4.6}
+        temperature: 0.7
     embed:
       base-url: ${AI_OLLAMA_URL:http://localhost:11434}
       model: ${AI_EMBED_MODEL:bge-m3}
@@ -31,3 +42,11 @@ xuanchen:
       min-score: 0.6
       chunk-size: 500
       chunk-overlap: 50
+    rerank:
+      # 重排开关：开启前需先 `ollama pull bge-reranker-v2-m3`；关闭时自动回退向量相似度排序
+      enabled: false
+      model: ${AI_RERANK_MODEL:bge-reranker-v2-m3}
+      candidate-multiplier: 3
+    quota:
+      # 每用户每日对话次数上限（0 = 不限制）；生产可改为具体数值做限流
+      daily-chat-limit: ${AI_QUOTA_DAILY_CHAT:0}

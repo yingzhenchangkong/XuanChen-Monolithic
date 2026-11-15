@@ -1,47 +1,7 @@
 <template>
-  <!-- 右侧属性面板：未选中组件时编辑画布，选中后编辑该组件的布局/样式/数据 -->
+  <!-- 右侧属性面板：选中组件时编辑其布局/样式/数据；未选中时编辑画布与三维场景 -->
   <div class="bs-property">
-    <template v-if="!widget">
-      <div class="bs-panel-title">画布设置</div>
-      <a-form layout="vertical" size="small" class="bs-form">
-        <a-form-item label="设计分辨率">
-          <a-space>
-            <a-input-number v-model:value="canvas.width" :min="640" :max="7680" :step="10" style="width: 96px"
-              @change="emit('change')" />
-            <span class="bs-mul">×</span>
-            <a-input-number v-model:value="canvas.height" :min="360" :max="4320" :step="10" style="width: 96px"
-              @change="emit('change')" />
-          </a-space>
-        </a-form-item>
-        <a-form-item label="常用分辨率">
-          <a-space wrap>
-            <a-tag v-for="preset in presets" :key="preset.label" class="bs-tag" @click="applyPreset(preset)">
-              {{ preset.label }}
-            </a-tag>
-          </a-space>
-        </a-form-item>
-        <a-form-item label="背景色">
-          <a-input v-model:value="canvas.background" placeholder="#0b1020" @change="emit('change')" />
-        </a-form-item>
-        <a-form-item label="背景图地址">
-          <a-input v-model:value="canvas.backgroundImage" placeholder="留空则使用纯色背景（相对路径或外链）"
-            allow-clear @change="emit('change')" />
-        </a-form-item>
-        <a-form-item label="缩放方式">
-          <a-radio-group v-model:value="canvas.scaleMode" button-style="solid" size="small" @change="emit('change')">
-            <a-radio-button value="fit">等比留边</a-radio-button>
-            <a-radio-button value="full">拉伸铺满</a-radio-button>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item label="设计网格">
-          <a-switch v-model:checked="canvas.showGrid" checked-children="显示" un-checked-children="隐藏"
-            @change="emit('change')" />
-        </a-form-item>
-      </a-form>
-      <div class="bs-empty-tip">选中画布中的组件后，可在此编辑位置、样式与数据绑定。</div>
-    </template>
-
-    <template v-else>
+    <template v-if="widget">
       <div class="bs-property-head">
         <span class="bs-panel-title">{{ widget.name }}</span>
         <a-space :size="2">
@@ -316,6 +276,121 @@
         </a-tab-pane>
       </a-tabs>
     </template>
+
+    <template v-else>
+      <div class="bs-panel-title">画布设置</div>
+      <a-form layout="vertical" size="small" class="bs-form">
+        <a-form-item label="设计分辨率">
+          <a-space>
+            <a-input-number v-model:value="canvas.width" :min="640" :max="7680" :step="10" style="width: 96px"
+              @change="emit('change')" />
+            <span class="bs-mul">×</span>
+            <a-input-number v-model:value="canvas.height" :min="360" :max="4320" :step="10" style="width: 96px"
+              @change="emit('change')" />
+          </a-space>
+        </a-form-item>
+        <a-form-item label="常用分辨率">
+          <a-space wrap>
+            <a-tag v-for="preset in presets" :key="preset.label" class="bs-tag" @click="applyPreset(preset)">
+              {{ preset.label }}
+            </a-tag>
+          </a-space>
+        </a-form-item>
+        <a-form-item label="背景色">
+          <a-input v-model:value="canvas.background" placeholder="#0b1020" @change="emit('change')" />
+        </a-form-item>
+        <a-form-item label="背景图地址">
+          <a-input v-model:value="canvas.backgroundImage" placeholder="留空则使用纯色背景（相对路径或外链）"
+            allow-clear @change="emit('change')" />
+        </a-form-item>
+        <a-form-item label="缩放方式">
+          <a-radio-group v-model:value="canvas.scaleMode" button-style="solid" size="small" @change="emit('change')">
+            <a-radio-button value="fit">等比留边</a-radio-button>
+            <a-radio-button value="full">拉伸铺满</a-radio-button>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item label="设计网格">
+          <a-switch v-model:checked="canvas.showGrid" checked-children="显示" un-checked-children="隐藏"
+            @change="emit('change')" />
+        </a-form-item>
+      </a-form>
+
+      <a-divider class="bs-divider" />
+
+      <!-- 大屏形态：决定 2D / 混合 / 三维 渲染 -->
+      <div class="bs-panel-title">大屏形态</div>
+      <a-form layout="vertical" size="small" class="bs-form">
+        <a-radio-group v-model:value="config.mode" button-style="solid" size="small" @change="emit('change')">
+          <a-radio-button value="2d">二维</a-radio-button>
+          <a-radio-button value="hybrid">混合</a-radio-button>
+          <a-radio-button value="3d">三维</a-radio-button>
+        </a-radio-group>
+        <div class="bs-hint-text">
+          二维：仅 2D 组件。混合：三维场景做底 + 2D 组件叠层。三维：仅三维场景。
+        </div>
+      </a-form>
+
+      <!-- 三维场景配置：仅在混合/三维形态下可用 -->
+      <template v-if="config.mode !== '2d'">
+        <a-divider class="bs-divider" />
+        <div class="bs-panel-title">三维场景</div>
+        <a-form layout="vertical" size="small" class="bs-form">
+          <a-form-item label="模型地址（GLB/GLTF 外链；留空显示兜底网格）">
+            <a-input v-model:value="scene.model.url" placeholder="https://.../model.glb" allow-clear
+              @change="emit('change')" />
+          </a-form-item>
+          <a-form-item label="自动环绕展示">
+            <a-switch v-model:checked="scene.camera.autoRotate" checked-children="开" un-checked-children="关"
+              @change="emit('change')" />
+          </a-form-item>
+          <a-form-item label="相机视距（决定环绕半径）">
+            <a-input-number v-model:value="cameraDistance" :min="20" :max="2000" :step="10" style="width: 100%"
+              @change="onCameraDistanceChange" />
+          </a-form-item>
+        </a-form>
+
+        <!-- 场景节点（数据点位）：绑定数据集后可状态着色 -->
+        <a-divider class="bs-divider" />
+        <div class="bs-panel-title bs-title-row">
+          <span>场景节点</span>
+          <a-button size="small" type="dashed" @click="addNode">+ 新增节点</a-button>
+        </div>
+        <div v-if="!sceneNodes.length" class="bs-empty-tip">暂无节点，点击「新增节点」添加场景中的设备/楼栋/点位。</div>
+        <div v-for="(node, idx) in sceneNodes" :key="node.id" class="bs-node-card">
+          <div class="bs-node-head">
+            <a-input v-model:value="node.label" size="small" placeholder="节点名称" style="flex: 1"
+              @change="emit('change')" />
+            <a-button size="small" type="text" danger @click="removeNode(idx)">删除</a-button>
+          </div>
+          <div class="bs-node-grid">
+            <a-input-number v-model:value="node.anchor[0]" :step="5" size="small" @change="emit('change')" />
+            <a-input-number v-model:value="node.anchor[1]" :step="5" size="small" @change="emit('change')" />
+            <a-input-number v-model:value="node.anchor[2]" :step="5" size="small" @change="emit('change')" />
+          </div>
+          <div class="bs-node-sub">锚点 X / Y / Z</div>
+          <a-form-item label="绑定数据集" style="margin-bottom: 8px">
+            <a-select v-model:value="node.bind.datasetKey" :options="datasetOptions" allow-clear placeholder="可选"
+              style="width: 100%" @change="emit('change')" />
+          </a-form-item>
+          <template v-if="node.bind.datasetKey">
+            <a-form-item label="匹配字段（数据集列名，匹配节点ID）" style="margin-bottom: 8px">
+              <a-input v-model:value="node.bind.rowKey" placeholder="如 id / code" @change="emit('change')" />
+            </a-form-item>
+            <div class="bs-node-sub">状态着色规则</div>
+            <div v-for="(rule, ri) in node.bind.rules" :key="ri" class="bs-rule-row">
+              <a-input v-model:value="rule.when" size="small" placeholder="如 status=1" style="flex: 1"
+                @change="emit('change')" />
+              <a-input v-model:value="rule.color" size="small" placeholder="#52c41a" style="width: 96px"
+                @change="emit('change')" />
+              <a-button size="small" type="text" danger @click="removeRule(node, ri)">×</a-button>
+            </div>
+            <a-button size="small" type="link" @click="addRule(node)">+ 添加规则</a-button>
+          </template>
+        </div>
+      </template>
+
+      <div class="bs-empty-tip">选中画布中的组件后，可在此编辑位置、样式与数据绑定。</div>
+    </template>
   </div>
 </template>
 
@@ -327,10 +402,15 @@ import {
   VerticalAlignBottomOutlined, VerticalAlignTopOutlined,
 } from '@ant-design/icons-vue';
 
-import type { ScreenCanvas, ScreenDataset, ScreenWidget, WidgetMapping } from '../../visualization.types';
+import type {
+  ScreenCanvas, ScreenConfig, ScreenDataset, ScreenWidget, WidgetMapping, SceneNode,
+  SceneModel, SceneCamera,
+} from '../../visualization.types';
 
 const props = withDefaults(defineProps<{
   widget?: ScreenWidget | null;
+  /** 整屏配置（用于大屏形态与三维场景编辑） */
+  config: ScreenConfig;
   canvas: ScreenCanvas;
   datasets?: ScreenDataset[];
   datasetCache?: Record<string, { rows: Record<string, unknown>[]; columns: string[] }>;
@@ -350,6 +430,68 @@ const emit = defineEmits<{
   (e: 'load-data', datasetKey?: string): void;
   (e: 'manage-dataset'): void;
 }>();
+
+/**
+ * 场景配置：始终存在（createDefaultConfig / parseScreenConfig 已补齐空壳）。
+ * 这里补齐 model / camera / nodes 缺省值，并用 ResolvedScene 类型保证模板里
+ * v-model 到嵌套字段时类型安全（SceneConfig 的 model/camera 是可选的）。
+ */
+interface ResolvedScene extends ScreenConfig {
+  model: SceneModel;
+  camera: SceneCamera;
+  nodes: SceneNode[];
+}
+const scene = computed<ResolvedScene>(() => {
+  const s = props.config.scene ?? (props.config.scene = { nodes: [] });
+  if (!s.model) s.model = {};
+  if (!s.camera) s.camera = { position: [0, 60, 120], target: [0, 0, 0], fov: 45, autoRotate: false };
+  if (!s.lights) s.lights = [];
+  if (!s.nodes) s.nodes = [];
+  return s as ResolvedScene;
+});
+const sceneNodes = computed<SceneNode[]>(() => scene.value.nodes);
+
+/** 相机视距：用 position 的 z 作为半径（默认 [0,60,120]），改它同时更新 position/target 平面半径 */
+const cameraDistance = computed({
+  get: () => scene.value.camera?.position?.[2] ?? 120,
+  set: () => {},
+});
+
+const onCameraDistanceChange = (val: number | null) => {
+  const d = Number(val) || 120;
+  if (!scene.value.camera) scene.value.camera = {};
+  scene.value.camera.position = [0, Math.round(d * 0.5), d];
+  scene.value.camera.target = [0, 0, 0];
+  emit('change');
+};
+
+const addNode = () => {
+  const id = `node_${Date.now().toString(36)}`;
+  sceneNodes.value.push({
+    id,
+    label: `节点${sceneNodes.value.length + 1}`,
+    anchor: [0, 0, 0],
+    bind: { rules: [] },
+  });
+  emit('change');
+};
+
+const removeNode = (idx: number) => {
+  sceneNodes.value.splice(idx, 1);
+  emit('change');
+};
+
+const addRule = (node: SceneNode) => {
+  if (!node.bind) node.bind = { rules: [] };
+  if (!node.bind.rules) node.bind.rules = [];
+  node.bind.rules.push({ when: '', color: '#52c41a' });
+  emit('change');
+};
+
+const removeRule = (node: SceneNode, ri: number) => {
+  node.bind?.rules?.splice(ri, 1);
+  emit('change');
+};
 
 const activeTab = ref('layout');
 const staticText = ref('[]');
@@ -477,6 +619,25 @@ const fillSample = () => {
   font-size: 13px;
   color: #cfe3ff;
   letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.bs-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bs-divider {
+  margin: 12px 0;
+  border-color: rgba(64, 169, 255, 0.18);
+}
+
+.bs-hint-text {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(159, 196, 232, 0.6);
 }
 
 .bs-property-head {
@@ -507,5 +668,39 @@ const fillSample = () => {
   font-size: 12px;
   line-height: 1.7;
   color: rgba(159, 196, 232, 0.6);
+}
+
+.bs-node-card {
+  border: 1px solid rgba(64, 169, 255, 0.25);
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+  background: rgba(8, 16, 32, 0.4);
+}
+
+.bs-node-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.bs-node-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.bs-node-sub {
+  font-size: 11px;
+  color: rgba(159, 196, 232, 0.55);
+  margin: 6px 0 4px;
+}
+
+.bs-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
 }
 </style>

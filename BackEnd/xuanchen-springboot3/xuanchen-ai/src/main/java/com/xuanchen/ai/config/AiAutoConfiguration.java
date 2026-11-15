@@ -4,9 +4,7 @@ import com.alibaba.druid.pool.DruidDataSource;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.model.ollama.OllamaChatModel;
 import dev.langchain4j.model.ollama.OllamaEmbeddingModel;
-import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -62,26 +60,24 @@ public class AiAutoConfiguration {
         return new AiVectorDataSource(ds);
     }
 
+    /**
+     * 对话模型注册表：按 models 清单构建多模型实例（供前端选择），清单为空时以 chat.model 兜底
+     */
     @Bean
-    public ChatModel aiChatModel(AiProperties props) {
-        AiProperties.Chat c = props.getChat();
-        return OllamaChatModel.builder()
-                .baseUrl(c.getBaseUrl())
-                .modelName(c.getModel())
-                .temperature(c.getTemperature())
-                .timeout(Duration.ofSeconds(c.getTimeoutSeconds()))
-                .build();
+    public AiChatModelRegistry aiChatModelRegistry(AiProperties props) {
+        return new AiChatModelRegistry(props);
     }
 
+    /** 默认阻塞对话模型（清单首个），委托注册表避免重复构建 */
     @Bean
-    public StreamingChatModel aiStreamingChatModel(AiProperties props) {
-        AiProperties.Chat c = props.getChat();
-        return OllamaStreamingChatModel.builder()
-                .baseUrl(c.getBaseUrl())
-                .modelName(c.getModel())
-                .temperature(c.getTemperature())
-                .timeout(Duration.ofSeconds(c.getTimeoutSeconds()))
-                .build();
+    public ChatModel aiChatModel(AiChatModelRegistry registry) {
+        return registry.blocking(null);
+    }
+
+    /** 默认流式对话模型（清单首个），委托注册表避免重复构建 */
+    @Bean
+    public StreamingChatModel aiStreamingChatModel(AiChatModelRegistry registry) {
+        return registry.streaming(null);
     }
 
     @Bean
@@ -93,6 +89,17 @@ public class AiAutoConfiguration {
                 // 显式超时：防止 Ollama 无响应时解析线程永久挂起（状态卡 parsing）
                 .timeout(Duration.ofSeconds(120))
                 .build();
+    }
+
+    /**
+     * 重排客户端（Ollama /api/rerank）。默认关闭，开启需先 ollama pull 重排模型。
+     * 未启用时 rerank() 直接返回 null，检索链路自动回退向量相似度排序。
+     */
+    @Bean
+    public OllamaRerankClient aiRerankClient(AiProperties props) {
+        AiProperties.Rerank r = props.getRerank();
+        return new OllamaRerankClient(r.getEnabled() != null && r.getEnabled(),
+                props.getChat().getBaseUrl(), r.getModel());
     }
 
     /**

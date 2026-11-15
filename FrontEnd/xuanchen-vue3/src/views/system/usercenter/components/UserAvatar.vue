@@ -106,6 +106,12 @@ const beforeUpload = (file: File) => {
 .avatar {
   position: relative;
   cursor: pointer;
+  /* 同顶栏头像：antdv Avatar 默认 line-height 文本居中，SVG 图标贴基线在自定义尺寸下偏心，
+     改为 flex 几何居中 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .avatar:hover::after {
@@ -118,11 +124,28 @@ const beforeUpload = (file: File) => {
   position: absolute;
   top: 0;
   left: 0;
+  /* "+" 同样用 flex 居中 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
 }
 
 :deep(.ant-upload-wrapper.ant-upload-picture-card-wrapper .ant-upload.ant-upload-select) {
   width: 150px;
   height: 150px;
   border-radius: 50%;
+}
+
+/* 上传区域整体在卡片内水平居中（默认靠左），并去掉右侧 8px 边距避免偏心。
+   注意 avatar-uploader 类与 .ant-upload-wrapper 在同一元素上，
+   必须用顶层 :deep()（编译为 [data-v] .avatar-uploader…）才能命中 */
+:deep(.avatar-uploader.ant-upload-wrapper.ant-upload-picture-card-wrapper) {
+  display: flex;
+  justify-content: center;
+}
+
+:deep(.avatar-uploader .ant-upload.ant-upload-select) {
+  margin: 0;
 }
 </style>

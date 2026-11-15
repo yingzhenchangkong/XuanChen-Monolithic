@@ -84,6 +84,8 @@ export default defineConfig(({ command, mode }) => {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url))
       },
+      // Tiptap 3 / ProseMirror 必须单实例：装出多份 @tiptap/pm 会触发 plugin key 冲突
+      dedupe: ['@tiptap/core', '@tiptap/pm', 'prosemirror-model', 'prosemirror-state', 'prosemirror-view'],
     },
     envPrefix: "APP_",
     optimizeDeps: {
@@ -109,16 +111,68 @@ export default defineConfig(({ command, mode }) => {
         'echarts/charts',
         'echarts/components',
         'echarts/renderers',
-        '@vueup/vue-quill',
-        'quill',
+        '@tiptap/vue-3',
+        '@tiptap/core',
+        // @tiptap/pm 是「只导出子路径」的元包：package.json 的 exports 里没有 "."
+        // 根入口，写裸包名会让 dev 启动预构建解析 "." 失败并直接中断启动。
+        // 按 Tiptap 各扩展内部实际引用的子路径逐项声明（全量 13 个 exports，
+        // 多列两个很小的包无副作用，且能覆盖后续新增扩展）。
+        '@tiptap/pm/changeset',
+        '@tiptap/pm/commands',
+        '@tiptap/pm/dropcursor',
+        '@tiptap/pm/gapcursor',
+        '@tiptap/pm/history',
+        '@tiptap/pm/inputrules',
+        '@tiptap/pm/keymap',
+        '@tiptap/pm/model',
+        '@tiptap/pm/schema-list',
+        '@tiptap/pm/state',
+        '@tiptap/pm/tables',
+        '@tiptap/pm/transform',
+        '@tiptap/pm/view',
+        '@tiptap/extensions',
+        '@tiptap/starter-kit',
+        '@tiptap/extension-image',
+        '@tiptap/extension-text-align',
+        '@tiptap/extension-text-style',
+        '@tiptap/extension-color',
+        '@tiptap/extension-text-style',
+        '@tiptap/extension-text-style/background-color',
+        '@tiptap/extension-placeholder',
+        '@tiptap/extension-character-count',
         'sortablejs',
         'dayjs',
         'dayjs/locale/zh-cn',
         'axios',
-        // ④ 思维导图：精简入口 index.js 与按需注册的 Export 插件是两条独立的
-        //    预构建入口，显式声明避免首次进入编辑器才触发重新预构建 / 整页刷新
+        // ④ 思维导图：精简入口 index.js 与按需注册的各插件都是独立的预构建入口，
+        //    显式声明避免首次进入编辑器才触发重新预构建 / 整页刷新
         'simple-mind-map',
         'simple-mind-map/src/plugins/Export.js',
+        'simple-mind-map/src/plugins/Drag.js',
+        'simple-mind-map/src/plugins/Select.js',
+        'simple-mind-map/src/plugins/KeyboardNavigation.js',
+        'simple-mind-map/src/plugins/Painter.js',
+        'simple-mind-map/src/plugins/Search.js',
+        'simple-mind-map/src/plugins/MiniMap.js',
+        'simple-mind-map/src/plugins/RichText.js',
+        'simple-mind-map/src/plugins/Scrollbar.js',
+        // ⑤ CAD 预览（@mlightcad）：全部只在 XCCadViewer 懒加载时出现，且字体告警
+        //    对账还会运行时动态 import '@mlightcad/mtext-renderer'——不声明的话
+        //    首次预览必触发重新预构建 + 整页 full-reload，恰好打断字体加载过程
+        '@mlightcad/cad-viewer',
+        '@mlightcad/cad-simple-viewer',
+        '@mlightcad/data-model',
+        '@mlightcad/libredwg-converter',
+        '@mlightcad/mtext-renderer',
+        // ⑥ 甘特图：dhtmlx-gantt 10 Community（MIT）。XCGantt 仅在懒加载的
+        //    /onlinedoc/gantt/edit/:id 全屏编辑器中出现，显式声明避免冷缓存首次进入时重新预构建 + full-reload
+        'dhtmlx-gantt',
+        // ⑦ 三维大屏：three 及其子路径（GLTFLoader / OrbitControls）。本工程 three 版本锁定
+        //    0.186.1（与 CAD 查看器共用），必须写有 "." 根导出的包/子路径，不能写裸元包名
+        //    （如 'three/examples'）；声明后避免首次进入设计器/展示页触发重新预构建 + full-reload
+        'three',
+        'three/examples/jsm/loaders/GLTFLoader.js',
+        'three/examples/jsm/controls/OrbitControls.js',
       ],
     },
     server: {

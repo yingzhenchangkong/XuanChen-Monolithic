@@ -2,9 +2,11 @@ package com.xuanchen.ai.chat.controller;
 
 import com.xuanchen.ai.chat.entity.AiMessage;
 import com.xuanchen.ai.chat.entity.AiSession;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.xuanchen.ai.chat.rag.AiChatService;
 import com.xuanchen.ai.chat.service.IAiMessageService;
 import com.xuanchen.ai.chat.service.IAiSessionService;
+import com.xuanchen.ai.config.AiProperties;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -54,6 +56,10 @@ public class AiChatController {
         private String question;
         /** 检索的知识库范围（空 = 会话绑定范围或全库） */
         private List<String> kbIds;
+        /** 对话模型标识（空或未知 = 默认模型，见 /ai/model/list） */
+        private String model;
+        /** 重新生成：待替换的助手消息 id（非空时复用其前置用户消息，删除该消息及其后所有消息） */
+        private String regenerateAssistantId;
 
         public String getSessionId() {
             return sessionId;
@@ -66,6 +72,38 @@ public class AiChatController {
         public List<String> getKbIds() {
             return kbIds;
         }
+
+        public String getModel() {
+            return model;
+        }
+
+        public String getRegenerateAssistantId() {
+            return regenerateAssistantId;
+        }
+    }
+
+    /** 消息反馈请求体 */
+    public static class FeedbackReq {
+        /** 助手消息 id */
+        private String messageId;
+        /** 反馈：1 赞 / -1 踩 / 0 取消 */
+        private Integer feedback;
+
+        public String getMessageId() {
+            return messageId;
+        }
+
+        public Integer getFeedback() {
+            return feedback;
+        }
+    }
+
+    /**
+     * 可选对话模型清单（前端下拉选择用；首个为默认模型）
+     */
+    @GetMapping("/model/list")
+    public Result<List<AiProperties.ModelDef>> modelList() {
+        return Result.success(aiChatService.modelList());
     }
 
     /**
@@ -78,7 +116,33 @@ public class AiChatController {
             throw new IllegalArgumentException("问题不能为空");
         }
         String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
-        return aiChatService.chatStream(userName, req.getSessionId(), question.trim(), req.getKbIds());
+        return aiChatService.chatStream(userName, req.getSessionId(), question.trim(), req.getKbIds(),
+                req.getModel(), req.getRegenerateAssistantId());
+    }
+
+    /**
+     * 消息反馈（点赞/点踩）：校验消息归属后更新 feedback 列
+     */
+    @PostMapping("/message/feedback")
+    public Result<String> feedback(@RequestBody FeedbackReq req, HttpServletRequest request) {
+        if (req.getMessageId() == null || req.getMessageId().isBlank()) {
+            return Result.badRequest("消息ID不能为空");
+        }
+        String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        AiMessage msg = messageService.getById(req.getMessageId());
+        if (msg == null) {
+            return Result.badRequest("消息不存在或已被删除");
+        }
+        // 校验消息归属（会话必须属于当前用户）
+        sessionService.getOwned(msg.getSessionId(), userName);
+        int fb = req.getFeedback() == null ? 0 : req.getFeedback();
+        if (fb != 0 && fb != 1 && fb != -1) {
+            fb = 0;
+        }
+        messageService.update(new LambdaUpdateWrapper<AiMessage>()
+                .eq(AiMessage::getId, msg.getId())
+                .set(AiMessage::getFeedback, fb));
+        return Result.success("ok");
     }
 
     /**

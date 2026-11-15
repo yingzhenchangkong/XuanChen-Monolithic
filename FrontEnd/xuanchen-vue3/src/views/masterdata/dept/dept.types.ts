@@ -38,7 +38,7 @@ export interface DeptSaveParams {
 }
 
 /**
- * 部门树节点（/system/dept/getDeptTree 直接返回节点数组，未包 Result）。
+ * 部门树节点（/masterdata/dept/getDeptTree 直接返回节点数组，未包 Result）。
  * 字段名与后端 SysDeptTreeVO 的 title/key/children 对齐。
  */
 export interface DeptRecord {

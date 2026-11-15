@@ -2,6 +2,8 @@ package com.xuanchen.common.api.DictApi.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.xuanchen.common.api.DictApi.entity.Dict;
+import com.xuanchen.common.api.DictApi.entity.DictItemVO;
+import com.xuanchen.common.api.DictApi.entity.DictMetaVO;
 import org.apache.ibatis.annotations.Param;
 import org.springframework.stereotype.Repository;
 
@@ -46,4 +48,20 @@ public interface DictApiMapper extends BaseMapper<Dict> {
      * 调用方需做大小写兼容读取）。
      */
     List<Map<String, Object>> selectDictItemMap(@Param("dictCode") String dictCode);
+
+    /**
+     * 全量字典项（字典缓存预热 / 全量重建用），按 dict_code, order_no, id 排序。
+     * 不过滤 status/del_flag：缓存存全量，由各消费方按需过滤。
+     */
+    List<DictItemVO> selectAllDictItems();
+
+    /**
+     * 按字典编码取全量字典项（单个字典写操作后重建缓存用）。
+     */
+    List<DictItemVO> selectDictItemsByCode(@Param("dictCode") String dictCode);
+
+    /**
+     * 全量字典主表（字典缓存预热 / 重建用），按 order_no, id 排序。
+     */
+    List<DictMetaVO> selectAllDict();
 }

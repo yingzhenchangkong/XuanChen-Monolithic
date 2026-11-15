@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
  * @date 2026-10-25
  */
 @Data
-@TableName("api")
+@TableName("api_info")
 public class Api implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -40,6 +40,27 @@ public class Api implements Serializable {
      * 访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）
      */
     private String apiKey;
+
+    /**
+     * 结果缓存秒数（0=不缓存；仅对外分发的手动调用路径生效）
+     */
+    private Integer cacheTtl;
+
+    /**
+     * 失败告警用户（登录名，逗号分隔；空=不推送）
+     */
+    private String alertUsers;
+
+    /**
+     * 响应契约（JSON Schema 子集 JSON：type=object|array、properties、required、items；
+     * 非空时调用返回结构硬校验，不符合直接失败）
+     */
+    private String responseSchema;
+
+    /**
+     * 敏感字段脱敏路径（逗号分隔，支持 a.b 点路径与数组穿透；空=不脱敏）
+     */
+    private String maskFields;
 
     /**
      * 状态（0草稿，1已发布，2已停用）

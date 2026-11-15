@@ -9,14 +9,14 @@ export interface PostModel {
   [key: string]: unknown;
 }
 
-/** 岗位列表行数据（/system/post/list 的 records 项，供 Index 页 useList 行类型使用） */
+/** 岗位列表行数据（/masterdata/post/list 的 records 项，供 Index 页 useList 行类型使用） */
 export interface PostRecord {
   id: string;
   status: number;
   [key: string]: unknown;
 }
 
-/** 未分配人员下拉选项（/system/personpost/listUnAssignUser 的 records 项） */
+/** 未分配人员下拉选项（/masterdata/personpost/listUnAssignUser 的 records 项） */
 export interface UnAssignUserOption {
   personId: string;
   realName?: string;

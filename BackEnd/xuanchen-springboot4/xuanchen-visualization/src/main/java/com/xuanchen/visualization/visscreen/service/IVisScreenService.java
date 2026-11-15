@@ -39,4 +39,16 @@ public interface IVisScreenService extends IService<VisScreen> {
      * @return 新大屏ID
      */
     String copyScreen(String id, String newCode, String newName, String userName);
+
+    /**
+     * 设置大屏首页（全局仅一张；事务内先清旧标记再设新首页）
+     *
+     * @param id 大屏ID
+     */
+    void setHome(String id);
+
+    /**
+     * 取消大屏首页（清除全局首页标记，无首页时静默成功）
+     */
+    void cancelHome();
 }

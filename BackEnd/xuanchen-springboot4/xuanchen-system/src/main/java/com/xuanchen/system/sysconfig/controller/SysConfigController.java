@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.common.aspect.annotation.LogOperation;
+import com.xuanchen.common.cache.entity.ConfigItemVO;
+import com.xuanchen.common.cache.service.ConfigCacheService;
 import com.xuanchen.common.constant.CommonConst;
 import com.xuanchen.common.constant.TipConst;
 import com.xuanchen.common.entity.Result;
@@ -42,6 +44,7 @@ import java.util.Set;
 @PreAuthorize("hasRole('admin')")
 public class SysConfigController {
     private final ISysConfigService sysConfigService;
+    private final ConfigCacheService configCacheService;
 
     /**
      * 允许匿名访问（登录页等公开场景）的系统参数 key 白名单；
@@ -325,9 +328,21 @@ public class SysConfigController {
         if (StringUtil.isEmpty(configKey) || !PUBLIC_CONFIG_KEYS.contains(configKey.trim())) {
             return Result.forbidden("该配置项不允许匿名访问！");
         }
-        QueryWrapper<SysConfig> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("config_key", configKey.trim());
-        SysConfig sysConfigResult = sysConfigService.getOne(queryWrapper);
+        // 登录页/注册页/APP 冷启动都会调这个匿名接口，改走本地快照；
+        // 缓存写入、参数变更失效由 ConfigCacheService + CacheInvalidationAspect 统一处理。
+        ConfigItemVO item = configCacheService.get(configKey.trim());
+        SysConfig sysConfigResult = new SysConfig();
+        if (item != null) {
+            sysConfigResult.setId(item.getId());
+            sysConfigResult.setConfigName(item.getConfigName());
+            sysConfigResult.setConfigDescription(item.getConfigDescription());
+            sysConfigResult.setConfigKey(item.getConfigKey());
+            sysConfigResult.setConfigValue(item.getConfigValue());
+            sysConfigResult.setConfigType(item.getConfigType());
+            sysConfigResult.setOrderNo(item.getOrderNo());
+            sysConfigResult.setStatus(item.getStatus());
+            sysConfigResult.setDelFlag(item.getDelFlag());
+        }
         return Result.success(sysConfigResult);
     }
 

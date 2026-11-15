@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 /**
  * 数据源解析器：通过 {@link DatasourceProvider}（进程内接口，system 模块实现）获取统一数据源信息。
  * <p>
- * 代码生成方言仅支持 mysql / mariadb / postgresql，其余 dsType 的数据源不进入下拉。
+ * 代码生成方言仅支持 mysql / mariadb / postgresql / dm，其余 dsType 的数据源不进入下拉。
  * 解析结果为瞬态 {@link GenDatasource}，密码已解密为明文。
  *
  * @author XuanChen
@@ -26,15 +26,16 @@ import java.util.regex.Pattern;
 public class GenDatasourceResolver {
 
     /**
-     * 代码生成方言仅支持 mysql / postgresql，mariadb 按 mysql 处理
+     * 代码生成方言仅支持 mysql / postgresql / dm，mariadb 按 mysql 处理，dameng / dm8 按 dm 处理
      */
-    private static final List<String> SUPPORTED_DS_TYPES = List.of("mysql", "mariadb", "postgresql");
+    private static final List<String> SUPPORTED_DS_TYPES = List.of("mysql", "mariadb", "postgresql", "dm");
 
     /**
-     * 从 JDBC URL 提取库名：jdbc:mysql://host:3306/dbname?x=y / jdbc:postgresql://host/db
+     * 从 JDBC URL 提取库名：jdbc:mysql://host:3306/dbname?x=y / jdbc:postgresql://host/db /
+     * jdbc:dm://host:5236/DBNAME?compatibleMode=mysql（达梦 URL 里的库名可能含大写）
      */
     private static final Pattern DB_NAME_PATTERN =
-            Pattern.compile("^jdbc:(mysql|mariadb|postgresql)://[^/?#\\s]+/([A-Za-z0-9_$\\-]{1,64})", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("^jdbc:(mysql|mariadb|postgresql|dm)://[^/?#\\s]+/([A-Za-z0-9_$\\-]{1,64})", Pattern.CASE_INSENSITIVE);
 
     private final DatasourceProvider datasourceProvider;
 
@@ -54,7 +55,7 @@ public class GenDatasourceResolver {
         String connType = mapConnType(ds.getDsType());
         if (connType == null) {
             throw new BusinessException(400, "代码生成暂不支持该数据源类型：" + ds.getDsType()
-                    + "（当前支持 mysql / postgresql）");
+                    + "（当前支持 mysql / postgresql / dm）");
         }
         GenDatasource db = new GenDatasource();
         db.setId(ds.getId());
@@ -94,6 +95,7 @@ public class GenDatasourceResolver {
         return switch (dsType.trim().toLowerCase()) {
             case "mysql", "mariadb" -> "mysql";
             case "postgresql", "postgres", "pg" -> "postgresql";
+            case "dm", "dameng", "dm8" -> "dm";
             default -> null;
         };
     }

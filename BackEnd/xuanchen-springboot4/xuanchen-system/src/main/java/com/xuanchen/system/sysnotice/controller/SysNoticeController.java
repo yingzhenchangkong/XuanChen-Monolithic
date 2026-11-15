@@ -6,26 +6,32 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.exception.BusinessException;
+import com.xuanchen.common.guard.Idempotent;
+import com.xuanchen.common.richcontent.RichContentService;
+import com.xuanchen.common.richcontent.RichContentVO;
+import com.xuanchen.common.richcontent.RichSchema;
 import com.xuanchen.common.server.WebSocketServer;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.common.utils.JsonUtils;
 import com.xuanchen.common.utils.StringUtil;
+import com.xuanchen.system.cache.CountCacheService;
+import com.xuanchen.system.sysnotice.constant.NoticeConst;
+import com.xuanchen.system.sysnotice.dto.NoticeDetailVO;
+import com.xuanchen.system.sysnotice.dto.NoticeIssueDTO;
+import com.xuanchen.system.sysnotice.dto.NoticePreviewDTO;
 import com.xuanchen.system.sysnotice.dto.NoticeReadBatchDTO;
 import com.xuanchen.system.sysnotice.dto.NoticeReadDTO;
 import com.xuanchen.system.sysnotice.entity.SysNotice;
 import com.xuanchen.system.sysnotice.entity.SysNoticeStatus;
+import com.xuanchen.system.sysnotice.service.ISysNoticePublishService;
 import com.xuanchen.system.sysnotice.service.ISysNoticeService;
 import com.xuanchen.system.sysnotice.service.ISysNoticeStatusService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +49,9 @@ public class SysNoticeController {
     private final ISysNoticeService sysNoticeService;
     private final ISysNoticeStatusService sysNoticeStatusService;
     private final IAuthServiceCommon authServiceCommon;
+    private final RichContentService richContentService;
+    private final ISysNoticePublishService publishService;
+    private final CountCacheService countCacheService;
 
     @GetMapping("/listUser")
     public Result<IPage<SysNotice>> listUser(SysNotice sysNotice,
@@ -106,7 +115,8 @@ public class SysNoticeController {
     }
 
     private Map<String, Object> getNoticeCountByUserName(String userName) {
-        Integer count = sysNoticeStatusService.getNoticeCountByUserName(userName);
+        Integer count = countCacheService.noticeCount(userName,
+                () -> sysNoticeStatusService.getNoticeCountByUserName(userName));
         Map<String, Object> map = new HashMap<>();
         map.put("userName", userName);
         map.put("count", count);
@@ -122,114 +132,170 @@ public class SysNoticeController {
     }
 
     /**
-     * 发布通知
-     * 事务约束：sys_notice 主表与 sys_notice_status 批量行必须同一事务提交，
-     * 批量插入失败时主表通知一并回滚，不留"发了但无人收到"的孤儿通知；
-     * WebSocket 未读推送放在事务提交后（afterCommit）执行，避免回滚后给用户推送了不存在的通知。
+     * 发布通知：立即发布 / 定时发布，接收范围可为全部人员、指定部门、指定角色、指定人员的任意组合。
+     * 事务、范围展开、状态行生成与 WebSocket 推送统一收敛在 ISysNoticePublishService。
      *
-     * @param sysNotice
-     * @return
+     * @param dto 发布入参
+     * @return 结果文案（含定时发布时间 / 接收人数）
      */
     @PostMapping(value = "/issue")
     @PreAuthorize("hasRole('admin')")
-    @Transactional(rollbackFor = Exception.class)
-    public Result<String> issue(@RequestBody SysNotice sysNotice) {
-        List<String> listUser = sysNotice.getListUser();
-        if (listUser == null || listUser.isEmpty()) {
-            return Result.badRequest("接收通知的用户不能为空！");
-        }
-        sysNoticeService.save(sysNotice);
-        List<SysNoticeStatus> listStatus = new ArrayList<>();
-        for (String userName : listUser) {
-            // StringUtil.isEmpty 只识别 null/""/"null"，纯空白字符串需额外 trim 判定，
-            // 否则 ["   "] 会被当成合法接收人落库
-            if (StringUtil.isEmpty(userName) || userName.trim().isEmpty()) {
-                continue;
-            }
-            SysNoticeStatus sysNoticeStatus = new SysNoticeStatus();
-            sysNoticeStatus.setNoticeId(sysNotice.getId());
-            sysNoticeStatus.setUserId(userName.trim());
-            listStatus.add(sysNoticeStatus);
-        }
-        if (listStatus.isEmpty()) {
-            // 主表已插入：必须抛异常回滚事务，不能正常 return（否则留下无接收人的通知）
-            throw new BusinessException(400, "接收通知的用户不能为空！");
-        }
-        sysNoticeStatusService.saveBatch(listStatus);
-        // 提交成功后再推送在线用户未读数
-        List<String> targetUsers = listStatus.stream().map(SysNoticeStatus::getUserId).distinct().toList();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                for (String userName : targetUsers) {
-                    pushNoticeCount(userName);
-                }
-            }
-        });
-        return Result.success("发布成功!");
+    @Idempotent(windowSeconds = 10)
+    public Result<String> issue(@RequestBody NoticeIssueDTO dto) {
+        return Result.success(publishService.issue(dto));
     }
 
     /**
-     * 撤销
+     * 立即发布一条待发布的定时通知（忽略原定时间）。
      *
-     * @param sysNotice
-     * @return
+     * @param sysNotice 仅用 id
+     * @return 结果
+     */
+    @PostMapping(value = "/publishNow")
+    @PreAuthorize("hasRole('admin')")
+    @Idempotent
+    public Result<String> publishNow(@RequestBody SysNotice sysNotice) {
+        publishService.publishNow(sysNotice == null ? null : sysNotice.getId());
+        return Result.success("发布成功！");
+    }
+
+    /**
+     * 取消定时发布（待发布 -> 已取消定时，不生成接收人状态行）。
+     *
+     * @param sysNotice 仅用 id
+     * @return 结果
+     */
+    @PostMapping(value = "/cancelSchedule")
+    @PreAuthorize("hasRole('admin')")
+    @Idempotent
+    public Result<String> cancelSchedule(@RequestBody SysNotice sysNotice) {
+        publishService.cancelSchedule(sysNotice == null ? null : sysNotice.getId());
+        return Result.success("已取消定时发布！");
+    }
+
+    /**
+     * 通知详情（用户侧）：先按 sys_notice_status 校验归属，正文三种产物由服务端派生。
+     * 列表接口不再回传 HTML 全文，因此详情接口是用户读取正文的唯一入口。
+     */
+    @GetMapping("/detail")
+    public Result<NoticeDetailVO> detail(@RequestParam("id") String id, HttpServletRequest request) {
+        String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        if (StringUtil.isEmpty(userName)) {
+            return Result.unauthorized("未登录或登录已过期，请重新登录！");
+        }
+        if (StringUtil.isEmpty(id)) {
+            return Result.badRequest("通知ID不能为空！");
+        }
+        QueryWrapper<SysNoticeStatus> ownerQuery = new QueryWrapper<>();
+        ownerQuery.eq("notice_id", id).eq("user_id", userName).last("LIMIT 1");
+        if (sysNoticeStatusService.getOne(ownerQuery) == null) {
+            return Result.badRequest("通知不存在或无权查看！");
+        }
+        SysNotice notice = sysNoticeService.getById(id);
+        if (notice == null || notice.getStatus() == null
+                || notice.getStatus() != NoticeConst.STATUS_PUBLISHED) {
+            return Result.badRequest("通知不存在或已撤销！");
+        }
+        return Result.success("操作成功", buildDetail(notice));
+    }
+
+    /**
+     * 通知详情（管理侧）：管理员可查看全部通知，包括待发布 / 已撤销记录
+     */
+    @GetMapping("/detailManage")
+    @PreAuthorize("hasRole('admin')")
+    public Result<NoticeDetailVO> detailManage(@RequestParam("id") String id) {
+        if (StringUtil.isEmpty(id)) {
+            return Result.badRequest("通知ID不能为空！");
+        }
+        SysNotice notice = sysNoticeService.getById(id);
+        if (notice == null) {
+            return Result.notFound("通知不存在！");
+        }
+        NoticeDetailVO vo = buildDetail(notice);
+        vo.setTargetSummary(publishService.targetSummary(id));
+        return Result.success("操作成功", vo);
+    }
+
+    /**
+     * 发布前预览：只渲染不落库、不生成接收人状态行、不推送 WebSocket。
+     * PC 可用返回的 nodes 切到手机尺寸预览 APP 端实际排版。
+     */
+    @PostMapping("/preview")
+    @PreAuthorize("hasRole('admin')")
+    public Result<RichContentVO> preview(@RequestBody NoticePreviewDTO dto) {
+        return Result.success("操作成功", richContentService.derive(dto == null ? null : dto.getContentJson()));
+    }
+
+    /** format=2 从权威 JSON 重新派生；format=1 读时用白名单清洗存量 Quill HTML，不做批量迁移 */
+    private NoticeDetailVO buildDetail(SysNotice notice) {
+        RichContentVO rich;
+        if (notice.getContentFormat() != null
+                && notice.getContentFormat() == RichSchema.FORMAT_TIPTAP_JSON
+                && !StringUtil.isEmpty(notice.getContentJson())) {
+            try {
+                rich = richContentService.derive(notice.getContentJson());
+            } catch (Exception e) {
+                rich = richContentService.legacy(notice.getContent());
+            }
+        } else {
+            rich = richContentService.legacy(notice.getContent());
+        }
+        NoticeDetailVO vo = new NoticeDetailVO();
+        vo.setId(notice.getId());
+        vo.setTitle(notice.getTitle());
+        vo.setCreateBy(notice.getCreateBy());
+        vo.setCreateName(notice.getCreateBy());
+        vo.setCreateTime(notice.getCreateTime());
+        vo.setHtml(rich.getHtml());
+        vo.setText(rich.getText());
+        vo.setNodes(rich.getNodes());
+        vo.setFormat(rich.getFormat());
+        vo.setStatus(notice.getStatus());
+        vo.setStatusName(statusName(notice.getStatus()));
+        vo.setPublishType(notice.getPublishType());
+        vo.setPublishTime(notice.getPublishTime());
+        return vo;
+    }
+
+    private String statusName(Integer status) {
+        if (status == null) {
+            return "";
+        }
+        return switch (status) {
+            case NoticeConst.STATUS_PENDING -> "待发布";
+            case NoticeConst.STATUS_PUBLISHED -> "已发布";
+            case NoticeConst.STATUS_REVOKED -> "已撤销";
+            case NoticeConst.STATUS_CANCELED -> "已取消定时";
+            default -> "未知";
+        };
+    }
+
+    /**
+     * 撤销（仅已发布 -> 已撤销）
+     *
+     * @param sysNotice 仅用 id
+     * @return 结果
      */
     @PostMapping(value = "/cancel")
     @PreAuthorize("hasRole('admin')")
-    public Result<String> cancel(@RequestBody SysNotice sysNotice, HttpServletRequest request) {
-        String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
-        if (!cancelRecover(sysNotice.getId(), 2, userName)) {
-            return Result.badRequest("通知不存在或已被删除！");
-        }
+    public Result<String> cancel(@RequestBody SysNotice sysNotice) {
+        publishService.revoke(sysNotice == null ? null : sysNotice.getId());
         return Result.success("撤销成功！");
     }
 
     /**
-     * 恢复
+     * 恢复（仅已撤销 -> 已发布）
      *
-     * @param sysNotice
-     * @param request
-     * @return
+     * @param sysNotice 仅用 id
+     * @return 结果
      */
     @PostMapping(value = "/recover")
     @PreAuthorize("hasRole('admin')")
-    public Result<String> recover(@RequestBody SysNotice sysNotice, HttpServletRequest request) {
-        String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
-        if (!cancelRecover(sysNotice.getId(), 1, userName)) {
-            return Result.badRequest("通知不存在或已被删除！");
-        }
+    public Result<String> recover(@RequestBody SysNotice sysNotice) {
+        publishService.restore(sysNotice == null ? null : sysNotice.getId());
         return Result.success("恢复成功！");
     }
-
-    /**
-     * 撤销/恢复
-     *
-     * @param id
-     * @param status
-     * @param userName
-     * @return 通知存在且更新成功返回 true；id 不存在或已被删除（影响行数 0）返回 false
-     */
-    private boolean cancelRecover(String id, Integer status, String userName) {
-        SysNotice sysNotice = new SysNotice();
-        sysNotice.setId(id);
-        sysNotice.setStatus(status);
-        // 影响行数为 0（通知 id 不存在或已被删除）时返回 false，由调用方拒绝并提示
-        boolean updated = sysNoticeService.updateById(sysNotice);
-        if (!updated) {
-            return false;
-        }
-
-        QueryWrapper<SysNoticeStatus> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("notice_id", sysNotice.getId());
-        List<SysNoticeStatus> listSysNoticeStatus = sysNoticeStatusService.list(queryWrapper);
-        //逐接收人定向推送各自的未读数
-        for (SysNoticeStatus item : listSysNoticeStatus) {
-            pushNoticeCount(item.getUserId());
-        }
-        return true;
-    }
-
 
     /**
      * 标记已读。
@@ -300,7 +366,6 @@ public class SysNoticeController {
     private String currentUserName(HttpServletRequest request) {
         return authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
     }
-
 
     /**
      * 标记全部已读

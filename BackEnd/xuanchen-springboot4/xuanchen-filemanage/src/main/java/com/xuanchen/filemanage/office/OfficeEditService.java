@@ -1,5 +1,6 @@
 package com.xuanchen.filemanage.office;
 
+import com.xuanchen.common.cache.service.CollabRoleCacheService;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.filemanage.entity.FileInfo;
 import com.xuanchen.filemanage.mapper.FileInfoMapper;
@@ -54,6 +55,8 @@ public class OfficeEditService {
     private IFileCollaboratorService collaboratorService;
     @Autowired
     private IAuthServiceCommon authServiceCommon;
+    @Autowired
+    private CollabRoleCacheService collabRoleCacheService;
 
     public boolean isEditable(String ext) {
         return ext != null && ALL_EDITABLE.contains(ext.toLowerCase());
@@ -213,8 +216,12 @@ public class OfficeEditService {
         if (isAdmin || username.equals(file.getUsername())) {
             return -1;
         }
-        Integer permission = collaboratorService.permissionOf(file.getId(), username);
-        return permission == null ? ROLE_NONE : permission;
+        // 协作者权限四态按 fileId + username 缓存；协作者增删、文档删除等写端点
+        // 提交后会递增 COLLAB 域版本，撤权在下一次开档即生效。
+        return collabRoleCacheService.role(file.getId(), username, () -> {
+            Integer permission = collaboratorService.permissionOf(file.getId(), username);
+            return permission == null ? ROLE_NONE : permission;
+        });
     }
 
     /**

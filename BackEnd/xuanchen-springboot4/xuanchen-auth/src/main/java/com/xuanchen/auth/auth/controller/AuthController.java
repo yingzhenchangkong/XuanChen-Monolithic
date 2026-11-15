@@ -385,7 +385,7 @@ public class AuthController {
         map.put("sliderHeight", captchaResult.get("sliderHeight"));
 
         // 只存储正确位置，不返回给前端
-        redisUtil.set("captcha:" + captchaId, String.valueOf(captchaResult.get("offsetX")), 300);
+        redisUtil.set(AuthConst.PREFIX_CAPTCHA_OFFSET + captchaId, String.valueOf(captchaResult.get("offsetX")), 300);
 
         return Result.success(map);
     }
@@ -399,7 +399,7 @@ public class AuthController {
         String clientIp = IPUtil.getClientIpAddress(request);
         //2、检查防暴力破解限制：Lua 原子"自增+首次设TTL"（固定窗口），
         //   杜绝 get-then-set 并发覆盖计数、每次请求续期导致窗口顺延的问题
-        String limitKey = "captcha:limit:" + clientIp;
+        String limitKey = AuthConst.PREFIX_CAPTCHA_LIMIT + clientIp;
         long count = redisUtil.incrWithExpire(limitKey, 60);
         if (count > AuthConst.CAPTCHA_MAX_VERIFY_TIMES_PER_MINUTE) {
             return Result.error("验证次数过多，请稍后再试！");
@@ -408,7 +408,7 @@ public class AuthController {
         String captchaId = jsonObject.get("captchaId").asText();
         Double captchaOffset = jsonObject.get("captchaOffset").asDouble();
         //5、检查captchaId是否存在且未过期
-        Object storedCaptchaInfo = redisUtil.get("captcha:" + captchaId);
+        Object storedCaptchaInfo = redisUtil.get(AuthConst.PREFIX_CAPTCHA_OFFSET + captchaId);
         if (storedCaptchaInfo == null) {
             return Result.error("验证失败，请重新验证！");
         }
@@ -421,7 +421,7 @@ public class AuthController {
         //   不再返回 null（避免出现"成功但 token 为 null"的矛盾响应），由全局异常处理器统一返回 500
         String captchaToken = JwtUtil.createCaptchaToken(captchaId, JwtUtil.CAPTCHA_EXPIRE_SECONDS);
         //8、删除已使用的滑块答案，并写入"已通过验证"标记；登录时凭该标记单次放行，防止 token 重放/自签绕过
-        redisUtil.del("captcha:" + captchaId);
+        redisUtil.del(AuthConst.PREFIX_CAPTCHA_OFFSET + captchaId);
         redisUtil.set(AuthConst.PREFIX_CAPTCHA_TOKEN + captchaToken, "1", JwtUtil.CAPTCHA_EXPIRE_SECONDS);
         //9、返回验证token
         Map<String, Object> map = new HashMap<>();

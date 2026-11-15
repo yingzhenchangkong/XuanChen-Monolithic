@@ -1,3 +1,26 @@
+import { reactive } from 'vue';
+
+/** 查询参数（用户名/昵称模糊搜索） */
+export const queryParams = reactive<{
+  userName?: string;
+  pageNo?: number;
+  pageSize?: number;
+}>({
+  userName: undefined,
+  pageNo: 1,
+  pageSize: 10,
+});
+
+/** 查询表单项 */
+export const queryFormItems = reactive([
+  {
+    name: 'userName',
+    label: '用户名',
+    type: 'input' as const,
+    placeholder: '输入用户名搜索',
+  },
+]);
+
 export const columns = [
   {
     title: '#',
@@ -42,6 +65,13 @@ export const columns = [
     title: '邮箱',
     dataIndex: 'email',
     align: 'left'
+  },
+  {
+    title: '会话 ID',
+    dataIndex: 'sessionId',
+    align: 'left',
+    width: 140,
+    ellipsis: true
   },
   {
     title: '操作',

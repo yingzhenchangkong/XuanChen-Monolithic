@@ -62,6 +62,10 @@
       <a-form-item>
         <a-button type="primary" :loading="schedSaving" @click="handleScheduleSave">保存</a-button>
       </a-form-item>
+      <a-form-item>
+        <a-button @click="handleSchedulePreview">预览下次执行</a-button>
+        <span v-if="schedNext" class="sched-next">{{ schedNext }}</span>
+      </a-form-item>
     </a-form>
     <a-table :data-source="scheduleList" :columns="scheduleColumns" row-key="id" size="small" :pagination="false">
       <template #bodyCell="{ column, record }">
@@ -71,6 +75,8 @@
           </a-tag>
         </template>
         <template v-else-if="column.key === 'operation'">
+          <a @click="handleScheduleRun(record as ApiScheduleRecord)">立即执行</a>
+          <a-divider type="vertical"></a-divider>
           <a-popconfirm title="删除该定时配置？" @confirm="() => handleScheduleDelete((record as ApiScheduleRecord).id)">
             <a>删除</a>
           </a-popconfirm>
@@ -98,6 +104,8 @@ import {
   deleteApiApi,
   deleteScheduleApi,
   getScheduleListApi,
+  getScheduleNextApi,
+  runScheduleApi,
   getApiListUrl,
   publishApiApi,
   saveApiApi,
@@ -169,7 +177,7 @@ const handleCreate = async () => {
   try {
     //新建默认给一个 SQL 查询步骤占位（后端要求至少一个步骤）
     const steps = JSON.stringify([{ type: 'sql', name: 'query', config: { sql: 'SELECT 1', params: {} } }]);
-    const res = await saveApiApi(undefined, newCode.value.trim(), newName.value.trim(), '', steps, '');
+    const res = await saveApiApi(undefined, newCode.value.trim(), newName.value.trim(), '', steps, '', 0, '');
     if (res.code === 200 && res.data) {
       createOpen.value = false;
       message.success('创建成功！');
@@ -224,6 +232,7 @@ const scheduleList = ref<ApiScheduleRecord[]>([]);
 const schedCron = ref('');
 const schedEnabled = ref(true);
 const schedSaving = ref(false);
+const schedNext = ref('');
 
 const scheduleColumns = [
   { title: 'cron', dataIndex: 'cron', width: 160 },
@@ -231,15 +240,42 @@ const scheduleColumns = [
   { title: '上次执行', dataIndex: 'lastRunTime', width: 170 },
   { title: '下次执行', dataIndex: 'nextRunTime', width: 170 },
   { title: '备注', dataIndex: 'remark', ellipsis: true },
-  { title: '操作', key: 'operation', width: 80 },
+  { title: '操作', key: 'operation', width: 150 },
 ];
 
 const openScheduleModal = async (record: ApiRecord) => {
   scheduleApi.value = record;
   schedCron.value = '';
   schedEnabled.value = true;
+  schedNext.value = '';
   scheduleOpen.value = true;
   await loadSchedules(record.apiCode);
+};
+
+/** 预览 cron 下次执行时间（保存前确认采集节奏） */
+const handleSchedulePreview = async () => {
+  if (!schedCron.value.trim()) {
+    message.warning('请先填写 cron 表达式');
+    return;
+  }
+  const res = await getScheduleNextApi(schedCron.value.trim());
+  if (res.code === 200 && res.data) {
+    schedNext.value = `下次执行：${res.data}`;
+  } else {
+    schedNext.value = '';
+    message.warning(res.msg || 'cron 表达式不合法');
+  }
+};
+
+/** 手动立即执行一次（不改 nextRunTime 节奏） */
+const handleScheduleRun = async (record: ApiScheduleRecord) => {
+  const res = await runScheduleApi(record.id);
+  if (res.code === 200) {
+    message.success('执行完成！');
+    if (scheduleApi.value) await loadSchedules(scheduleApi.value.apiCode);
+  } else {
+    message.error(res.msg || '执行失败');
+  }
 };
 
 const loadSchedules = async (apiCode: string) => {
@@ -290,5 +326,11 @@ const handleScheduleDelete = async (id: string) => {
 
 .schedule-form {
   margin-bottom: 12px;
+}
+
+.sched-next {
+  margin-left: 10px;
+  color: #8c8c8c;
+  font-size: 12px;
 }
 </style>

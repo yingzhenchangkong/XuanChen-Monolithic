@@ -170,6 +170,7 @@ export function resolveColor(index) {
 const PAGE_MAP = {
 	'system/account': '/pages/user/account-settings',
 	'system/person': '/pages/user/account-settings',
+	'masterdata/person': '/pages/user/account-settings',
 	'system/notice': '/pages/notice/index',
 	'system/role': '/pages/system/role',
 	'system/menu': '/pages/system/menu',

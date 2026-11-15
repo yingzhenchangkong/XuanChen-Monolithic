@@ -27,7 +27,7 @@ import java.util.List;
  */
 @RestController
 @RequiresRoles("admin")
-@RequestMapping("/system/persondept")
+@RequestMapping("/masterdata/persondept")
 public class MdPersonDeptController {
     @Autowired
     private IMdPersonDeptService mdPersonDeptService;

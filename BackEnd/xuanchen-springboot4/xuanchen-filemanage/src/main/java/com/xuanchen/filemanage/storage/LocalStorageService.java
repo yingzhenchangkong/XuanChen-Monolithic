@@ -1,6 +1,7 @@
 package com.xuanchen.filemanage.storage;
 
 import com.xuanchen.common.utils.FileSecurityUtil;
+import com.xuanchen.common.utils.UploadPathUtil;
 
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +37,7 @@ public class LocalStorageService implements StorageService {
 
     @PostConstruct
     public void init() {
-        uploadRoot = Paths.get(uploadPath).toAbsolutePath().normalize();
+        uploadRoot = UploadPathUtil.resolve(uploadPath);
         try {
             Files.createDirectories(uploadRoot);
             log.info("本地存储根目录初始化成功: {}", uploadRoot);

@@ -10,6 +10,7 @@ import { handleUnauthorized } from '@/utils/httpRequest'
 import 'ant-design-vue/dist/reset.css'
 import { prepareRouteTable } from '@/permission'
 import '@/assets/basic.css'
+import '@/components/xuanchen/rich/rich-content.css'
 
 const app = createApp(App)
 

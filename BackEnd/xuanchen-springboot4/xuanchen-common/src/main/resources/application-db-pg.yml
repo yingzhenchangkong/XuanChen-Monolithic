@@ -1,0 +1,22 @@
+# ============================================================
+# 主库：PostgreSQL（15+）
+# 激活：XC_DB_PROFILE=pg（boot application.yml 的 include 自动拼成 db-pg），并同时设置
+#   SPRING_DATASOURCE_URL=jdbc:postgresql://host:5432/xuanchen?currentSchema=public
+#   SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
+# 首次安装执行 Documents/db/postgresql/V1__init.sql 与 Documents/db/postgresql/V1__seed.sql。
+# ============================================================
+xuanchen:
+  db:
+    vendor: postgresql
+    strict: ${XC_DB_STRICT:false}
+    auto-detect-pagination: ${XC_DB_AUTO_DETECT_PAGINATION:true}
+
+spring:
+  datasource:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.postgresql.Driver}
+    druid:
+      # PG 不需要 FROM DUAL；wall 防火墙按 MySQL 语法解析，切库后先关闭
+      validation-query: SELECT 1
+      filters: stat
+      # PG JDBC 自带 prepared statement 缓存，Druid PSCache 关闭避免叠加
+      pool-prepared-statements: false

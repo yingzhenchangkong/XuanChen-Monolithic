@@ -46,7 +46,7 @@ async function loadTree() {
 		// 该接口返回裸 JSON 数组（无 Result 包装），需绕过通用 http 封装
 		const res = await new Promise((resolve, reject) => {
 			uni.request({
-				url: config.baseUrl + '/system/dept/getDeptTree',
+				url: config.baseUrl + '/masterdata/dept/getDeptTree',
 				method: 'GET',
 				header: { [config.tokenHeader]: getToken() },
 				success: (r) => r.statusCode === 200 ? resolve(r.data) : reject(r),

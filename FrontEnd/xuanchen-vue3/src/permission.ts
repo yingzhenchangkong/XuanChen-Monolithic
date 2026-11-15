@@ -55,17 +55,6 @@ export const loadMenus = (): Promise<void> => {
           },
           children: [],
         },
-        {
-          // 大屏管理页（原「列表」菜单）：已从菜单树摘除，仅由大屏设计画廊
-          // 右上角「列表管理」按钮进入，承载发布/停用/复制/删除等列表级管理功能
-          path: '/visualization/manage',
-          name: 'visualizationlist',
-          component: () => import('@/views/visualization/VisualizationList.vue'),
-          meta: {
-            title: '大屏管理',
-          },
-          children: [],
-        },
       ],
     };
     const dynamicRoutesNew = addDynamicRoutes(res.data ?? []);

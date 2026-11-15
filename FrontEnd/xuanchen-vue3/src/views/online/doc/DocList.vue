@@ -1,6 +1,6 @@
 <template>
   <XCListPage ref="listRef" :url="url" :columns="columnsIndex" :query-form-items="queryFormItems"
-    :query-params="queryParams" :selection="false" export-title="协同文档">
+    :query-params="queryParams" :selection="false" export-title="Office文档">
     <template #toolbar-prepend>
       <a-button type="primary" @click="openCreateModal('word')">
         <template #icon><PlusOutlined /></template>新增

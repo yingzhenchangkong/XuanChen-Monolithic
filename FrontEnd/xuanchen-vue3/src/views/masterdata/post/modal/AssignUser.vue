@@ -4,7 +4,7 @@
       <a-form layout="inline" :model="modelUnAssignUser">
         <a-form-item name="listUnAssignUser" label="人员">
           <XCSelect v-model="modelUnAssignUser.listUnAssignUser" style="width: 400px"
-            apiUrl="/system/personpost/listUnAssignUser" :watchValue="queryParams.postId" watchParamName="postId"
+            apiUrl="/masterdata/personpost/listUnAssignUser" :watchValue="queryParams.postId" watchParamName="postId"
             dataPath="data.records" mode="multiple" :fieldNames="{ label: 'realName', value: 'personId' }"
             :labelFormatter="formatPersonLabel"
             placeholder="请选择人员" showSearch :filter-option="filterOption" />

@@ -3,15 +3,15 @@ import type { Result } from '@/types/api';
 import type { DeptSaveParams, DeptRecord, DeptSelectedRecord } from './dept.types';
 
 enum DeptApiUrl {
-  DEPT_TREE = '/system/dept/getDeptTree',
-  INFO_SELECTED_DEPT = '/system/dept/getSelectedDept',
-  INFO_CREATE_DEPT_CODE = '/system/dept/createDeptCode',
-  INFO_ADD = '/system/dept/add',
-  INFO_EDIT = '/system/dept/edit',
-  TREE_DELETE = '/system/dept/delete',
-  USER_LIST = '/system/persondept/listDeptUser',
-  USER_LINK = '/system/persondept/link',
-  USER_UNLINK = '/system/persondept/unlink',
+  DEPT_TREE = '/masterdata/dept/getDeptTree',
+  INFO_SELECTED_DEPT = '/masterdata/dept/getSelectedDept',
+  INFO_CREATE_DEPT_CODE = '/masterdata/dept/createDeptCode',
+  INFO_ADD = '/masterdata/dept/add',
+  INFO_EDIT = '/masterdata/dept/edit',
+  TREE_DELETE = '/masterdata/dept/delete',
+  USER_LIST = '/masterdata/persondept/listDeptUser',
+  USER_LINK = '/masterdata/persondept/link',
+  USER_UNLINK = '/masterdata/persondept/unlink',
 }
 
 export { DeptApiUrl };

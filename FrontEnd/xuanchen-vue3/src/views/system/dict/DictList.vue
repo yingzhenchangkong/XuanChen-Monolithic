@@ -2,6 +2,13 @@
   <XCListPage :url="url" :columns="columnsIndex" :query-form-items="queryFormItemsIndex"
     :query-params="queryParamsIndex" :buttons="{ add: true }" selection="radio" :default-page-size="5"
     :status-api="changeStatusApi" @selection-change="handleSelectionChange" @search="handleSearch" @reset="handleReset">
+    <!-- 工具栏：手工全量重建字典 Redis 缓存（DBA 直改库后用来立即生效） -->
+    <template #toolbar-prepend>
+      <a-button :loading="refreshing" @click="handleRefreshCache">
+        <ReloadOutlined /> 刷新缓存
+      </a-button>
+    </template>
+
     <!-- 操作列：编辑 / 删除（删除后清空下方明细的选中项） -->
     <template #operation="{ record, handleEdit, loadData }">
       <a @click="handleEdit(record)">
@@ -44,12 +51,13 @@
 <script lang="ts" setup>
 import { ref } from 'vue';
 import { message } from 'ant-design-vue';
+import { ReloadOutlined } from '@ant-design/icons-vue';
 
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import OperationIndex from './modal/OperationIndex.vue';
 import DictItemList from './DictItemList.vue';
 
-import { DictApiUrl, deleteDictApi, changeStatusApi } from './dict.api';
+import { DictApiUrl, deleteDictApi, changeStatusApi, refreshDictCacheApi } from './dict.api';
 import { queryParamsIndex, queryFormItemsIndex, columnsIndex } from './dict.data';
 
 /** 列表接口 */
@@ -59,6 +67,24 @@ const url = {
 
 /** 当前选中的字典编码（驱动下方明细） */
 const mainId = ref('');
+
+/** 手工刷新字典 Redis 缓存 */
+const refreshing = ref(false);
+const handleRefreshCache = async () => {
+  refreshing.value = true;
+  try {
+    const res = await refreshDictCacheApi();
+    if (res.code === 200) {
+      message.success(`字典缓存已刷新：${res.data?.dictCount ?? 0} 个字典 / ${res.data?.itemCount ?? 0} 个字典项`);
+    } else {
+      message.warning(res.msg);
+    }
+  } catch (e) {
+    message.warning('刷新字典缓存失败');
+  } finally {
+    refreshing.value = false;
+  }
+};
 
 /** 单选变化时同步选中字典 */
 const handleSelectionChange = (keys: (string | number)[], rows: Record<string, unknown>[]) => {

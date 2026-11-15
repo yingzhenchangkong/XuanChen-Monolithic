@@ -19,11 +19,6 @@
             <groupId>com.xuanchen</groupId>
             <artifactId>xuanchen-common</artifactId>
         </dependency>
-        <!-- 审批任务同步 sys_todo 待办中心 -->
-        <dependency>
-            <groupId>com.xuanchen</groupId>
-            <artifactId>xuanchen-system</artifactId>
-        </dependency>
     </dependencies>
 
 </project>

@@ -27,6 +27,7 @@ import { getDictSelect } from '@/views/system/dict/dict.api';
 const url = reactive({
   list: LogOperationApiUrl.INDEX_LIST,
   exportExcel: LogOperationApiUrl.INDEX_EXPORT_EXCEL,
+  exportExcelAsync: LogOperationApiUrl.INDEX_EXPORT_EXCEL_ASYNC,
 });
 
 /**

@@ -8,6 +8,8 @@
                BS.screen_name,
                BS.thumbnail,
                BS.status,
+               BS.screen_type,
+               BS.is_home,
                BS.publish_time,
                BS.remark,
                BS.create_by,
@@ -30,6 +32,9 @@
             </if>
             <if test="screen.status != null">
                 AND BS.status = #{screen.status}
+            </if>
+            <if test="screen.screenType != null">
+                AND BS.screen_type = #{screen.screenType}
             </if>
         </where>
         ORDER BY BS.create_time DESC

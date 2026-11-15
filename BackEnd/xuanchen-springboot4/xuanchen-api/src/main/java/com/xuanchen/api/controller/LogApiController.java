@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 /**
  * 控制器-->数据接口服务-调用日志（系统监控 → 接口日志）
  * <p>
@@ -41,5 +43,13 @@ public class LogApiController {
                                       @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                                       @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {
         return Result.success(logApiService.pageQuery(logApi, pageNo, pageSize));
+    }
+
+    /**
+     * 调用量统计（默认近 7 天）：汇总卡片 + 按日趋势 + 慢接口/失败 TOP
+     */
+    @GetMapping("/stats")
+    public Result<Map<String, Object>> stats(@RequestParam(name = "days", defaultValue = "7") Integer days) {
+        return Result.success(logApiService.stats(days == null ? 7 : days));
     }
 }

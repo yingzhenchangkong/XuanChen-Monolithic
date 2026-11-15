@@ -86,7 +86,9 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/share/**", "anon");//文件共享公开访问（shareNo 随机不可枚举，可选提取码）
         filterChainDefinitionMap.put("/office/download", "anon");//ONLYOFFICE 文档下发（短时效签名令牌校验）
         filterChainDefinitionMap.put("/office/callback", "anon");//ONLYOFFICE 保存回调（回调体验签）
+        filterChainDefinitionMap.put("/ai/health", "anon");//AI 健康探针（仅组件可达状态，不涉业务数据）
         filterChainDefinitionMap.put("/open/api/**", "anon");//数据接口服务公开分发器（接口级鉴权由 api.api_key 控制）
+        filterChainDefinitionMap.put("/open/ingest/**", "anon");//边缘网关上报（任务级密钥由 X-Ingest-Key 校验）
         filterChainDefinitionMap.put("/system/config/getConfigKeyValue", "anon");//验证码开关
         filterChainDefinitionMap.put("/ws/**", "anon");//websocket
         filterChainDefinitionMap.put("/ws", "anon");//websocket
@@ -99,14 +101,15 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/tool/**", adminChain);//代码生成器（数据源/表管理）
         filterChainDefinitionMap.put("/codeGenerator/**", adminChain);//代码生成
         filterChainDefinitionMap.put("/system/role/**", adminChain);//角色管理
-        filterChainDefinitionMap.put("/system/dept/**", adminChain);//部门管理
-        filterChainDefinitionMap.put("/system/post/**", adminChain);//岗位管理
+        filterChainDefinitionMap.put("/masterdata/dept/**", adminChain);//部门管理
+        filterChainDefinitionMap.put("/masterdata/post/**", adminChain);//岗位管理
         filterChainDefinitionMap.put("/system/accountrole/**", adminChain);//用户-角色关系
-        filterChainDefinitionMap.put("/system/persondept/**", adminChain);//用户-部门关系
-        filterChainDefinitionMap.put("/system/personpost/**", adminChain);//用户-岗位关系
+        filterChainDefinitionMap.put("/masterdata/persondept/**", adminChain);//用户-部门关系
+        filterChainDefinitionMap.put("/masterdata/personpost/**", adminChain);//用户-岗位关系
         filterChainDefinitionMap.put("/system/rolemenu/**", adminChain);//角色-菜单关系
         filterChainDefinitionMap.put("/system/dict/**", adminChain);//字典管理（/select 已在上方放行给登录用户）
         filterChainDefinitionMap.put("/system/config/**", adminChain);//参数配置（getConfigKeyValue 已在上方匿名放行）
+        filterChainDefinitionMap.put("/system/job/**", adminChain);//统一调度管理（方法级 @RequiresRoles("admin") 之外的第二道防线）
 
         filterChainDefinitionMap.put("/**", "jwt");
         shiroFilterFactoryBean.setFilterChainDefinitionMap(filterChainDefinitionMap);

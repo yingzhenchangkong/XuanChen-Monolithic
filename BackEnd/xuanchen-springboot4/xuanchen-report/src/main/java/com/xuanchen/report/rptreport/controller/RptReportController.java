@@ -2,6 +2,7 @@ package com.xuanchen.report.rptreport.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.xuanchen.common.cache.service.DefinitionCacheService;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.common.utils.StringUtil;
@@ -38,6 +39,8 @@ public class RptReportController {
     private IRptDatasetService rptDatasetService;
     @Autowired
     private IAuthServiceCommon authServiceCommon;
+    @Autowired
+    private DefinitionCacheService definitionCacheService;
 
     /**
      * 分页列表（管理）
@@ -159,37 +162,43 @@ public class RptReportController {
      */
     @GetMapping("/viewConfig")
     public Result<Map<String, Object>> viewConfig(@RequestParam(name = "code") String code) {
-        com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<RptReport> queryWrapper =
-                new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
-        queryWrapper.eq("report_code", code);
-        RptReport report = rptReportService.getOne(queryWrapper, false);
-        if (report == null) {
+        // 查看页只返回静态定义（快照 + 参数定义 + 数据集元信息），不执行 SQL，
+        // 因此整份定义可安全缓存；报表/模板/数据集写端点提交后递增 REPORT 域版本。
+        Map<String, Object> data = definitionCacheService.reportDef(code, () -> {
+            com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<RptReport> queryWrapper =
+                    new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
+            queryWrapper.eq("report_code", code);
+            RptReport report = rptReportService.getOne(queryWrapper, false);
+            if (report == null) {
+                return null;
+            }
+            RptTemplate template = StringUtil.isEmpty(report.getTemplateId())
+                    ? null : rptTemplateService.getById(report.getTemplateId());
+            String configJson = StringUtil.isEmpty(report.getConfigJson())
+                    ? (template == null ? null : template.getConfigJson())
+                    : report.getConfigJson();
+            Map<String, Object> def = new HashMap<>();
+            def.put("id", report.getId());
+            def.put("reportCode", report.getReportCode());
+            def.put("reportName", report.getReportName());
+            def.put("configJson", configJson);
+            List<RptDataset> templateDatasets = template == null
+                    ? java.util.Collections.emptyList()
+                    : rptDatasetService.listByTemplate(report.getTemplateId());
+            def.put("datasets", templateDatasets.stream()
+                    .map(ds -> {
+                        Map<String, Object> item = new HashMap<>();
+                        item.put("datasetCode", ds.getDatasetCode());
+                        item.put("datasetName", ds.getDatasetName());
+                        item.put("paramsJson", ds.getParamsJson());
+                        return item;
+                    })
+                    .toList());
+            return def;
+        });
+        if (data == null) {
             return Result.badRequest("报表不存在或已被删除！");
         }
-        // 数据集挂在模板上（设计整体在「模板设计」）：按报表所选模板返回，未关联模板时为空
-        RptTemplate template = StringUtil.isEmpty(report.getTemplateId())
-                ? null : rptTemplateService.getById(report.getTemplateId());
-        // 报表快照为空（建报表时模板尚未设计）时回退到模板当前设计，保证查看页仍可渲染
-        String configJson = StringUtil.isEmpty(report.getConfigJson())
-                ? (template == null ? null : template.getConfigJson())
-                : report.getConfigJson();
-        Map<String, Object> data = new HashMap<>();
-        data.put("id", report.getId());
-        data.put("reportCode", report.getReportCode());
-        data.put("reportName", report.getReportName());
-        data.put("configJson", configJson);
-        List<RptDataset> templateDatasets = template == null
-                ? java.util.Collections.emptyList()
-                : rptDatasetService.listByTemplate(report.getTemplateId());
-        data.put("datasets", templateDatasets.stream()
-                .map(ds -> {
-                    Map<String, Object> item = new HashMap<>();
-                    item.put("datasetCode", ds.getDatasetCode());
-                    item.put("datasetName", ds.getDatasetName());
-                    item.put("paramsJson", ds.getParamsJson());
-                    return item;
-                })
-                .toList());
         return Result.success(data);
     }
 

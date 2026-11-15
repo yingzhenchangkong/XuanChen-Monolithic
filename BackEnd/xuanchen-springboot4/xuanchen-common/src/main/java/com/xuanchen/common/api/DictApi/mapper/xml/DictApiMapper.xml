@@ -29,4 +29,44 @@
           AND del_flag = 0
         ORDER BY order_no
     </select>
+
+    <!-- ===== 字典缓存预热/重建用：列显式起驼峰别名，不依赖全局 map-underscore-to-camel-case =====
+         刻意不过滤 status/del_flag：缓存存全量，由各消费方按需过滤，
+         保持 /system/dict/select（不过滤）、Excel 导出（status=1且del_flag=0）、
+         人员导入（不过滤）三处原有语义不变 -->
+    <select id="selectAllDictItems" resultType="com.xuanchen.common.api.DictApi.entity.DictItemVO">
+        SELECT id,
+               dict_code       AS dictCode,
+               dict_item_text  AS dictItemText,
+               dict_item_value AS dictItemValue,
+               order_no        AS orderNo,
+               status,
+               del_flag        AS delFlag
+        FROM sys_dict_item
+        ORDER BY dict_code, order_no, id
+    </select>
+
+    <select id="selectDictItemsByCode" resultType="com.xuanchen.common.api.DictApi.entity.DictItemVO">
+        SELECT id,
+               dict_code       AS dictCode,
+               dict_item_text  AS dictItemText,
+               dict_item_value AS dictItemValue,
+               order_no        AS orderNo,
+               status,
+               del_flag        AS delFlag
+        FROM sys_dict_item
+        WHERE dict_code = #{dictCode}
+        ORDER BY order_no, id
+    </select>
+
+    <select id="selectAllDict" resultType="com.xuanchen.common.api.DictApi.entity.DictMetaVO">
+        SELECT id,
+               dict_code  AS dictCode,
+               dict_name  AS dictName,
+               order_no   AS orderNo,
+               status,
+               del_flag   AS delFlag
+        FROM sys_dict
+        ORDER BY order_no, id
+    </select>
 </mapper>

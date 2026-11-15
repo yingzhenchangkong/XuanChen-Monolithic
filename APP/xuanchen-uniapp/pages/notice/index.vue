@@ -42,7 +42,7 @@
 					</view>
 					<view class="item-center">
 						<text class="item-title">{{ item.title }}</text>
-						<text class="item-summary">{{ item.content || '暂无内容' }}</text>
+						<text class="item-summary">{{ item.contentText || '暂无内容' }}</text>
 						<text class="item-time">{{ formatTime(item.createTime) }}</text>
 					</view>
 					<view class="item-right">
@@ -130,9 +130,10 @@ async function handleReadAll() {
 
 function goDetail(item) {
 	if (item.readStatus !== 1) {
-		noticeStore.markAsRead(item.id)
+		// setRead 只认 sys_notice_status 主键，不是通知 id
+		noticeStore.markAsRead(item.noticeStatusId)
 	}
-	uni.navigateTo({ url: `/pages/notice/detail?id=${item.id}` })
+	uni.navigateTo({ url: `/pages/notice/detail?id=${item.id}&nsid=${item.noticeStatusId || ''}` })
 }
 
 function formatTime(time) {

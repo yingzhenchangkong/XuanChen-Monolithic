@@ -19,6 +19,10 @@
             <groupId>com.xuanchen</groupId>
             <artifactId>xuanchen-common</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.xuanchen</groupId>
+            <artifactId>xuanchen-filemanage</artifactId>
+        </dependency>
     </dependencies>
 
 </project>

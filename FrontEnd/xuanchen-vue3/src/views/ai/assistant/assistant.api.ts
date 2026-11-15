@@ -21,6 +21,8 @@ export interface AiMessageRecord {
   content: string;
   /** 引用列表 JSON 字符串 */
   refs?: string;
+  /** 反馈：0 无 / 1 赞 / -1 踩 */
+  feedback?: number;
   createTime?: string;
 }
 
@@ -39,10 +41,37 @@ enum ApiUrl {
   SESSION_LIST = '/ai/session/list',
   SESSION_MESSAGES = '/ai/session',
   SESSION_DELETE = '/ai/session',
+  /** 可选对话模型清单 */
+  MODEL_LIST = '/ai/model/list',
 }
 
 /** 流式问答地址（fetch 用，需带 APP_BASE_URL 前缀） */
 export const AI_CHAT_URL = ApiUrl.CHAT;
+
+/** 可选对话模型定义（对应后端 AiProperties.ModelDef） */
+export interface AiModelInfo {
+  /** 模型标识（问答请求体 model 字段） */
+  id: string;
+  /** 展示名 */
+  name: string;
+  /** Ollama 模型名 */
+  model: string;
+  /** 温度（可选） */
+  temperature?: number;
+}
+
+/** 可选对话模型清单（首个为默认模型） */
+export const listModelsApi = (): Promise<Result<AiModelInfo[]>> => getAction(ApiUrl.MODEL_LIST);
+
+/** 助手知识库选择器选项 */
+export interface AiKbOptionItem {
+  id: string;
+  kbName: string;
+}
+
+/** 启用中的知识库列表（助手检索范围选择用，复用 /ai/kb/list） */
+export const listKbOptionsApi = (): Promise<Result<{ records: AiKbOptionItem[] }>> =>
+  getAction('/ai/kb/list', { pageNo: 1, pageSize: 100, status: 1 });
 
 /** 当前用户会话列表（按最近活跃倒序） */
 export const listSessionsApi = (): Promise<Result<AiSessionRecord[]>> => getAction(ApiUrl.SESSION_LIST);
@@ -60,7 +89,35 @@ export interface AiChatReq {
   sessionId?: string;
   question: string;
   kbIds?: string[];
+  /** 对话模型标识（空 = 默认模型） */
+  model?: string;
+  /** 重新生成：待替换的助手消息 id */
+  regenerateAssistantId?: string;
+}
+
+/** 消息反馈（点赞/点踩）请求体 */
+export interface AiFeedbackReq {
+  messageId: string;
+  /** 1 赞 / -1 踩 / 0 取消 */
+  feedback: number;
 }
 
 /** 兜底非流式调用（一般不用，调试用） */
 export const sendChatApi = (data: AiChatReq): Promise<Result<null>> => postAction(ApiUrl.CHAT, data);
+
+/** 消息反馈（点赞/点踩） */
+export const sendFeedbackApi = (data: AiFeedbackReq): Promise<Result<null>> =>
+  postAction('/ai/message/feedback', data);
+
+/** AI 健康状态（后端组件可达性：Ollama 对话/向量模型 + 向量库 + 重排配置） */
+export interface AiHealthStatus {
+  ollamaChat: 'up' | 'down';
+  ollamaEmbed: 'up' | 'down';
+  vector: 'up' | 'down';
+  rerank: { enabled: boolean; model: string };
+  allUp: boolean;
+  time: string;
+}
+
+/** 健康探针 */
+export const healthApi = (): Promise<Result<AiHealthStatus>> => getAction('/ai/health');

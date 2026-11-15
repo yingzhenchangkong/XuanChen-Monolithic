@@ -3,13 +3,17 @@ package com.xuanchen.api.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.xuanchen.common.utils.JsonUtils;
 import com.xuanchen.common.utils.StringUtil;
+import lombok.extern.slf4j.Slf4j;
 import com.xuanchen.api.entity.Api;
 import com.xuanchen.api.entity.ApiData;
 import com.xuanchen.api.entity.ApiSchedule;
+import com.xuanchen.api.entity.ApiVersion;
 import com.xuanchen.api.mapper.ApiDataMapper;
 import com.xuanchen.api.mapper.ApiScheduleMapper;
 import com.xuanchen.api.mapper.ApiMapper;
+import com.xuanchen.api.mapper.ApiVersionMapper;
 import com.xuanchen.api.service.IApiInvokeService;
 import com.xuanchen.api.service.IApiService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +21,9 @@ import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 服务实现-->数据接口服务-接口管理
@@ -25,6 +31,7 @@ import java.util.List;
  * @author XuanChen
  * @date 2026-10-25
  */
+@Slf4j
 @Service
 public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiService {
 
@@ -34,6 +41,10 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
     private ApiDataMapper dataMapper;
     @Autowired
     private IApiInvokeService invokeService;
+    @Autowired
+    private ApiVersionMapper versionMapper;
+    @Autowired
+    private com.xuanchen.api.job.ApiJobMirrorSync jobMirrorSync;
 
     @Override
     public Page<Api> pageList(long pageNo, long pageSize, String keyword) {
@@ -55,7 +66,8 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
     }
 
     @Override
-    public Api saveDoc(String id, String apiCode, String apiName, String apiKey, String steps, String remark, String username) {
+    public Api saveDoc(String id, String apiCode, String apiName, String apiKey, String steps, String remark,
+                       Integer cacheTtl, String alertUsers, String responseSchema, String maskFields, String username) {
         if (apiCode == null || !apiCode.matches("[a-zA-Z][a-zA-Z0-9_-]{1,63}")) {
             throw new IllegalArgumentException("接口编码须以字母开头，仅含字母数字-_，长度2~64！");
         }
@@ -68,6 +80,10 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
         if (apiKey != null && apiKey.isBlank()) {
             apiKey = null;
         }
+        int ttl = cacheTtl == null ? 0 : Math.max(0, Math.min(cacheTtl, 86400));
+        String alerts = alertUsers == null || alertUsers.isBlank() ? null : alertUsers.trim();
+        String schema = validateSchemaJson(responseSchema);
+        String masks = validateMaskFields(maskFields);
         //步骤链合法性（解析即校验）
         IApiInvokeService.parseSteps(steps);
         // 已发布接口一旦引用外部数据源，不允许去掉访问密钥（匿名入口不可直连外部库）
@@ -87,11 +103,23 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
             }
             //编码不可与其他接口重复（排除自身）
             checkCodeUnique(apiCode, id);
+            //内容有变则为旧配置留版本快照（审计+可回滚）
+            boolean changed = !java.util.Objects.equals(api.getSteps(), steps)
+                    || !java.util.Objects.equals(api.getResponseSchema(), schema)
+                    || !java.util.Objects.equals(api.getMaskFields(), masks)
+                    || !java.util.Objects.equals(api.getApiKey(), apiKey);
+            if (changed) {
+                snapshotVersion(api, username, "保存前自动快照");
+            }
             api.setApiCode(apiCode);
             api.setApiName(apiName);
             api.setApiKey(apiKey);
             api.setSteps(steps);
             api.setRemark(remark);
+            api.setCacheTtl(ttl);
+            api.setAlertUsers(alerts);
+            api.setResponseSchema(schema);
+            api.setMaskFields(masks);
             api.setUpdateBy(username);
             api.setUpdateTime(LocalDateTime.now());
             this.updateById(api);
@@ -104,6 +132,10 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
             api.setSteps(steps);
             api.setRemark(remark);
             api.setStatus(0);
+            api.setCacheTtl(ttl);
+            api.setAlertUsers(alerts);
+            api.setResponseSchema(schema);
+            api.setMaskFields(masks);
             api.setCreateBy(username);
             api.setCreateTime(LocalDateTime.now());
             api.setUpdateBy(username);
@@ -112,7 +144,87 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
         }
         //配置变更使路由缓存失效（重新发布后按新配置回源）
         invokeService.evictRouteCache(apiCode);
+        invokeService.evictResultCache(apiCode);
         return api;
+    }
+
+    /**
+     * 响应契约校验：空→null；合法 JSON 且为 JSON Schema 子集
+     * （顶层 type=object|array；properties 为对象、required 为字符串数组、items 为对象）
+     */
+    private String validateSchemaJson(String schemaJson) {
+        if (schemaJson == null || schemaJson.isBlank()) {
+            return null;
+        }
+        Map<String, Object> schema;
+        try {
+            schema = JsonUtils.parseToMap(schemaJson);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("响应契约不是合法 JSON：" + e.getMessage());
+        }
+        Object type = schema.get("type");
+        if (!"object".equals(type) && !"array".equals(type)) {
+            throw new IllegalArgumentException("响应契约顶层 type 仅支持 object / array！");
+        }
+        Object props = schema.get("properties");
+        if (props != null && !(props instanceof Map)) {
+            throw new IllegalArgumentException("响应契约 properties 须为对象！");
+        }
+        if (props instanceof Map<?, ?> pm) {
+            for (Map.Entry<?, ?> e : pm.entrySet()) {
+                if (!(e.getValue() instanceof Map)) {
+                    throw new IllegalArgumentException("响应契约 properties." + e.getKey() + " 须为对象！");
+                }
+                Object pt = ((Map<?, ?>) e.getValue()).get("type");
+                if (pt != null && !List.of("string", "number", "integer", "boolean", "object", "array").contains(pt)) {
+                    throw new IllegalArgumentException("响应契约 properties." + e.getKey()
+                            + ".type 不支持：" + pt + "（仅 string/number/integer/boolean/object/array）");
+                }
+            }
+        }
+        Object required = schema.get("required");
+        if (required != null) {
+            if (!(required instanceof List<?> rl) || rl.stream().anyMatch(r -> !(r instanceof String))) {
+                throw new IllegalArgumentException("响应契约 required 须为字符串数组！");
+            }
+            if (props != null) {
+                for (Object r : rl) {
+                    if (!((Map<?, ?>) props).containsKey(r)) {
+                        throw new IllegalArgumentException("响应契约 required 引用了未声明的字段：" + r);
+                    }
+                }
+            }
+        }
+        Object items = schema.get("items");
+        if (items != null && !(items instanceof Map)) {
+            throw new IllegalArgumentException("响应契约 items 须为对象！");
+        }
+        return schemaJson.trim();
+    }
+
+    /**
+     * 脱敏字段校验：逗号分隔路径（字母数字下划线点，最长64/段），最多30个
+     */
+    private String validateMaskFields(String maskFields) {
+        if (maskFields == null || maskFields.isBlank()) {
+            return null;
+        }
+        String[] parts = maskFields.split(",");
+        List<String> cleaned = new ArrayList<>();
+        for (String p : parts) {
+            String t = p.trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            if (!t.matches("[a-zA-Z_][a-zA-Z0-9_.]{0,63}")) {
+                throw new IllegalArgumentException("脱敏字段不合法：" + t + "（须为字母开头的字段路径，支持点号嵌套）");
+            }
+            cleaned.add(t);
+        }
+        if (cleaned.size() > 30) {
+            throw new IllegalArgumentException("脱敏字段最多 30 个！");
+        }
+        return cleaned.isEmpty() ? null : String.join(",", cleaned);
     }
 
     private void checkCodeUnique(String apiCode, String excludeId) {
@@ -126,6 +238,67 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
         }
     }
 
+    // ---------------- 配置版本快照 ----------------
+
+    @Override
+    public List<ApiVersion> versionList(String apiId) {
+        if (StringUtil.isEmpty(apiId)) {
+            return List.of();
+        }
+        return versionMapper.selectList(new QueryWrapper<ApiVersion>()
+                .eq("api_id", apiId).orderByDesc("version_no").last("LIMIT 50"));
+    }
+
+    @Override
+    public void rollbackVersion(String versionId, String username) {
+        ApiVersion ver = versionMapper.selectById(versionId);
+        if (ver == null) {
+            throw new IllegalArgumentException("版本快照不存在！");
+        }
+        Api api = this.getById(ver.getApiId());
+        if (api == null) {
+            throw new IllegalArgumentException("接口不存在或已被删除！");
+        }
+        //已发布接口引用外部数据源时恢复的密钥不可为空（与保存规则一致）
+        if (api.getStatus() != null && api.getStatus() == 1
+                && StringUtil.isEmpty(ver.getApiKey())
+                && IApiInvokeService.usesExternalDatasource(ver.getSteps())) {
+            throw new IllegalArgumentException("该快照未含访问密钥，已发布接口引用外部数据源时不可回滚！");
+        }
+        //回滚前为当前配置留快照（审计链完整）
+        snapshotVersion(api, username, "回滚到 v" + ver.getVersionNo() + " 前自动快照");
+        api.setSteps(ver.getSteps());
+        api.setResponseSchema(ver.getResponseSchema());
+        api.setMaskFields(ver.getMaskFields());
+        api.setApiKey(ver.getApiKey());
+        api.setUpdateBy(username);
+        api.setUpdateTime(LocalDateTime.now());
+        this.updateById(api);
+        invokeService.evictRouteCache(api.getApiCode());
+        invokeService.evictResultCache(api.getApiCode());
+        log.info("[API] 回滚完成 code={} -> v{}（操作人 {}）", api.getApiCode(), ver.getVersionNo(), username);
+    }
+
+    /**
+     * 留版本快照：版本号 = 该接口当前最大版本号 + 1
+     */
+    private void snapshotVersion(Api api, String username, String remark) {
+        ApiVersion ver = new ApiVersion();
+        ver.setApiId(api.getId());
+        ver.setApiCode(api.getApiCode());
+        ApiVersion latest = versionMapper.selectOne(new QueryWrapper<ApiVersion>()
+                .eq("api_id", api.getId()).orderByDesc("version_no").last("LIMIT 1"));
+        ver.setVersionNo(latest == null || latest.getVersionNo() == null ? 1 : latest.getVersionNo() + 1);
+        ver.setApiKey(api.getApiKey());
+        ver.setSteps(api.getSteps());
+        ver.setResponseSchema(api.getResponseSchema());
+        ver.setMaskFields(api.getMaskFields());
+        ver.setChangeBy(username);
+        ver.setChangeTime(LocalDateTime.now());
+        ver.setRemark(remark);
+        versionMapper.insert(ver);
+    }
+
     @Override
     public void deleteDoc(String id, String username) {
         Api api = this.getDetail(id);
@@ -135,6 +308,7 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
         //同步清理该接口的定时配置（物理删，配置无保留价值）
         scheduleMapper.delete(new QueryWrapper<ApiSchedule>().eq("api_code", api.getApiCode()));
         invokeService.evictRouteCache(api.getApiCode());
+        invokeService.evictResultCache(api.getApiCode());
     }
 
     @Override
@@ -150,6 +324,7 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
         api.setUpdateTime(LocalDateTime.now());
         this.updateById(api);
         invokeService.evictRouteCache(api.getApiCode());
+        invokeService.evictResultCache(api.getApiCode());
     }
 
     @Override
@@ -160,9 +335,50 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
         api.setUpdateTime(LocalDateTime.now());
         this.updateById(api);
         invokeService.evictRouteCache(api.getApiCode());
+        invokeService.evictResultCache(api.getApiCode());
     }
 
     // ---------------- 定时采集配置 ----------------
+
+    @Override
+    public Map<String, Object> scheduleRun(String id, String username) {
+        if (StringUtil.isEmpty(id)) {
+            throw new IllegalArgumentException("定时配置 ID 不能为空！");
+        }
+        ApiSchedule sched = scheduleMapper.selectById(id);
+        if (sched == null) {
+            throw new IllegalArgumentException("定时配置不存在或已被删除！");
+        }
+        Api api = invokeService.getPublishedByCode(sched.getApiCode());
+        if (api == null) {
+            throw new IllegalArgumentException("接口不存在或未发布：" + sched.getApiCode());
+        }
+        Map<String, Object> out = invokeService.execute(api, Map.of(), IApiInvokeService.TRIGGER_SCHEDULE, true);
+        //手动触发只记录 lastRunTime，不打乱 nextRunTime 的既定节奏
+        ApiSchedule update = new ApiSchedule();
+        update.setId(id);
+        update.setLastRunTime(LocalDateTime.now());
+        scheduleMapper.updateById(update);
+        return out;
+    }
+
+    @Override
+    public LocalDateTime scheduleNextTime(String cron) {
+        if (StringUtil.isEmpty(cron)) {
+            throw new IllegalArgumentException("cron 表达式不能为空！");
+        }
+        try {
+            LocalDateTime next = CronExpression.parse(cron.trim()).next(LocalDateTime.now());
+            if (next == null) {
+                throw new IllegalArgumentException("cron 表达式不会产生下一次执行时间！");
+            }
+            return next;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("cron 表达式不合法（Spring 6 位格式，如 0 0/30 * * * *）！");
+        }
+    }
 
     @Override
     public Page<ApiSchedule> schedulePage(long pageNo, long pageSize, String apiCode) {
@@ -217,6 +433,8 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
         } else {
             scheduleMapper.updateById(row);
         }
+        // P2 双写：镜像模式下同步 sys_job 镜像行（cron/启停以业务表为准）
+        jobMirrorSync.syncSchedule(row);
         return row;
     }
 
@@ -226,6 +444,8 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
             throw new IllegalArgumentException("定时配置不存在或已被删除！");
         }
         scheduleMapper.deleteById(id);
+        // P2 双写：业务行已删，同步删除镜像行（无论开关，避免残留孤儿）
+        jobMirrorSync.removeSchedule(id);
     }
 
     // ---------------- 采集数据 ----------------

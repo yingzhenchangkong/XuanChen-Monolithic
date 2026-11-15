@@ -6,7 +6,7 @@
       </a-avatar>
       <div class="banner-text">
         <div class="greeting">{{ greeting }}，{{ nickName }}！</div>
-        <div class="sub-line">今天有 {{ unreadNoticeCount }} 条未读公告、{{ pendingTodoCount }} 项待办，祝工作顺利。</div>
+        <div class="sub-line">今天有 {{ unreadNoticeCount ?? 0 }} 条未读公告、{{ pendingTodoCount ?? 0 }} 项待办、{{ pendingApproveCount ?? 0 }} 项待审批，祝工作顺利。</div>
       </div>
       <div class="banner-date">
         <div class="date-text">{{ dateText }}</div>
@@ -23,6 +23,7 @@ import { useAuthStore } from '@/stores/modules/auth';
 const props = defineProps<{
   unreadNoticeCount?: number;
   pendingTodoCount?: number;
+  pendingApproveCount?: number;
 }>();
 
 const authStore = useAuthStore();

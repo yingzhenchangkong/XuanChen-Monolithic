@@ -1,0 +1,21 @@
+# ============================================================
+# 主库：达梦 DM8（MySQL 兼容模式）
+# 激活：XC_DB_PROFILE=dm（boot application.yml 的 include 自动拼成 db-dm），并同时设置
+#   SPRING_DATASOURCE_URL=jdbc:dm://host:5236/XUANCHEN?compatibleMode=mysql&characterEncoding=UTF-8
+#   SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
+# 交付包用 -Pdb-dm 打 DmJdbcDriver18；驱动 jar 需先装到私服。
+# 首次安装执行 Documents/db/dm/V1__init.sql 与 Documents/db/dm/V1__seed.sql。
+# ============================================================
+xuanchen:
+  db:
+    vendor: dm
+    strict: ${XC_DB_STRICT:false}
+    auto-detect-pagination: ${XC_DB_AUTO_DETECT_PAGINATION:true}
+
+spring:
+  datasource:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:dm.jdbc.driver.DmDriver}
+    druid:
+      validation-query: SELECT 1 FROM DUAL
+      filters: stat
+      pool-prepared-statements: false

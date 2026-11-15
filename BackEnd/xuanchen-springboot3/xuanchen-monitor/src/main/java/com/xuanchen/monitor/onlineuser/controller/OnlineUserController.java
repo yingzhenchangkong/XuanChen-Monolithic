@@ -10,8 +10,8 @@ import com.xuanchen.common.utils.JsonUtils;
 import com.xuanchen.common.utils.RedisUtil;
 import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.monitor.onlineuser.entity.OnlineUserInfo;
+import com.xuanchen.monitor.onlineuser.entity.OnlineUserStat;
 import com.xuanchen.monitor.onlineuser.service.IOnlineUserInfoService;
-import jakarta.servlet.http.HttpServletRequest;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -36,18 +36,28 @@ public class OnlineUserController {
     private IAuthServiceCommon authServiceCommon;
 
     /**
-     * 获取在线用户列表
+     * 获取在线用户列表（支持按用户名/昵称模糊搜索）
      *
      * @return 在线用户列表
      */
     @GetMapping("/list")
     public Result<IPage<OnlineUserInfo>> getOnlineUserList(OnlineUserInfo onlineUserInfo,
                                     @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
-                                    @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
-                                    HttpServletRequest req) {
+                                    @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {
         Page<OnlineUserInfo> page = new Page<>(pageNo, pageSize);
-        IPage<OnlineUserInfo> pageList = onlineUserInfoService.list(page);
+        IPage<OnlineUserInfo> pageList = onlineUserInfoService.list(page, onlineUserInfo.getUserName());
         return Result.success(pageList);
+    }
+
+    /**
+     * 在线会话概览统计（总数 / PC / 移动端 / 未知），供列表页顶部卡片展示。
+     * 口径为全局在线会话数，不随列表搜索条件变化。
+     *
+     * @return 统计结果
+     */
+    @GetMapping("/stat")
+    public Result<OnlineUserStat> getOnlineUserStat() {
+        return Result.success(onlineUserInfoService.stat());
     }
 
     /**

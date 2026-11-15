@@ -33,6 +33,8 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -42,6 +44,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -91,6 +94,10 @@ public class CodeGeneratorServiceImpl implements ICodeGeneratorService {
     private static final int PREVIEW_MAX_FILES = 300;
     private static final long PREVIEW_MAX_BYTES = 2L * 1024 * 1024;
     private static final int PREVIEW_MAX_CHARS = 512 * 1024;
+
+    /** 菜单 SQL 的时间字面量格式（yyyy-MM-dd HH:mm:ss，MySQL / PG / DM 通用） */
+    private static final DateTimeFormatter MENU_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @Resource
     private GeneratorSafetyValidator validator;
@@ -386,6 +393,16 @@ public class CodeGeneratorServiceImpl implements ICodeGeneratorService {
         // 菜单 component 路径（前端 views 下的相对路径）
         model.put("vueDir", ctx.modulePath + "/" + ctx.entityPath);
         model.put("parentMenuId", isBlank(genTable.getParentMenuId()) ? "0" : genTable.getParentMenuId());
+        // 菜单 SQL 必须跨 MySQL / PostgreSQL / 达梦通用：不使用会话变量、数据库生成的 ID 或当前时间函数，
+        // 全部 ID 与时间在此预生成，以纯字面量注入 menu.sql.ftl（见 writeMenuSql）。
+        model.put("menuId", plainId());
+        model.put("btnAddId", plainId());
+        model.put("btnEditId", plainId());
+        model.put("btnDeleteId", plainId());
+        model.put("btnDeleteBatchId", plainId());
+        model.put("btnExportId", plainId());
+        model.put("btnImportId", plainId());
+        model.put("now", LocalDateTime.now().format(MENU_TIME_FORMAT));
         model.put("template", ctx.template.key());
         model.put("hasCreateTime", ctx.fields.stream()
                 .anyMatch(f -> "create_time".equals(f.getColumnName())));
@@ -678,6 +695,7 @@ public class CodeGeneratorServiceImpl implements ICodeGeneratorService {
 
     /**
      * 用独立 Freemarker Configuration 渲染 menu.sql.ftl（与 MP 生成互不干扰）。
+     * 模板只输出纯 INSERT，ID / 时间由 buildModel 预生成后经变量注入，三库通用。
      */
     private void writeMenuSql(Map<String, Object> model, Path dir) {
         try {
@@ -868,6 +886,11 @@ public class CodeGeneratorServiceImpl implements ICodeGeneratorService {
             return n.intValue() == 1;
         }
         return false;
+    }
+
+    /** 32 位无连字符 UUID，与 sys_menu.id varchar(32) 对齐。 */
+    private static String plainId() {
+        return UUID.randomUUID().toString().replace("-", "");
     }
 
     private boolean isBlank(String value) {

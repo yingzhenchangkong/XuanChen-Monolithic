@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.xuanchen.system.sysnotice.mapper.SysNoticeMapper">
+    <!-- 列表只回纯文本摘要，正文 HTML 改由 /system/notice/detail 按需返回；
+         兼容旧客户端按 id 直接调 listUser 取详情（此前缺少 id 过滤会取到第一条通知） -->
     <select id="listUser" resultType="com.xuanchen.system.sysnotice.entity.SysNotice">
         SELECT SN.id,
                SN.title,
-               SN.content,
+               SN.content_text AS content_text,
                SN.create_by,
                COALESCE(NULLIF(SUA.nick_name, ''), SUA.user_name) AS create_name,
                SN.create_time,
@@ -19,6 +21,9 @@
                  LEFT JOIN sys_account SUA ON SN.create_by = SUA.user_name
                  LEFT JOIN sys_account SUB ON SNS.user_id = SUB.user_name
         WHERE SN.status = 1
+        <if test="sysNotice.id != null and sysNotice.id != ''">
+            AND SN.id = #{sysNotice.id}
+        </if>
         <if test="sysNotice.title != '' and sysNotice.title != null">
             <bind name="noticeTitle" value="'%' + sysNotice.title + '%'"/>
             AND SN.title LIKE #{noticeTitle}
@@ -33,9 +38,19 @@
         SELECT
         SN.id,
         SN.title,
-        SN.content,
-        SN.STATUS,
-        CASE WHEN SN.STATUS = 1 THEN '已发布' WHEN SN.STATUS = 2 THEN '已撤销' END AS status_name,
+        SN.content_text AS content_text,
+        SN.status,
+        CASE SN.status WHEN 0 THEN '待发布' WHEN 1 THEN '已发布' WHEN 2 THEN '已撤销' WHEN 3 THEN '已取消定时' ELSE '未知' END AS status_name,
+        SN.publish_type,
+        CASE WHEN SN.publish_type = 2 THEN '定时发布' ELSE '立即发布' END AS publish_type_name,
+        SN.publish_time,
+        (SELECT
+          <choose>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">GROUP_CONCAT(T.target_name ORDER BY T.target_type, T.id SEPARATOR '、')</when>
+            <when test="_databaseId == 'postgresql'">STRING_AGG(T.target_name, '、' ORDER BY T.target_type, T.id)</when>
+            <otherwise>LISTAGG(T.target_name, '、') WITHIN GROUP (ORDER BY T.target_type, T.id)</otherwise>
+          </choose>
+           FROM sys_notice_target T WHERE T.notice_id = SN.id) AS target_summary,
         SN.create_by,
         COALESCE(NULLIF(SUA.nick_name, ''), SUA.user_name) AS create_name,
         SN.create_time,

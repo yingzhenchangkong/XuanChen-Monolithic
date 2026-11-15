@@ -3,6 +3,7 @@ package com.xuanchen.masterdata.mddept.controller;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.xuanchen.common.constant.TipConst;
 import com.xuanchen.common.entity.Result;
+import com.xuanchen.masterdata.cache.MdCacheService;
 import com.xuanchen.masterdata.mddept.entity.MdDept;
 import com.xuanchen.masterdata.mddept.entity.MdDeptTreeVO;
 import com.xuanchen.masterdata.mddept.service.IMdDeptService;
@@ -20,11 +21,12 @@ import java.util.Map;
  * @date 2025-11-12
  */
 @RestController
-@RequestMapping("/system/dept")
+@RequestMapping("/masterdata/dept")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('admin')")
 public class MdDeptController {
     private final IMdDeptService mdDeptService;
+    private final MdCacheService mdCacheService;
 
     /**
      * 添加
@@ -71,7 +73,7 @@ public class MdDeptController {
      */
     @GetMapping("/getDeptTree")
     public List<MdDeptTreeVO> getDeptTree() {
-        return mdDeptService.getDeptTree();
+        return mdCacheService.deptTree(() -> mdDeptService.getDeptTree());
     }
 
     /**

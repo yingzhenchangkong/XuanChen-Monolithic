@@ -25,6 +25,8 @@ enum DictApiUrl {
 
   // 对外字典查询接口（不参与 CRUD 分组）
   SELECT = '/system/dict/select',
+  // 手工全量重建字典 Redis 缓存（运维）
+  REFRESH_CACHE = '/system/dict/refreshCache',
 }
 
 export { DictApiUrl };
@@ -100,4 +102,11 @@ export const saveOrUpdateDictItem = async (data: DictItemSaveParams) => {
   const httpUrl = data.id ? DictApiUrl.OPERATION_ITEM_EDIT : DictApiUrl.OPERATION_ITEM_ADD;
   const method = data.id ? 'put' : 'post';
   return await httpAction(httpUrl, data, method);
+};
+
+/** 手工全量重建字典 Redis 缓存（字典库被直改后用来立即生效） */
+export const refreshDictCacheApi = () => {
+  return postAction<{ dictCount: number; itemCount: number; version: string; enabled: boolean }>(
+    DictApiUrl.REFRESH_CACHE
+  );
 };

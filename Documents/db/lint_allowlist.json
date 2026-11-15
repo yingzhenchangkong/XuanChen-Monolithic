@@ -1,0 +1,25 @@
+{
+  "note": "确需保留的 MySQL 专有写法：按 rule + path_contains 登记，附理由与后续计划。CI 使用 sql_dialect_lint.py --strict",
+  "items": [
+    {
+      "rule": "Wrapper.last(LIMIT)",
+      "path_contains": "xuanchen-",
+      "reason": "11 处均为单参数 LIMIT n，PostgreSQL 与达梦 MySQL 兼容模式都支持；方案 P2 列为验证项。若将来关闭兼容模式，统一改成 Page/setMaxRows。"
+    },
+    {
+      "rule": "反引号标识符",
+      "path_contains": "gantt/entity/GanttLink.java",
+      "reason": "lag 是 MySQL 8 窗口函数保留字，@TableField 必须带反引号。改列名涉及前端与开放接口契约，列为待拍板项，未擅自改名。"
+    },
+    {
+      "rule": "tinyint(1)",
+      "path_contains": "LogApiServiceImpl.java",
+      "reason": "仅为注释（说明 success=0 是有效筛选值），不含 SQL。"
+    },
+    {
+      "rule": "tinyint(1)",
+      "path_contains": "LogGeneratorServiceImpl.java",
+      "reason": "仅为注释（说明 false 是有效筛选值），不含 SQL。"
+    }
+  ]
+}

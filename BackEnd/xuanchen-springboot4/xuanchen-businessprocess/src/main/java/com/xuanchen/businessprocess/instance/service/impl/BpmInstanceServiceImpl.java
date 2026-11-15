@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.xuanchen.common.utils.JsonUtils;
 import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.businessprocess.definition.entity.BpmDefinition;
+import com.xuanchen.businessprocess.definition.entity.BpmDefinitionVO;
+import com.xuanchen.businessprocess.definition.service.BpmDefinitionCacheService;
 import com.xuanchen.businessprocess.definition.service.IBpmDefinitionService;
 import com.xuanchen.businessprocess.engine.BpmEngine;
 import com.xuanchen.businessprocess.instance.dto.BpmSubmitDTO;
@@ -44,6 +46,8 @@ public class BpmInstanceServiceImpl extends ServiceImpl<BpmInstanceMapper, BpmIn
     @Autowired
     private IBpmDefinitionService definitionService;
     @Autowired
+    private BpmDefinitionCacheService definitionCacheService;
+    @Autowired
     private BpmRecordMapper recordMapper;
     @Autowired
     private BpmTaskMapper taskMapper;
@@ -58,7 +62,7 @@ public class BpmInstanceServiceImpl extends ServiceImpl<BpmInstanceMapper, BpmIn
         if (StringUtil.isEmpty(dto.getBusinessSummary())) {
             return "申请摘要不能为空！";
         }
-        BpmDefinition definition = definitionService.getById(dto.getDefinitionId());
+        BpmDefinitionVO definition = definitionCacheService.get(dto.getDefinitionId());
         if (definition == null) {
             return "流程定义不存在或已被删除！";
         }
@@ -122,7 +126,7 @@ public class BpmInstanceServiceImpl extends ServiceImpl<BpmInstanceMapper, BpmIn
         if (instance == null) {
             throw new IllegalArgumentException("流程实例不存在！");
         }
-        BpmDefinition definition = definitionService.getById(instance.getDefinitionId());
+        BpmDefinitionVO definition = definitionCacheService.get(instance.getDefinitionId());
         // 已走节点 = 产生过记录的节点；当前节点 = 实例 current_node_key
         List<BpmRecord> records = recordMapper.selectList(new LambdaQueryWrapper<BpmRecord>()
                 .eq(BpmRecord::getInstanceId, instanceId));

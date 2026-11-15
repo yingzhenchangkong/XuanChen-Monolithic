@@ -13,6 +13,12 @@ enum VisualizationApiUrl {
   COPY = '/visualization/copy',
   PUBLISH = '/visualization/publish',
   UNPUBLISH = '/visualization/unpublish',
+  /** 设置大屏首页（全局仅一张，重复设置顶替旧首页） */
+  SET_HOME = '/visualization/setHome',
+  /** 取消大屏首页（清除全局首页标记） */
+  CANCEL_HOME = '/visualization/cancelHome',
+  /** 当前大屏首页（无首页 data=null） */
+  HOME = '/visualization/home',
   /** 设计器加载：大屏信息 + 配置 JSON + 数据集 */
   CONFIG = '/visualization/config',
   /** 保存画布/组件配置 */
@@ -41,11 +47,35 @@ export const saveOrUpdateScreen = (data: VisualizationRecord): Promise<Result<nu
 export const copyScreenApi = (id: string, screenCode: string, screenName: string): Promise<Result<null>> =>
   postAction<null>(VisualizationApiUrl.COPY, { id, screenCode, screenName });
 
+/** 删除大屏（连带其数据集），与列表页 url.delete 走同一接口 */
+export const deleteScreenApi = (id: string): Promise<Result<null>> =>
+  deleteAction<null>(VisualizationApiUrl.INDEX_DELETE, { id });
+
 export const publishScreenApi = (id: string): Promise<Result<null>> =>
   postAction<null>(VisualizationApiUrl.PUBLISH, { id });
 
 export const unpublishScreenApi = (id: string): Promise<Result<null>> =>
   postAction<null>(VisualizationApiUrl.UNPUBLISH, { id });
+
+/** 设置大屏首页（全局仅一张，重复设置顶替旧首页） */
+export const setScreenHomeApi = (id: string): Promise<Result<null>> =>
+  postAction<null>(VisualizationApiUrl.SET_HOME, { id });
+
+/** 取消大屏首页（清除全局首页标记） */
+export const cancelScreenHomeApi = (): Promise<Result<null>> =>
+  postAction<null>(VisualizationApiUrl.CANCEL_HOME);
+
+/** 当前大屏首页；无首页或未设置时返回 null */
+export interface HomeScreenInfo {
+  screenCode: string;
+  screenName: string;
+  status: number;
+}
+
+export const getHomeScreenApi = async (): Promise<HomeScreenInfo | null> => {
+  const res = await getAction<HomeScreenInfo | null>(VisualizationApiUrl.HOME);
+  return res.code === 200 ? res.data : null;
+};
 
 /** 设计器加载（配置为空时返回大屏基本信息，前端补默认画布） */
 export const getScreenConfigApi = async (id: string): Promise<ScreenDesignConfig> => {

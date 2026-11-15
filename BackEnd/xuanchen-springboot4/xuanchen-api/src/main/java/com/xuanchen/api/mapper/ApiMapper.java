@@ -19,6 +19,6 @@ public interface ApiMapper extends BaseMapper<Api> {
      * 使编码可被重新创建（逻辑删行仍占用唯一键，直接重建会撞唯一索引）。
      * 注意：@TableLogic 会追加 del_flag=0 条件匹配不到已删行，故必须用自定义 SQL。
      */
-    @Update("UPDATE api SET api_code = CONCAT(api_code, '_del_', id) WHERE id = #{id}")
+    @Update("UPDATE api_info SET api_code = CONCAT(api_code, '_del_', id) WHERE id = #{id}")
     int renameCodeOnDelete(String id);
 }

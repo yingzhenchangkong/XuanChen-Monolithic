@@ -52,6 +52,16 @@ public class VisScreen implements Serializable {
     private Integer status;
 
     /**
+     * 大屏类型（0二维 1三维 2混合；由 config_json 的 mode 派生，落库便于列表筛选/画廊角标）
+     */
+    private Integer screenType;
+
+    /**
+     * 大屏首页标记（0否 1是，全局仅一张）
+     */
+    private Integer isHome;
+
+    /**
      * 发布时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")

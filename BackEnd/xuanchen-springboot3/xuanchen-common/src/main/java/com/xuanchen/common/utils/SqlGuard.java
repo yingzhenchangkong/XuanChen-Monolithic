@@ -1,5 +1,6 @@
 package com.xuanchen.common.utils;
 
+import com.xuanchen.common.db.DbVendor;
 import com.xuanchen.common.exception.BusinessException;
 
 import java.util.ArrayList;
@@ -64,6 +65,12 @@ public final class SqlGuard {
     private static final Pattern LIMIT_CLAUSE =
             Pattern.compile("\\blimit\\s+(\\d+)\\s*(?:,\\s*(\\d+)\\s*)?", Pattern.CASE_INSENSITIVE);
 
+    /** MySQL 专有写法：切到 PG / 达梦后必须改写，不能隐式翻译 */
+    private static final Pattern MYSQL_ONLY_SYNTAX = Pattern.compile(
+            "\\b(ifnull|date_format|group_concat|str_to_date|substring_index|find_in_set|regexp|rlike)\\b"
+                    + "|\\bvalues\\s*\\(|\\bas\\s+signed\\b|`",
+            Pattern.CASE_INSENSITIVE);
+
     /**
      * 校验并清洗数据集 SQL：只读校验 + 钳制显式 LIMIT，不改写 SQL 结构（跨方言安全）。
      *
@@ -94,6 +101,42 @@ public final class SqlGuard {
     /** 仅做语法/只读校验，不改变 SQL（用于保存配置时的校验） */
     public static void validateSelectSyntax(String sqlText) {
         validateSelect(sqlText, Integer.MAX_VALUE);
+    }
+
+    /** 保存配置时按目标数据源提前暴露方言问题，避免运行期才报数据库原生错误 */
+    public static void validateSelectSyntax(String sqlText, DbVendor vendor) {
+        String cleaned = validateSelect(sqlText, Integer.MAX_VALUE);
+        adaptToVendor(cleaned, vendor);
+    }
+
+    /**
+     * 按目标库归一用户配置 SQL（由 QueryRunner 在真正执行前调用）：
+     * <ul>
+     *   <li>{@code LIMIT offset,n}（MySQL）改写为 {@code LIMIT n OFFSET offset}（PG / 达梦兼容模式）；</li>
+     *   <li>出现 MySQL 专有函数或反引号时直接给出改写提示，不做隐式翻译（语义差异太大）。</li>
+     * </ul>
+     * 主库为 MySQL / MariaDB 时原样返回，保持既有行为。
+     */
+    public static String adaptToVendor(String sql, DbVendor vendor) {
+        if (sql == null || vendor == null || vendor.mysqlLike()) {
+            return sql;
+        }
+        if (MYSQL_ONLY_SYNTAX.matcher(sql).find()) {
+            throw new BusinessException(400, "该 SQL 含 MySQL 专有写法，目标数据库 " + vendor.key()
+                    + " 不支持；请改用 COALESCE / CASE WHEN / TO_CHAR / STRING_AGG / 标准分页后再试！");
+        }
+        Matcher matcher = LIMIT_CLAUSE.matcher(sql);
+        StringBuffer sb = new StringBuffer();
+        while (matcher.find()) {
+            String first = matcher.group(1);
+            String second = matcher.group(2);
+            String replacement = second == null
+                    ? "LIMIT " + first
+                    : "LIMIT " + second + " OFFSET " + first;
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
     }
 
     /** 把显式 LIMIT 的返回条数钳制到 maxRows，兼容 LIMIT n 与 LIMIT offset,n */

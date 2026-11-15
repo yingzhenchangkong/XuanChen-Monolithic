@@ -33257,7 +33257,7 @@ class ne {
     const n = this.fontRequestInFlight.get(e);
     if (n)
       return n;
-    const i = this.loadEpoch, r = this.loadFontsByNames(e).then((a) => (i !== this.loadEpoch || (this.isFontLoaded(e) ? this.fontRequestFailed.delete(e) : a.some((c) => c.status === "FailedToLoad") && this.fontRequestFailed.add(e)), a)).catch(() => (i === this.loadEpoch && this.fontRequestFailed.add(e), [
+    const i = this.loadEpoch, r = this.loadFontsByNames(e).then((a) => (i !== this.loadEpoch || (this.isFontLoaded(e) ? this.fontRequestFailed.delete(e) : a.some((c) => c.status === "FailedToLoad") && this.fontRequestFailed.add(e)), a)).catch((xcErr) => (console.error("[XC字体探针] requestFont 失败:", e, xcErr && (xcErr.message || xcErr)), i === this.loadEpoch && this.fontRequestFailed.add(e), [
       {
         fontName: e,
         url: "",
@@ -33433,6 +33433,7 @@ class ne {
     const n = [];
     return await Promise.allSettled(e).then((i) => {
       i.forEach((r, a) => {
+        if (r.status === "rejected") console.error("[XC字体探针] loadFont 抛错:", t[a] && (t[a].file || t[a].url), r.reason && (r.reason.message || r.reason));
         const o = t[a].url, c = Be(
           t[a].file || o
         ).toLowerCase(), h = t[a].name ?? [], l = r.status === "fulfilled" && (this.isFontLoaded(c) || h.some((u) => this.isFontLoaded(u)));
@@ -36659,12 +36660,22 @@ class Ha extends $t {
 }
 const Ft = ne.instance, dh = new bx();
 Ft.events.fontLoaded.addEventListener((s) => {
-  self.postMessage({
-    type: "fontLoaded",
-    id: "",
-    success: !0,
-    data: { fontName: s == null ? void 0 : s.fontName }
-  });
+  const xcName = (s == null ? void 0 : s.fontName) || "";
+  const xcSend = (n) => self.postMessage({ type: "fontLoaded", id: "", success: !0, data: { fontName: n } });
+  xcSend(xcName);
+  try {
+    const xcLower = String(xcName).toLowerCase();
+    const xcStem = (f) => { const t = String(f || "").lastIndexOf("."); return t >= 0 ? String(f).substring(0, t) : String(f); };
+    const xcCatalog = (Ft.fontLoader && Ft.fontLoader._avaiableFonts) || [];
+    const xcEntry = xcCatalog.find((e2) => xcStem(e2.file).toLowerCase() === xcLower);
+    if (xcEntry && Array.isArray(xcEntry.name)) {
+      for (const xcAlias of xcEntry.name) {
+        if (xcAlias && String(xcAlias).toLowerCase() !== xcLower) xcSend(xcAlias);
+      }
+    }
+  } catch (xcErr) {
+    console.error("[XC字体探针] fontLoaded 别名扩展失败:", xcErr && (xcErr.message || xcErr));
+  }
 });
 Ft.events.fontNotFound.addEventListener((s) => {
   self.postMessage({
@@ -36757,7 +36768,8 @@ self.addEventListener("message", async (s) => {
         Ft.baseUrl = i;
         try {
           await Ft.getAvailableFonts();
-        } catch {
+        } catch (xcErr) {
+          console.error("[XC字体探针] worker 端 fonts.json 拉取失败:", xcErr && (xcErr.message || xcErr));
         }
         self.postMessage({
           type: "setFontUrl",

@@ -5,6 +5,8 @@ export interface VisualizationRecord {
   screenName?: string;
   thumbnail?: string;
   status?: number;
+  /** 大屏首页标记（0否 1是，全局仅一张） */
+  isHome?: number | string;
   publishTime?: string;
   remark?: string;
   configJson?: string;
@@ -14,6 +16,8 @@ export interface VisualizationRecord {
   updateBy?: string;
   updateName?: string;
   updateTime?: string;
+  /** 大屏类型：0二维 1三维 2混合（vis_screen.screen_type） */
+  screenType?: number | string;
   [key: string]: unknown;
 }
 
@@ -91,9 +95,96 @@ export interface ScreenWidget {
   };
 }
 
+/** 大屏渲染模式（v2 引入场景层） */
+export type ScreenMode = '2d' | 'hybrid' | '3d';
+
+/** 三维场景资源（模型绝不内嵌 base64，只存文件中心 id 或外链 URL） */
+export interface SceneModel {
+  /** 文件中心 file_info.id（优先于 url） */
+  fileId?: string;
+  /** 外链模型地址（fileId 为空时生效） */
+  url?: string;
+  /** 模型格式 */
+  format?: 'glb' | 'gltf' | 'obj';
+}
+
+/** 场景相机 */
+export interface SceneCamera {
+  position?: [number, number, number];
+  target?: [number, number, number];
+  fov?: number;
+  /** 自动环绕展示 */
+  autoRotate?: boolean;
+  autoRotateSpeed?: number;
+}
+
+/** 场景灯光 */
+export interface SceneLight {
+  type: 'ambient' | 'directional' | 'point' | 'hemisphere';
+  color?: string;
+  intensity?: number;
+  position?: [number, number, number];
+}
+
+/** 后处理特效（P3 增强预留） */
+export interface SceneFx {
+  bloom?: boolean;
+  outline?: boolean;
+}
+
+/** 节点数据绑定：把数据集的一行映射到场景节点 */
+export interface SceneNodeBind {
+  datasetKey?: string;
+  /** 用哪个字段的值去匹配节点（如设备编码） */
+  rowKey?: string;
+  /** 字段映射：target -> 数据集列名 */
+  fields?: Record<string, string>;
+  /** 状态着色规则，when 形如 "status=1" */
+  rules: { when: string; color: string }[];
+}
+
+/** 节点交互动作 */
+export interface SceneNodeAction {
+  type: 'filter' | 'link' | 'none';
+  /** 联动的 2D 组件 id */
+  targets?: string[];
+  url?: string;
+}
+
+/** 三维场景节点（设备/楼栋/点位） */
+export interface SceneNode {
+  id: string;
+  /** 命中模型子网格名（GLTF 节点名）；为空时按 anchor 空间锚点放置 */
+  mesh?: string;
+  label?: string;
+  /** 节点在空间中的锚点坐标 */
+  anchor: [number, number, number];
+  /** 节点数据绑定（默认空绑定，数据集驱动状态着色） */
+  bind: SceneNodeBind;
+  action?: SceneNodeAction;
+}
+
+/** 三维场景配置（v2 顶层，与 widgets 平级；v1 历史配置无此字段） */
+export interface SceneConfig {
+  model?: SceneModel;
+  camera?: SceneCamera;
+  lights?: SceneLight[];
+  fx?: SceneFx;
+  /** 数据自动刷新间隔（毫秒，0=不刷新） */
+  refreshInterval?: number;
+  /** 场景节点（绑定数据集） */
+  nodes?: SceneNode[];
+}
+
 /** 大屏整体配置（存 configJson） */
 export interface ScreenConfig {
+  /** 配置版本：1=老纯2D（无 scene/mode），2=引入场景层 */
+  version?: number;
+  /** 渲染模式：2d=仅2D组件；hybrid=3D底+2D叠层；3d=仅3D场景 */
+  mode?: ScreenMode;
   canvas: ScreenCanvas;
+  /** 三维场景配置（v1 历史数据无该字段，解析时补空壳） */
+  scene?: SceneConfig;
   widgets: ScreenWidget[];
 }
 

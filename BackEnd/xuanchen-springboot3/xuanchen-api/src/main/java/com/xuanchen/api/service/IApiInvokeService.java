@@ -1,9 +1,9 @@
 package com.xuanchen.api.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.xuanchen.api.engine.StepDef;
 import com.xuanchen.api.entity.Api;
 import com.xuanchen.common.utils.JsonUtils;
+import com.fasterxml.jackson.core.type.TypeReference;
 
 import java.util.List;
 import java.util.Map;
@@ -22,6 +22,15 @@ public interface IApiInvokeService {
     int TRIGGER_SCHEDULE = 2;
     /** 触发方式：测试运行 */
     int TRIGGER_TEST = 3;
+    /** 触发方式：子流程编排（invoke 步骤调用其他接口） */
+    int TRIGGER_SUBFLOW = 5;
+
+    /**
+     * 执行接口步骤链（无开放调用方，等价 appKey=null）
+     */
+    default Map<String, Object> execute(Api api, Map<String, Object> params, int triggerType, boolean collect) {
+        return execute(api, params, triggerType, collect, null);
+    }
 
     /**
      * 执行接口步骤链
@@ -30,9 +39,10 @@ public interface IApiInvokeService {
      * @param params      入参（来自 query/form）
      * @param triggerType 触发方式（1手动调用，2定时采集，3测试运行）
      * @param collect     是否将最终结果落采集数据表（定时采集为 true）
+     * @param appKey      开放平台调用方应用Key（null=站内/匿名调用，仅记录到 log_api）
      * @return 执行结果：data=最终步骤输出，costMs=耗时毫秒
      */
-    Map<String, Object> execute(Api api, Map<String, Object> params, int triggerType, boolean collect);
+    Map<String, Object> execute(Api api, Map<String, Object> params, int triggerType, boolean collect, String appKey);
 
     /**
      * 按 api_code 取接口定义（优先 Redis 路由缓存，仅缓存已发布接口）
@@ -45,6 +55,16 @@ public interface IApiInvokeService {
      * 路由缓存失效（配置变更/停用/删除时调用）
      */
     void evictRouteCache(String apiCode);
+
+    /**
+     * 结果缓存键前缀（api:result:{code}:{paramsMd5}）
+     */
+    String RESULT_KEY_PREFIX = "api:result:";
+
+    /**
+     * 结果缓存失效（配置变更/发布/停用/删除时调用）
+     */
+    void evictResultCache(String apiCode);
 
     /**
      * 解析并校验步骤链 JSON（供保存接口时做前置校验，也供执行引擎复用）。

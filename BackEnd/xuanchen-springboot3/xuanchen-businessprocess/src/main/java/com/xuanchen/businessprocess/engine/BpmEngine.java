@@ -9,14 +9,13 @@ import com.xuanchen.businessprocess.definition.parse.BpmnDiagramParser;
 import com.xuanchen.businessprocess.definition.parse.BusinessProcessDiagramValidator;
 import com.xuanchen.businessprocess.handler.BpmBusinessHandler;
 import com.xuanchen.businessprocess.handler.BpmHandlerRegistry;
+import com.xuanchen.businessprocess.handler.BpmNodePhase;
 import com.xuanchen.businessprocess.instance.entity.BpmInstance;
 import com.xuanchen.businessprocess.instance.mapper.BpmInstanceMapper;
 import com.xuanchen.businessprocess.record.entity.BpmRecord;
 import com.xuanchen.businessprocess.record.mapper.BpmRecordMapper;
 import com.xuanchen.businessprocess.task.entity.BpmTask;
 import com.xuanchen.businessprocess.task.mapper.BpmTaskMapper;
-import com.xuanchen.system.systodo.entity.SysTodo;
-import com.xuanchen.system.systodo.service.ISysTodoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +34,7 @@ import com.xuanchen.businessprocess.support.mapper.BpmSupportMapper;
 /**
  * 审批引擎-->流程推进核心（submit / approve / reject / revoke）
  *
- * <p>推进模型：多 token 沿图快照前进。用户任务生成待办即停；
+ * <p>推进模型：多 token 沿图快照前进。用户任务生成审批任务即停；
  * 排他网关按条件表达式选边（全不满足走 default）；并行网关分叉/汇聚（汇聚按入边数计数等齐）；
  * 到达结束节点分支 token 消亡，全部 token 消亡后实例办结。
  * token 状态（并行分叉/汇聚计数/存活数）以 JSON 持久化在 bpm_instance.token_state；
@@ -77,6 +76,11 @@ public class BpmEngine {
      */
     public static class TokenState {
         public Map<String, Integer> arrivals = new LinkedHashMap<>();
+        /**
+         * 节点进入轮次（nodeKey -> 第几次进入，从 1 开始）。
+         * 用于节点后端处理器的幂等键；驳回重入时递增，允许处理器再次执行。
+         */
+        public Map<String, Integer> rounds = new LinkedHashMap<>();
         public int active = 1;
     }
 
@@ -93,7 +97,7 @@ public class BpmEngine {
     @Autowired
     private BpmHandlerRegistry handlerRegistry;
     @Autowired
-    private ISysTodoService sysTodoService;
+    private BpmNodeExecutor nodeExecutor;
     @Autowired
     private BpmSupportMapper supportMapper;
 
@@ -124,7 +128,6 @@ public class BpmEngine {
             return "流程已办结，无需继续处理！";
         }
         addRecord(instance.getId(), task.getNodeKey(), task.getNodeName(), userName, 2, opinion);
-        closeTodo(task.getId());
 
         DiagramModel diagram = loadSnapshot(instance);
         int mode = approvalMode(diagram, task.getNodeKey());
@@ -138,6 +141,9 @@ public class BpmEngine {
                 return "已同意，等待其他审批人处理";
             }
         }
+        // 节点通过钩子：会签节点仅在最后一人通过（真正推进）时触发一次
+        nodeExecutor.execute(instance, diagram, task.getNodeKey(), BpmNodePhase.ON_APPROVE,
+                userName, opinion, 1, currentRound(instance, task.getNodeKey()));
         advance(instance, diagram, task.getNodeKey(), task.getAssignee(), null);
         return null;
     }
@@ -168,9 +174,12 @@ public class BpmEngine {
             return "流程已办结，无需驳回！";
         }
         addRecord(instance.getId(), task.getNodeKey(), task.getNodeName(), userName, 3, opinion);
-        closeTodo(task.getId());
 
-        // 清理其余待处理任务与待办
+        // 节点驳回钩子（在清理任务前执行，业务侧可读取完整上下文）
+        nodeExecutor.execute(instance, loadSnapshot(instance), task.getNodeKey(), BpmNodePhase.ON_REJECT,
+                userName, opinion, 2, currentRound(instance, task.getNodeKey()));
+
+        // 清理其余待处理任务
         voidPendingTasks(instance.getId());
         instance.setStatus(INSTANCE_REJECTED);
         instance.setCurrentNodeKey(task.getNodeKey());
@@ -245,19 +254,18 @@ public class BpmEngine {
         if (rows == 0) {
             return "该审批任务已被处理！";
         }
-        closeTodo(task.getId());
 
         BpmInstance instance = requireInstance(task.getInstanceId());
         String remark = (opinion == null || opinion.isBlank() ? "" : opinion + "；") + "转办给：" + targetUser;
         addRecord(instance.getId(), task.getNodeKey(), task.getNodeName(), userName, 5, remark);
 
-        // 原节点生成新任务并同步待办/推送
+        // 原节点生成新任务并推送
         DiagramModel diagram = loadSnapshot(instance);
         DiagramModel.NodeModel node = nodeOf(diagram, task.getNodeKey());
         if (node == null) {
             throw new IllegalStateException("流程图快照中找不到节点：" + task.getNodeKey());
         }
-        createTasks(instance, node, List.of(targetUser), userName);
+        createTasks(instance, node, List.of(targetUser));
         return null;
     }
 
@@ -309,8 +317,10 @@ public class BpmEngine {
 
         addRecord(instance.getId(), task.getNodeKey(), task.getNodeName(), userName, 3,
                 (opinion == null || opinion.isBlank() ? "" : opinion + "；") + "驳回至：" + target.getName());
-        closeTodo(task.getId());
-        // 清理当前及其余待处理任务与待办
+        // 节点驳回钩子（驳回至指定节点同样视为驳回，业务侧按需回滚自身数据）
+        nodeExecutor.execute(instance, diagram, task.getNodeKey(), BpmNodePhase.ON_REJECT,
+                userName, opinion, 2, currentRound(instance, task.getNodeKey()));
+        // 清理当前及其余待处理任务
         voidPendingTasks(instance.getId());
 
         // 目标节点重新解析审批人并生成任务（自选审批人不再复用发起时的选择，为空时兜底 admin）
@@ -328,7 +338,7 @@ public class BpmEngine {
         // 全部分支已作废，token 状态重置为单存活 token（停驻在目标节点等待审批，不继续推进）
         instance.setTokenState(null);
         saveTokenState(instance.getId(), new TokenState(), userName);
-        createTasks(instance, target, assignees, userName);
+        createTasks(instance, target, assignees);
         return null;
     }
 
@@ -521,7 +531,7 @@ public class BpmEngine {
             int targetType = target.getType() == null ? 0 : target.getType();
             switch (targetType) {
                 case 1 -> {
-                    // 用户任务：解析审批人 → 生成任务 + 待办 → 停止推进
+                    // 用户任务：解析审批人 → 生成审批任务 → 停止推进
                     List<String> assignees = assigneeResolver.resolve(diagram, target.getKey(),
                             instance.getApplyUser(), chosenAssignees, expressionVars(instance));
                     if (assignees.isEmpty()) {
@@ -532,17 +542,28 @@ public class BpmEngine {
                     instance.setUpdateBy(operator);
                     instance.setUpdateTime(LocalDateTime.now());
                     instanceMapper.updateById(instance);
-                    createTasks(instance, target, assignees, operator);
+                    // 进入节点钩子（生成任务前执行，失败按配置策略回滚或忽略）
+                    nodeExecutor.execute(instance, diagram, target.getKey(), BpmNodePhase.ON_ENTER,
+                            operator, null, null, bumpRound(ts, target.getKey()));
+                    createTasks(instance, target, assignees);
                     return;
                 }
                 case 3 -> {
-                    // 结束节点：分支 token 消亡（全部消亡时办结）
+                    // 结束节点：先实时执行结束联动处理器（同步同事务，失败回滚本次流转），再消亡分支 token（全部消亡时办结）
+                    nodeExecutor.execute(instance, diagram, target.getKey(), BpmNodePhase.ON_END,
+                            operator, null, null, bumpRound(ts, target.getKey()));
                     branchEnd(instance, operator, ts);
                     return;
                 }
                 case 5 -> {
                     // 抄送节点：写记录 + 推送知会，不生成任务，继续推进
                     handleCc(instance, target, operator);
+                    current = target.getKey();
+                }
+                case 7 -> {
+                    // 服务节点：执行后端处理器后继续推进（同步同事务，失败按策略回滚/忽略）
+                    nodeExecutor.execute(instance, diagram, target.getKey(), BpmNodePhase.SERVICE,
+                            operator, null, null, bumpRound(ts, target.getKey()));
                     current = target.getKey();
                 }
                 case 4, 6 -> current = target.getKey();
@@ -565,8 +586,7 @@ public class BpmEngine {
     }
 
     /** 加载实例 token 状态（历史实例/发起时无状态 -> 单存活 token） */
-    private TokenState loadTokenState(BpmInstance instance) {
-        if (instance.getTokenState() == null || instance.getTokenState().isBlank()) {
+    private TokenState loadTokenState(BpmInstance instance) {        if (instance.getTokenState() == null || instance.getTokenState().isBlank()) {
             return new TokenState();
         }
         try {
@@ -579,6 +599,24 @@ public class BpmEngine {
             log.warn("流程实例[{}]token 状态解析失败，重置为单 token：{}", instance.getId(), e.getMessage());
             return new TokenState();
         }
+    }
+
+    /** 节点进入轮次 +1（nodeKey -> 第几次进入，供后端处理器幂等） */
+    private int bumpRound(TokenState ts, String nodeKey) {
+        if (ts.rounds == null) {
+            ts.rounds = new LinkedHashMap<>();
+        }
+        return ts.rounds.merge(nodeKey, 1, Integer::sum);
+    }
+
+    /** 当前节点轮次（未进入过按 1） */
+    private int currentRound(BpmInstance instance, String nodeKey) {
+        TokenState ts = loadTokenState(instance);
+        if (ts.rounds == null || nodeKey == null) {
+            return 1;
+        }
+        Integer round = ts.rounds.get(nodeKey);
+        return round == null ? 1 : round;
     }
 
     /** 持久化 token 状态（updateById 忽略 null 字段，必须显式 set） */
@@ -619,9 +657,16 @@ public class BpmEngine {
         throw new IllegalStateException("流程网关无可走路径（条件均不成立且未设置默认流）");
     }
 
+    /**
+     * 生成审批任务并实时推送。
+     * 审批任务由流程模块独立呈现（流程待办页 / 工作台「待我审批」卡片 / 铃铛），
+     * 不再镜像写入 sys_todo，避免两份数据的一致性与计数重复问题。
+     */
     private void createTasks(BpmInstance instance, DiagramModel.NodeModel node,
-                             List<String> assignees, String operator) {
+                             List<String> assignees) {
         LocalDateTime now = LocalDateTime.now();
+        String title = instance.getBusinessSummary() == null
+                ? instance.getDefinitionName() : instance.getBusinessSummary();
         for (String assignee : assignees) {
             BpmTask task = new BpmTask();
             task.setInstanceId(instance.getId());
@@ -631,22 +676,11 @@ public class BpmEngine {
             task.setStatus(TASK_PENDING);
             task.setCreateTime(now);
             taskMapper.insert(task);
-            // 同步 sys_todo：content 用任务唯一引用，处理完成后精确闭环
-            SysTodo todo = new SysTodo();
-            todo.setUserName(assignee);
-            todo.setTitle(instance.getBusinessSummary() == null
-                    ? instance.getDefinitionName() : instance.getBusinessSummary());
-            todo.setContent("审批任务:" + task.getId());
-            todo.setPriority(2);
-            todo.setStatus(0);
-            todo.setCreateBy(operator);
-            todo.setCreateTime(now);
-            sysTodoService.save(todo);
             // 实时推送（非数组 JSON 载荷，现有通知角标处理器会安全忽略）
             Map<String, Object> message = new HashMap<>();
             message.put("type", "bpmTask");
             message.put("userName", assignee);
-            message.put("title", todo.getTitle());
+            message.put("title", title);
             WebSocketServer.sendMessage(assignee, JsonUtils.toJson(message));
         }
     }
@@ -700,7 +734,6 @@ public class BpmEngine {
         for (BpmTask task : pendings) {
             task.setStatus(TASK_VOIDED);
             taskMapper.updateById(task);
-            closeTodo(task.getId());
         }
     }
 
@@ -709,20 +742,6 @@ public class BpmEngine {
                 .eq(BpmTask::getId, taskId)
                 .eq(BpmTask::getStatus, TASK_PENDING)
                 .set(BpmTask::getStatus, TASK_HANDLED));
-    }
-
-    private void closeTodo(String taskId) {
-        sysTodoService.update(new LambdaUpdateWrapper<SysTodo>()
-                .eq(SysTodo::getUserName, sysTodoUserNameByTask(taskId))
-                .eq(SysTodo::getContent, "审批任务:" + taskId)
-                .eq(SysTodo::getStatus, 0)
-                .set(SysTodo::getStatus, 1)
-                .set(SysTodo::getFinishTime, LocalDateTime.now()));
-    }
-
-    private String sysTodoUserNameByTask(String taskId) {
-        BpmTask task = taskMapper.selectById(taskId);
-        return task == null ? null : task.getAssignee();
     }
 
     private Map<String, Object> expressionVars(BpmInstance instance) {

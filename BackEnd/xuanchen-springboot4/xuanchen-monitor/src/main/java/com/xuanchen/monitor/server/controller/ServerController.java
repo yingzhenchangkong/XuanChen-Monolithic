@@ -60,14 +60,32 @@ public class ServerController {
         Util.sleep(1000);
         long[] ticks = processor.getSystemCpuLoadTicks();
 
-        double cpuUsage = processor.getSystemCpuLoadBetweenTicks(prevTicks, ticks);
+        // 同一采样窗口内按 Tick 差值分别计算 总使用/系统/空闲，保证三个指标口径一致
+        // （原先 cpuUsed 用 getSystemCpuLoadBetweenTicks、cpuSys 用 getSystemCpuLoad(10) 的 10ms 短采样，口径不一致）
+        long total = 0;
+        long sys = 0;
+        long idle = 0;
+        for (CentralProcessor.TickType type : CentralProcessor.TickType.values()) {
+            long delta = ticks[type.getIndex()] - prevTicks[type.getIndex()];
+            if (delta < 0) {
+                delta = 0;
+            }
+            total += delta;
+            if (type == CentralProcessor.TickType.SYSTEM) {
+                sys = delta;
+            } else if (type == CentralProcessor.TickType.IDLE) {
+                idle = delta;
+            }
+        }
 
-        double currentLoad = processor.getSystemCpuLoad(10);
+        double usedRatio = total > 0 ? (double) (total - idle) / total : 0;
+        double sysRatio = total > 0 ? (double) sys / total : 0;
+        double idleRatio = total > 0 ? (double) idle / total : 0;
 
         serverInfo.setCpuNum(processor.getLogicalProcessorCount());
-        serverInfo.setCpuUsed(String.format("%.2f", cpuUsage * 100));
-        serverInfo.setCpuSys(String.format("%.2f", currentLoad * 100));
-        serverInfo.setCpuFree(String.format("%.2f", (1 - cpuUsage) * 100));
+        serverInfo.setCpuUsed(String.format("%.2f", usedRatio * 100));
+        serverInfo.setCpuSys(String.format("%.2f", sysRatio * 100));
+        serverInfo.setCpuFree(String.format("%.2f", idleRatio * 100));
     }
 
     // 设置内存信息
@@ -125,20 +143,26 @@ public class ServerController {
             diskInfo.setWriteCount(writeCount);
             diskInfo.setName(disk.getName());
 
-            // 设置磁盘分区信息
+            // 汇总该物理磁盘下所有已挂载分区的容量（原先多分区互相覆盖，只留下最后一个分区数据）
+            long total = 0;
+            long free = 0;
             List<HWPartition> partitions = disk.getPartitions();
             for (HWPartition partition : partitions) {
                 File f = new File(partition.getMountPoint());
                 if (f.exists()) {
-                    long total = f.getTotalSpace();
-                    long free = f.getFreeSpace();
-                    long used = total - free;
-
-                    diskInfo.setTotal(total / (1024 * 1024 * 1024));
-                    diskInfo.setFree(free / (1024 * 1024 * 1024));
-                    diskInfo.setUsed(used / (1024 * 1024 * 1024));
-                    diskInfo.setUsage(String.format("%.2f", (double) used / total * 100));
+                    long partitionTotal = f.getTotalSpace();
+                    if (partitionTotal > 0) {
+                        total += partitionTotal;
+                        free += f.getFreeSpace();
+                    }
                 }
+            }
+            if (total > 0) {
+                long used = total - free;
+                diskInfo.setTotal(total / (1024 * 1024 * 1024));
+                diskInfo.setFree(free / (1024 * 1024 * 1024));
+                diskInfo.setUsed(used / (1024 * 1024 * 1024));
+                diskInfo.setUsage(String.format("%.2f", (double) used / total * 100));
             }
             diskInfos.add(diskInfo);
         }
