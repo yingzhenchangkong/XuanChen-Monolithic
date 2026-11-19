@@ -42,4 +42,8 @@ public class UserInfo {
      * 是否要求下次登录修改密码（1是0否）：为 1 时前端跳转强制改密页，后端仅放行改密/登出等必要接口
      */
     private Integer pwdResetRequired;
+    /**
+     * 界面主题偏好（classic/ink/inkDark/tech/eyeGreen/purple/warm/warmDark；跟随账号跨设备生效）
+     */
+    private String theme;
 }

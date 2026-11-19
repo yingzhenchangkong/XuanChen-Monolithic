@@ -69,8 +69,8 @@ defineExpose({ show });
 }
 
 .preview-item-active {
-  background: #e6f4ff;
-  color: #1677ff;
+  background: var(--xc-primary-bg);
+  color: var(--xc-primary);
 }
 
 .preview-path {

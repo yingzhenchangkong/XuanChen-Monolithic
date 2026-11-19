@@ -207,7 +207,7 @@ onMounted(async () => {
 
 .bpm-apply-side {
   width: 260px;
-  background: #fff;
+  background: var(--xc-bg-container);
   border-radius: 6px;
   padding: 16px;
 }
@@ -240,12 +240,12 @@ onMounted(async () => {
 
 .bpm-apply-def-code {
   font-size: 12px;
-  color: #999;
+  color: var(--xc-text-sub);
 }
 
 .bpm-apply-main {
   flex: 1;
-  background: #fff;
+  background: var(--xc-bg-container);
   border-radius: 6px;
   padding: 16px;
 }

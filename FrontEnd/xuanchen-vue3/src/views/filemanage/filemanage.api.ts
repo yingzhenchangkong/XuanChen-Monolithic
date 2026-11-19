@@ -281,5 +281,6 @@ export const chunkCompleteApi = (uploadId: string): Promise<Result<{ instant: bo
 export const getOfficeConfigApi = (
   fileId: string,
   mode: 'edit' | 'view' = 'edit',
+  theme?: string,
 ): Promise<Result<OfficeEditorConfig>> =>
-  getAction<OfficeEditorConfig>(FileManageApiUrl.OFFICE_CONFIG, { fileId, mode });
+  getAction<OfficeEditorConfig>(FileManageApiUrl.OFFICE_CONFIG, { fileId, mode, theme });

@@ -1,4 +1,6 @@
 <template>
+  <!-- 水墨主题由 App.vue 根 Provider 按认证路由统一提供（AUTH_THEME），
+       本页不再嵌套 ConfigProvider，避免局部 Provider 卸载污染全局主题上下文 -->
   <div class="loginContainer">
     <div class="loginBox">
       <a-typography-title :level="3" class="loginTitle">萱晨管理系统</a-typography-title>
@@ -51,7 +53,7 @@ const tabsStore = useTabsStore();
 
 // 表单数据
 const loginForm = reactive({
-  userName: 'admin4',
+  userName: 'admin',
   password: '888888',
   rememberMe: false,
   captchaId: '',
@@ -72,6 +74,7 @@ const loginRules = reactive({
 })
 const refOperation = ref()
 const forgotRef = ref()
+
 const showVerify = async () => {
   await loginRef.value.validate();
   const res = await getConfigKeyValueApi("captchaEnabled");
@@ -151,7 +154,7 @@ const goRegister = () => {
   align-items: center;
   justify-content: center;
   height: 100vh;
-  background-image: url("@/assets/images/bg.png");
+  background-image: url("@/assets/images/bg.webp");
   background-size: 100% 100%;
   background-repeat: no-repeat;
   background-position: center;
@@ -176,8 +179,24 @@ const goRegister = () => {
   margin-bottom: 16px;
 }
 
-.forgetPwd {
+/* 忘记密码 / 立即注册：裸 <a> 不吃 ConfigProvider 的 colorLink token，显式取认证页强调色 */
+.forgetPwd,
+.registerEntry a {
   font-size: 14px;
+  color: var(--xc-auth-accent);
+  transition: color 0.2s;
+}
+
+.forgetPwd:hover,
+.registerEntry a:hover {
+  color: var(--xc-auth-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.forgetPwd:active,
+.registerEntry a:active {
+  color: var(--xc-auth-accent-active);
 }
 
 .registerEntry {

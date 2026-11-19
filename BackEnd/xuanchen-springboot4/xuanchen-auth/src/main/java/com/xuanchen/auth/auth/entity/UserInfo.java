@@ -43,4 +43,8 @@ public class UserInfo {
      * 为 1 时服务端仅允许调用修改密码/登出接口，前端应引导至改密页。
      */
     private Integer pwdResetRequired;
+    /**
+     * 界面主题偏好（classic/ink/inkDark/tech/eyeGreen/purple/warm/warmDark；跟随账号跨设备生效）
+     */
+    private String theme;
 }

@@ -243,7 +243,7 @@ const handleDelete = async (todo: DashboardTodo) => {
   align-items: center;
   gap: 8px;
   padding: 7px 0;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid var(--xc-border);
 
   &:last-child {
     border-bottom: none;
@@ -301,7 +301,7 @@ const handleDelete = async (todo: DashboardTodo) => {
 
 .todo-meta {
   margin-top: 2px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
   font-size: 12px;
 
   .overdue-text {

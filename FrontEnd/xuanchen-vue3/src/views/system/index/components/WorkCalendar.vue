@@ -505,7 +505,7 @@ onMounted(() => {
 }
 
 .dot-approve {
-  background-color: #1677ff;
+  background-color: var(--xc-primary);
 }
 
 .dot-notice {
@@ -518,7 +518,7 @@ onMounted(() => {
 }
 
 .sec-count {
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
   font-size: 12px;
 }
 
@@ -532,7 +532,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 5px 0;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid var(--xc-border);
 
   &:last-child {
     border-bottom: none;
@@ -550,7 +550,7 @@ onMounted(() => {
 
 .item-done {
   text-decoration: line-through;
-  color: rgba(0, 0, 0, 0.35);
+  color: var(--xc-text-muted);
 }
 
 .sec-tag {
@@ -577,7 +577,7 @@ onMounted(() => {
 .sec-head-link {
   margin-left: auto;
   font-size: 12px;
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 /* 可点标题（公告 / 审批）：平时保持正文色，hover 提示可点 */
@@ -586,12 +586,12 @@ a.sec-text {
   transition: color 0.2s;
 
   &:hover {
-    color: #1677ff;
+    color: var(--xc-primary);
   }
 }
 
 .sec-empty {
-  color: rgba(0, 0, 0, 0.35);
+  color: var(--xc-text-muted);
   font-size: 12px;
   padding: 4px 0 6px;
 }

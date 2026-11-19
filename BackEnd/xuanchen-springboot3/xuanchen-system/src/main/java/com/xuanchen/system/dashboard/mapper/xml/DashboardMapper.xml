@@ -72,7 +72,8 @@
     <select id="countLoginGroupByDay" resultType="com.xuanchen.system.dashboard.vo.LoginTrendVO">
         SELECT
             <choose>
-            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(LL.login_time, '%Y-%m-%d')</when>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb' or _databaseId == 'h2'">DATE_FORMAT(LL.login_time, '%Y-%m-%d')</when>
+            <when test="_databaseId == 'sqlserver'">CONVERT(varchar(10), LL.login_time, 23)</when>
             <otherwise>TO_CHAR(LL.login_time, 'YYYY-MM-DD')</otherwise>
         </choose> AS date,
             COUNT(*) AS count
@@ -84,7 +85,8 @@
             AND LL.login_time &lt; #{endTime}
         GROUP BY
             <choose>
-            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(LL.login_time, '%Y-%m-%d')</when>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb' or _databaseId == 'h2'">DATE_FORMAT(LL.login_time, '%Y-%m-%d')</when>
+            <when test="_databaseId == 'sqlserver'">CONVERT(varchar(10), LL.login_time, 23)</when>
             <otherwise>TO_CHAR(LL.login_time, 'YYYY-MM-DD')</otherwise>
         </choose>
         ORDER BY
@@ -98,7 +100,8 @@
             ST.id,
             ST.title,
             <choose>
-            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(ST.due_date, '%Y-%m-%d')</when>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb' or _databaseId == 'h2'">DATE_FORMAT(ST.due_date, '%Y-%m-%d')</when>
+            <when test="_databaseId == 'sqlserver'">CONVERT(varchar(10), ST.due_date, 23)</when>
             <otherwise>TO_CHAR(ST.due_date, 'YYYY-MM-DD')</otherwise>
         </choose> AS date,
             ST.status,
@@ -126,7 +129,8 @@
             BT.id,
             BI.business_summary AS title,
             <choose>
-            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(BT.create_time, '%Y-%m-%d')</when>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb' or _databaseId == 'h2'">DATE_FORMAT(BT.create_time, '%Y-%m-%d')</when>
+            <when test="_databaseId == 'sqlserver'">CONVERT(varchar(10), BT.create_time, 23)</when>
             <otherwise>TO_CHAR(BT.create_time, 'YYYY-MM-DD')</otherwise>
         </choose> AS date,
             BT.status,
@@ -151,7 +155,8 @@
             SN.id,
             SN.title,
             <choose>
-            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(COALESCE(SN.publish_time, SN.create_time), '%Y-%m-%d')</when>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb' or _databaseId == 'h2'">DATE_FORMAT(COALESCE(SN.publish_time, SN.create_time), '%Y-%m-%d')</when>
+            <when test="_databaseId == 'sqlserver'">CONVERT(varchar(10), COALESCE(SN.publish_time, SN.create_time), 23)</when>
             <otherwise>TO_CHAR(COALESCE(SN.publish_time, SN.create_time), 'YYYY-MM-DD')</otherwise>
         </choose> AS date,
             SNS.read_status AS status,

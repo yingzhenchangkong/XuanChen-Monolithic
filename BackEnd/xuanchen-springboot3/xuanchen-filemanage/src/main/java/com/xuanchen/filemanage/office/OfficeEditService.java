@@ -71,10 +71,17 @@ public class OfficeEditService {
     }
 
     /**
+     * 兼容旧调用：不传主题时按亮色主题（theme-light）
+     */
+    public Map<String, Object> buildConfig(String fileId, String username, boolean isAdmin, boolean viewOnly) {
+        return buildConfig(fileId, username, isAdmin, viewOnly, null);
+    }
+
+    /**
      * 构建编辑器配置（重载：viewOnly=true 为只读预览模式，供原格式预览复用）
      * <p>访问权：属主 / admin / 协作者（file_collaborator）；只读协作者（permission=2）强制 view 模式。</p>
      */
-    public Map<String, Object> buildConfig(String fileId, String username, boolean isAdmin, boolean viewOnly) {
+    public Map<String, Object> buildConfig(String fileId, String username, boolean isAdmin, boolean viewOnly, String theme) {
         FileInfo file = requireVisible(fileId, username, isAdmin);
         int role = roleOf(file, username, isAdmin);
         if (role == ROLE_NONE) {
@@ -118,7 +125,7 @@ public class OfficeEditService {
         customization.put("forcesave", !effectiveViewOnly);
         customization.put("compactHeader", true);
         customization.put("hideRightMenus", false);
-        customization.put("uiTheme", "theme-light");
+        customization.put("uiTheme", ("inkDark".equals(theme) || "tech".equals(theme)) ? "theme-dark" : "theme-light");
 
         Map<String, Object> editorConfig = new HashMap<>();
         editorConfig.put("callbackUrl", properties.getPublicBaseUrl() + "/office/callback?xcfileid=" + file.getId());

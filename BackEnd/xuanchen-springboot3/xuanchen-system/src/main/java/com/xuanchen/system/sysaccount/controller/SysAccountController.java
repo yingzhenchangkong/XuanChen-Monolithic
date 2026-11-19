@@ -264,7 +264,7 @@ public class SysAccountController {
 
     /**
      * 添加账号（可选绑定已有人员；人员档案本身在此不创建、不修改）
-     * 防批量赋值：主键由服务端生成，salt/password 由服务端重算，delFlag 等审计字段一律忽略客户端入参；
+     * 防批量赋值：主键由服务端生成，password 由服务端重算，delFlag 等审计字段一律忽略客户端入参；
      * status 仅允许 1正常/2冻结。
      */
     @PostMapping(value = "/add")
@@ -322,8 +322,6 @@ public class SysAccountController {
         account.setPwdResetRequired(tempPassword ? CommonConst.YES : CommonConst.NO);
         account.setStatus(sysAccountView.getStatus());
         account.setDelFlag(0);
-        //BCrypt 自带随机盐，sys_account.salt 对新账号不再使用（保留列仅为兼容历史 SHA-512 账号）
-        account.setSalt(null);
         sysAccountService.save(account);
         // 角色按账号维度关联（部门/岗位属于人员档案，请在人员管理维护）
         sysAccountRoleService.add(account.getId(), sysAccountView.getRoleIds());
@@ -337,7 +335,7 @@ public class SysAccountController {
     /**
      * 修改
      * 防批量赋值（Mass Assignment）：主表仅更新编辑表单允许的业务字段；
-     * password/salt/delFlag/createBy/createTime/updateBy/updateTime 一律不接受客户端赋值
+     * password/delFlag/createBy/createTime/updateBy/updateTime 一律不接受客户端赋值
      * （密码走 resetPassword，删除/还原走回收站接口）。
      */
     @RequestMapping(value = "/edit", method = {RequestMethod.PUT, RequestMethod.POST})
@@ -447,9 +445,7 @@ public class SysAccountController {
         }
         String password = authServiceCommon.encryptPassword(sysAccountView.getPassword());
         UpdateWrapper<SysAccount> updateWrapper = new UpdateWrapper<>();
-        //BCrypt 盐内嵌哈希串；同时清空历史 SHA-512 盐列，避免残留旧盐被误用
         updateWrapper.set("password", password)
-                .set("salt", null)
                 .set("pwd_reset_required", CommonConst.YES)
                 .eq("id", sysAccountView.getId());
         // 影响行数为 0（用户 id 不存在或已被删除）必须返回失败，避免前端误判成功
@@ -463,7 +459,7 @@ public class SysAccountController {
      * 用户 修改密码
      * 安全约束：
      * 1. 修改人只取请求头 XC-ACCESS-TOKEN 解析出的登录主体，禁止从请求体接收 token（伪造 token 即可改他人密码）；
-     * 2. 必须校验原密码（BCrypt/历史 SHA-512 双栈，服务端常量时间比较），防止冒用会话改密；
+     * 2. 必须校验原密码（BCrypt，服务端常量时间比较），防止冒用会话改密；
      * 3. 由消息转换器解析整个 JSON 请求体，禁止 request.getReader().readLine() 手工读
      * （readLine 只读到第一个换行符，多行 JSON 会被截断）；
      * 4. 仅允许更新当前登录用户自身的密码，成功后清除"必须改密"标志；
@@ -485,15 +481,14 @@ public class SysAccountController {
         if (!PasswordUtil.isValidPassword(newPassword)) {
             return Result.badRequest(PASSWORD_POLICY_TIP);
         }
-        //校验原密码：BCrypt 新口令或历史 SHA-512+盐均可，内部常量时间比较
+        //校验原密码：BCrypt，内部常量时间比较
         if (!authServiceCommon.checkPassword(username, oldPassword)) {
             return Result.badRequest("原密码错误！");
         }
-        //仅更新当前登录用户自身的口令，BCrypt 哈希内嵌盐，清空旧盐列并解除"必须改密"
+        //仅更新当前登录用户自身的口令，BCrypt 哈希内嵌盐，并解除"必须改密"
         String password = authServiceCommon.encryptPassword(newPassword);
         UpdateWrapper<SysAccount> updateWrapper = new UpdateWrapper<>();
         updateWrapper.set("password", password)
-                .set("salt", null)
                 .set("pwd_reset_required", CommonConst.NO)
                 .eq("user_name", username);
         sysAccountService.update(updateWrapper);

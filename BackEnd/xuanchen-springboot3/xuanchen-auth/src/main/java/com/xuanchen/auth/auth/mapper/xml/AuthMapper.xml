@@ -42,6 +42,7 @@
             a.mobile,
             a.email,
             a.avatar,
+            COALESCE(NULLIF(a.theme, ''), 'classic') AS theme,
             a.pwd_reset_required AS pwdResetRequired,
             <choose>
               <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">CAST(a.status AS SIGNED) AS status, CAST(a.del_flag AS SIGNED) AS delFlag</when>

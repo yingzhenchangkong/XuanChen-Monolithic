@@ -11,11 +11,15 @@ echarts.use([GaugeChart, LineChart, GridComponent, LegendComponent, TooltipCompo
 
 export { echarts };
 
-/** 亮色管理页文本色 */
-const TEXT_MAIN = 'rgba(0, 0, 0, 0.85)';
-const TEXT_SUB = 'rgba(0, 0, 0, 0.45)';
-const SPLIT_LINE = 'rgba(0, 0, 0, 0.08)';
-const AXIS_LINE = 'rgba(0, 0, 0, 0.15)';
+import { useSettingsStore } from '@/stores';
+import { getChartPalette } from '@/themes';
+
+/**
+ * 图表配色随主题切换：色值统一取自 @/themes 注册表（单一事实源）。
+ * 在 option 构建函数内部调用——消费组件 watch 主题变化后重建 option 即完成联动。
+ * 系列色（CPU 绿黄红等数据色）刻意不随主题，保证语义恒定。
+ */
+const chartPalette = () => getChartPalette(useSettingsStore().themeKey);
 
 /** 按使用率取色：<60 绿、60~79 琥珀、>=80 红 */
 export const usageColor = (value: number): string => {
@@ -27,6 +31,7 @@ export const usageColor = (value: number): string => {
 /** 仪表盘 option（环状进度，指针隐藏，中间显示百分比） */
 export const buildGaugeOption = (value: number): any => {
   const color = usageColor(value);
+  const { textSub, splitLine, axisLine, gaugeTrack } = chartPalette();
   return {
     series: [
       {
@@ -38,7 +43,7 @@ export const buildGaugeOption = (value: number): any => {
         radius: '95%',
         center: ['50%', '58%'],
         progress: { show: true, width: 10, roundCap: true, itemStyle: { color } },
-        axisLine: { roundCap: true, lineStyle: { width: 10, color: [[1, 'rgba(0, 0, 0, 0.06)']] } },
+        axisLine: { roundCap: true, lineStyle: { width: 10, color: [[1, gaugeTrack]] } },
         axisTick: { show: false },
         splitLine: { show: false },
         axisLabel: { show: false },
@@ -74,34 +79,35 @@ const TREND_SERIES = [
 ];
 
 /** 实时趋势折线 option（CPU/内存/JVM 三条线，0~100%） */
-export const buildTrendOption = (points: TrendPoint[]): any => ({
-  tooltip: { trigger: 'axis', valueFormatter: (v: number) => `${v}%` },
-  legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: TEXT_SUB, fontSize: 12 } },
-  grid: { left: 40, right: 16, top: 30, bottom: 24 },
-  xAxis: {
-    type: 'category',
-    boundaryGap: false,
-    data: points.map((p) => p.time),
-    axisLabel: { color: TEXT_SUB, fontSize: 11 },
-    axisLine: { lineStyle: { color: AXIS_LINE } },
-    axisTick: { show: false },
-  },
-  yAxis: {
-    type: 'value',
-    min: 0,
-    max: 100,
-    axisLabel: { color: TEXT_SUB, fontSize: 11, formatter: '{value}%' },
-    splitLine: { lineStyle: { color: SPLIT_LINE } },
-  },
-  series: TREND_SERIES.map((s) => ({
-    name: s.name,
-    type: 'line',
-    smooth: true,
-    showSymbol: false,
-    data: points.map((p) => p[s.key]),
-    lineStyle: { width: 2, color: s.color },
-    itemStyle: { color: s.color },
-  })),
-});
-
-export { TEXT_MAIN };
+export const buildTrendOption = (points: TrendPoint[]): any => {
+  const { textSub, splitLine, axisLine } = chartPalette();
+  return {
+    tooltip: { trigger: 'axis', valueFormatter: (v: number) => `${v}%` },
+    legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: textSub, fontSize: 12 } },
+    grid: { left: 40, right: 16, top: 30, bottom: 24 },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: points.map((p) => p.time),
+      axisLabel: { color: textSub, fontSize: 11 },
+      axisLine: { lineStyle: { color: axisLine } },
+      axisTick: { show: false },
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      max: 100,
+      axisLabel: { color: textSub, fontSize: 11, formatter: '{value}%' },
+      splitLine: { lineStyle: { color: splitLine } },
+    },
+    series: TREND_SERIES.map((s) => ({
+      name: s.name,
+      type: 'line',
+      smooth: true,
+      showSymbol: false,
+      data: points.map((p) => p[s.key]),
+      lineStyle: { width: 2, color: s.color },
+      itemStyle: { color: s.color },
+    })),
+  };
+};

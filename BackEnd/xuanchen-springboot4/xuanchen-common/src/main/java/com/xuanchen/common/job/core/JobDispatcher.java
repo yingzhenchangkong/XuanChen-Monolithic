@@ -52,6 +52,12 @@ public class JobDispatcher {
                 .and(w -> w.isNull("next_run_time").or().le("next_run_time", now))
                 .last("LIMIT " + props.getBatchSize()));
         for (SysJob job : due) {
+            // 镜像模式下扫描器行由镜像行直驱，派发阶段直接跳过（不 CAS / 不写日志 / 不投递）。
+            // 这样防双跑不依赖扫描器行的 enabled，启动校准也无需覆盖运维在页面上的启停。
+            if (props.isBusinessMirror() && props.getMirrorScanCodes() != null
+                    && props.getMirrorScanCodes().contains(job.getJobCode())) {
+                continue;
+            }
             LocalDateTime oldNext = job.getNextRunTime();
             LocalDateTime next = JobNextTime.computeNext(job, now, props.getZone());
             UpdateWrapper<SysJob> uw = new UpdateWrapper<SysJob>().eq("id", job.getId());

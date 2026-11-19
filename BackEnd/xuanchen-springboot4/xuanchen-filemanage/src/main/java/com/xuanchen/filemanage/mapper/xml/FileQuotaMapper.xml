@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.filemanage.mapper.FileQuotaMapper">
+    <!-- 配额用量总览：quotaBytes=-1 表示未单独设置（使用系统默认配额） -->
+    <select id="listQuotaUsage" resultType="java.util.Map">
+        SELECT u.username AS username,
+               COALESCE(q.quota_bytes, -1) AS quotaBytes,
+               COALESCE(f.used_bytes, 0) AS usedBytes
+        FROM (
+            SELECT DISTINCT username FROM file_info WHERE username IS NOT NULL
+            UNION SELECT username FROM file_quota
+        ) u
+        LEFT JOIN file_quota q ON q.username = u.username
+        LEFT JOIN (
+            SELECT username, SUM(file_size) AS used_bytes
+            FROM file_info
+            WHERE del_flag = 0
+            GROUP BY username
+        ) f ON f.username = u.username
+        ORDER BY usedBytes DESC
+    </select>
+</mapper>

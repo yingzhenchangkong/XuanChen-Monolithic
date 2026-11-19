@@ -1,6 +1,6 @@
 import { getAction, postAction, postFormAction } from '@/utils/httpAction';
 import type { Result } from '@/types/api';
-import type { SysJob, SysJobLog } from './job.types';
+import type { SysJob, LogJob } from './job.types';
 
 /** 统一调度管理接口（与后端 SysJobController 对齐） */
 export enum JobApiUrl {
@@ -9,6 +9,7 @@ export enum JobApiUrl {
   EDIT = '/system/job/edit',
   RUN = '/system/job/run',
   RESUME = '/system/job/resume',
+  TOGGLE = '/system/job/toggle',
   LOG_CLEAN = '/system/job/log/clean',
   REPLAY_DEAD = '/system/job/replayDead',
   LOG_STATS = '/system/job/log/stats',
@@ -20,7 +21,7 @@ export const jobListApi = (params: object) =>
 
 /** 执行日志列表 */
 export const jobLogListApi = (params: object) =>
-  getAction<{ records: SysJobLog[]; total: number }>(JobApiUrl.LOG_LIST, params);
+  getAction<{ records: LogJob[]; total: number }>(JobApiUrl.LOG_LIST, params);
 
 /**
  * 编辑：@RequestBody → postAction（JSON）。
@@ -40,6 +41,14 @@ export const resumeJobApi = (jobCode: string) => {
   const form = new FormData();
   form.append('jobCode', jobCode);
   return postFormAction<null>(JobApiUrl.RESUME, form);
+};
+
+/** 启用/停用：@RequestParam jobCode/enabled → FormData（enabled: 1 启用 / 0 停用） */
+export const toggleJobApi = (jobCode: string, enabled: number) => {
+  const form = new FormData();
+  form.append('jobCode', jobCode);
+  form.append('enabled', String(enabled));
+  return postFormAction<null>(JobApiUrl.TOGGLE, form);
 };
 
 /** 清理日志：@RequestParam jobCode/days（可选） → FormData */

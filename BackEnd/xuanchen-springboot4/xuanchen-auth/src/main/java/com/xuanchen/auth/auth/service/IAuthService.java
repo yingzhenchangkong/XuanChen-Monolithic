@@ -218,4 +218,13 @@ public interface IAuthService extends IService<Auth> {
      * @return 匹配条数
      */
     long countAccountByEmail(String email);
+
+    /**
+     * 保存当前账号的界面主题偏好（仅本人，按 JWT 中的用户名定位）
+     *
+     * @param userName 登录名
+     * @param theme    主题 key（classic/ink/inkDark/tech/eyeGreen/purple/warm/warmDark；其它值一律拒绝）
+     * @return 是否更新成功
+     */
+    boolean updateTheme(String userName, String theme);
 }

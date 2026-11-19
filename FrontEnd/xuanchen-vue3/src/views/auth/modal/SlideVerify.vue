@@ -277,14 +277,14 @@ defineExpose({
 }
 
 .slider:hover {
-  border-color: #1677ff;
-  color: #1677ff;
+  border-color: var(--xc-auth-accent-hover);
+  color: var(--xc-auth-accent-hover);
 }
 
 .slider.dragging {
   cursor: grabbing;
-  border-color: #1677ff;
-  color: #1677ff;
+  border-color: var(--xc-auth-accent-active);
+  color: var(--xc-auth-accent-active);
 }
 
 .track-tip {

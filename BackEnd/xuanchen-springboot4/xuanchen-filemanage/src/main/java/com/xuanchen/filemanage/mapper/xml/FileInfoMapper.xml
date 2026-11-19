@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.filemanage.mapper.FileInfoMapper">
+    <!-- 按主键查询（不过滤逻辑删除，供回收站恢复/彻底删除使用） -->
+    <select id="selectByIdIgnoreDeleted" resultType="com.xuanchen.filemanage.entity.FileInfo">
+        SELECT * FROM file_info WHERE id = #{id}
+    </select>
+
+    <!-- 回收站分页（仅逻辑删记录，按删除时间倒序；username 为空时查全部——admin 视角） -->
+    <select id="pageRecycle" resultType="com.xuanchen.filemanage.entity.FileInfo">
+        SELECT * FROM file_info WHERE del_flag = 1
+        <if test="username != null and username != ''">AND username = #{username}</if>
+        <if test="keyword != null and keyword != ''">AND original_name LIKE CONCAT('%', #{keyword}, '%')</if>
+        ORDER BY delete_time DESC
+    </select>
+
+    <!-- 回收站超期记录（定时清理批次，每批最多 200 条） -->
+    <select id="listRecycleExpired" resultType="com.xuanchen.filemanage.entity.FileInfo">
+        SELECT * FROM file_info
+        WHERE del_flag = 1
+          AND delete_time IS NOT NULL
+          AND delete_time &lt; #{deadline}
+        LIMIT 200
+    </select>
+
+    <!-- 物理删除（彻底删除，不受逻辑删影响） -->
+    <delete id="deleteByIdPhysical">
+        DELETE FROM file_info WHERE id = #{id}
+    </delete>
+
+    <!-- 回收站恢复：自定义 SQL 绕过 @TableLogic 追加的 del_flag = 0 -->
+    <update id="restoreById">
+        UPDATE file_info
+        SET del_flag = 0,
+            delete_time = NULL,
+            folder_id = #{folderId},
+            update_time = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <!-- 同一存储对象的其余引用数（含回收站中的记录，任何 del_flag） -->
+    <select id="countReferrer" resultType="long">
+        SELECT COUNT(*) FROM file_info
+        WHERE bucket = #{bucket} AND object_key = #{objectKey} AND id != #{excludeId}
+    </select>
+
+    <!-- 用户有效文件总字节数（配额校验/用量统计） -->
+    <select id="sumUsedBytes" resultType="long">
+        SELECT COALESCE(SUM(file_size), 0)
+        FROM file_info
+        WHERE username = #{username} AND del_flag = 0
+    </select>
+</mapper>

@@ -428,4 +428,22 @@ public class AuthController {
         map.put("captchaToken", captchaToken);
         return Result.success(map);
     }
+
+    /**
+     * 保存当前账号的界面主题偏好（登录用户本人，主题 key 白名单校验在 service 层）
+     */
+    @PostMapping("/auth/theme")
+    public Result<String> saveTheme(@RequestBody java.util.Map<String, String> body,
+                                    HttpServletRequest request) {
+        String token = request.getHeader(AuthConst.XC_ACCESS_TOKEN);
+        String username = JwtUtil.getUsername(token);
+        if (StringUtil.isEmpty(username)) {
+            return Result.error("登录已过期，请重新登录！");
+        }
+        String theme = body == null ? null : body.get("theme");
+        if (!authService.updateTheme(username, theme)) {
+            return Result.error("主题设置失败，请检查主题参数！");
+        }
+        return Result.success("主题已保存！", theme);
+    }
 }

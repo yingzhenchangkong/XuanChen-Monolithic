@@ -1,4 +1,5 @@
 <template>
+  <!-- 水墨主题由 App.vue 根 Provider 按认证路由统一提供（AUTH_THEME），本页不再嵌套 ConfigProvider -->
   <div class="forceChangeContainer">
     <div class="forceChangeBox">
       <a-typography-title :level="3" class="changeTitle">萱晨管理系统</a-typography-title>
@@ -143,7 +144,7 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: center;
   height: 100vh;
-  background-image: url("@/assets/images/bg.png");
+  background-image: url("@/assets/images/bg.webp");
   background-size: 100% 100%;
   background-repeat: no-repeat;
   background-position: center;

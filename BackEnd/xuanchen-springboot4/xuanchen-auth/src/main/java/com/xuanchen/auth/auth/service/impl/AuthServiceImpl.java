@@ -38,6 +38,13 @@ import java.util.regex.Pattern;
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IAuthService {
+
+    /**
+     * 允许保存的主题 key 白名单（须与前端 src/themes/index.ts 的 THEMES 注册表保持一致）
+     */
+    private static final Set<String> ALLOWED_THEMES = Set.of(
+            "classic", "ink", "inkDark", "tech", "eyeGreen", "purple", "warm", "warmDark");
+
     private final AuthMapper authMapper;
     private final IAuthServiceCommon authServiceCommon;
     private final RedisUtil redisUtil;
@@ -339,6 +346,19 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
         return data;
     }
 
+    @Override
+    public boolean updateTheme(String userName, String theme) {
+        if (StringUtil.isEmpty(userName) || StringUtil.isEmpty(theme)) {
+            return false;
+        }
+        if (!ALLOWED_THEMES.contains(theme)) {
+            return false;
+        }
+        com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Auth> uw =
+                new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<>();
+        uw.eq("user_name", userName).set("theme", theme);
+        return update(uw);
+    }
     @Override
     public String encryptPassword(String rawPassword) {
         return authServiceCommon.encryptPassword(rawPassword);

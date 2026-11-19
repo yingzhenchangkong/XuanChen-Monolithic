@@ -3,15 +3,15 @@ package com.xuanchen.masterdata.mdperson.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.masterdata.mdperson.entity.MdPerson;
-import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Update;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 /**
  * Mapper接口-->人员信息
+ *
+ * <p>自定义 SQL 统一放在同包 {@code mapper/xml/MdPersonMapper.xml}。</p>
  *
  * @author XuanChen
  * @date 2026-10-16
@@ -23,7 +23,6 @@ public interface MdPersonMapper extends BaseMapper<MdPerson> {
      *
      * @param personId 人员ID
      */
-    @Update("UPDATE sys_account SET person_id = NULL WHERE person_id = #{personId}")
     void unbindPerson(@Param("personId") String personId);
 
     /**
@@ -31,7 +30,6 @@ public interface MdPersonMapper extends BaseMapper<MdPerson> {
      *
      * @param personId 人员ID
      */
-    @Delete("DELETE FROM md_person_dept WHERE person_id = #{personId}")
     void deleteDeptRelation(@Param("personId") String personId);
 
     /**
@@ -39,7 +37,6 @@ public interface MdPersonMapper extends BaseMapper<MdPerson> {
      *
      * @param personId 人员ID
      */
-    @Delete("DELETE FROM md_person_post WHERE person_id = #{personId}")
     void deletePostRelation(@Param("personId") String personId);
 
     /**

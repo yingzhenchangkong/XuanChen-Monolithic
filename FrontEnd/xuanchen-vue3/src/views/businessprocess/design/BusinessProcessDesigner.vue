@@ -650,8 +650,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   padding: 8px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--xc-bg-container);
+  border-bottom: 1px solid var(--xc-border);
 }
 
 .bpm-designer-title {
@@ -661,7 +661,7 @@ onBeforeUnmount(() => {
 
 .bpm-designer-form-label {
   font-size: 13px;
-  color: #4e5969;
+  color: var(--xc-text-main);
   white-space: nowrap;
 }
 
@@ -691,8 +691,8 @@ onBeforeUnmount(() => {
 
 .bpm-designer-panel {
   width: 320px;
-  background: #fff;
-  border-left: 1px solid #e8e8e8;
+  background: var(--xc-bg-container);
+  border-left: 1px solid var(--xc-border);
   padding: 16px;
   overflow-y: auto;
 }
@@ -701,13 +701,13 @@ onBeforeUnmount(() => {
   margin: 0 0 12px;
   font-size: 14px;
   font-weight: 600;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--xc-border);
   padding-bottom: 8px;
 }
 
 .bpm-panel-empty {
   font-size: 12px;
-  color: #999;
+  color: var(--xc-text-sub);
   line-height: 2;
 }
 
@@ -724,7 +724,7 @@ onBeforeUnmount(() => {
 
 .bpm-panel-hint {
   font-size: 12px;
-  color: #999;
+  color: var(--xc-text-sub);
   margin-top: 4px;
   line-height: 1.6;
 }
@@ -745,14 +745,14 @@ onBeforeUnmount(() => {
 
 /* 后端联动：处理器卡片 */
 .bpm-help-icon {
-  color: #999;
+  color: var(--xc-text-sub);
   font-size: 13px;
   margin-left: 4px;
   cursor: help;
 }
 
 .bpm-help-icon:hover {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .bpm-handler-add {

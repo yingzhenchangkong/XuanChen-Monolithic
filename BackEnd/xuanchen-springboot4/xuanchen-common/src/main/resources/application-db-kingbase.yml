@@ -1,0 +1,25 @@
+# ============================================================
+# 主库：人大金仓 KingbaseES（oracle 兼容模式 / pg 模式，由 XC_DB_KINGBASE_MODE 切换）
+# 激活：XC_DB_PROFILE=kingbase（boot application.yml 的 include 自动拼成 db-kingbase），并同时设置
+#   SPRING_DATASOURCE_URL=jdbc:kingbase8://host:54321/xuanchen
+#   SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
+# 交付包用 -Pdb-kingbase 打 kingbase8 驱动；驱动需先安装到私服（见 pom 注释）。
+# 首次安装执行 Documents/db/kingbase/V1__init.sql 与 Documents/db/kingbase/V1__seed.sql。
+# ============================================================
+xuanchen:
+  db:
+    vendor: kingbase
+    # oracle=Oracle 兼容模式（LISTAGG/MERGE，默认）；pg=PG 模式（STRING_AGG/ON CONFLICT）
+    mode: ${XC_DB_KINGBASE_MODE:oracle}
+    strict: ${XC_DB_STRICT:false}
+    # KingbaseES 是 PG 内核，LIMIT/OFFSET 分页由方言显式指定 POSTGRE_SQL
+    auto-detect-pagination: false
+
+spring:
+  datasource:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:com.kingbase8.Driver}
+    druid:
+      validation-query: SELECT 1
+      # wall 防火墙按 MySQL 语法解析，oracle 兼容模式下会误伤 MERGE
+      filters: stat
+      pool-prepared-statements: false

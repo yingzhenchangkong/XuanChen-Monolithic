@@ -1,4 +1,5 @@
 <template>
+  <!-- 水墨主题由 App.vue 根 Provider 按认证路由统一提供（AUTH_THEME），本弹窗不再嵌套 ConfigProvider -->
   <a-modal v-model:open="open" title="找回密码" :confirm-loading="loading" :width="420" @ok="submitReset"
     okText="重置密码" cancelText="取消" @cancel="handleCancel">
     <a-alert type="info" show-icon style="margin-bottom: 16px;"

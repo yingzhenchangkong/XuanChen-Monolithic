@@ -11,6 +11,7 @@ enum AuthApiUrl {
   PWD_RESET = '/password/reset',
   CAPTCHA_GENERATE = '/captcha/generate',
   CAPTCHA_VERIFY = '/captcha/verify',
+  THEME = '/auth/theme',
 }
 
 /** 滑块生成响应 */
@@ -108,4 +109,11 @@ export const captchaVerify = (
   captchaOffset: number,
 ): Promise<Result<CaptchaVerifyData>> => {
   return postAction<CaptchaVerifyData>(AuthApiUrl.CAPTCHA_VERIFY, { captchaId, captchaOffset });
+}
+
+/**
+ * 保存当前账号的界面主题偏好（需登录；后端按 JWT 定位账号并校验主题 key 白名单）
+ */
+export const saveTheme = (theme: string): Promise<Result<string>> => {
+  return postAction<string>(AuthApiUrl.THEME, { theme });
 }

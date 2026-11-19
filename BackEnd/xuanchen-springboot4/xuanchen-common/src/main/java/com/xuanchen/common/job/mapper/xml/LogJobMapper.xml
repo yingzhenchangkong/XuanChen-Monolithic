@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.common.job.mapper.LogJobMapper">
+    <!-- 执行耗时看板：近 N 天按任务聚合执行次数 / 成功 / 失败（含超时）/ 平均与最大耗时 -->
+    <select id="selectStats" resultType="java.util.Map">
+        SELECT job_code,
+               COUNT(*) AS total,
+               SUM(CASE WHEN CASE WHEN status = 1 THEN 1 ELSE 0 END THEN 1 ELSE 0 END) AS success,
+               SUM(CASE WHEN status IN (2, 3) THEN 1 ELSE 0 END) AS fail,
+               COALESCE(ROUND(AVG(duration_ms)), 0) AS avg_ms,
+               COALESCE(MAX(duration_ms), 0) AS max_ms
+        FROM log_job
+        WHERE create_time &gt;= #{since}
+        GROUP BY job_code
+        ORDER BY total DESC
+    </select>
+</mapper>

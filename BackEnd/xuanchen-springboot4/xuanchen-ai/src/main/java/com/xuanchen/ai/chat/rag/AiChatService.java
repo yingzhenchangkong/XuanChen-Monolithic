@@ -6,7 +6,7 @@ import com.xuanchen.ai.chat.service.IAiMessageService;
 import com.xuanchen.ai.chat.service.IAiSessionService;
 import com.xuanchen.ai.config.AiChatModelRegistry;
 import com.xuanchen.ai.config.AiProperties;
-import com.xuanchen.ai.service.IAiAuditService;
+import com.xuanchen.ai.service.ILogAiService;
 import com.xuanchen.ai.service.IAiQuotaService;
 import com.xuanchen.ai.kb.rag.AiSearchService;
 import com.xuanchen.ai.kb.service.IAiKbService;
@@ -54,7 +54,7 @@ public class AiChatService {
     private final IAiMessageService messageService;
     private final AiProperties aiProperties;
     private final IAiQuotaService quotaService;
-    private final IAiAuditService auditService;
+    private final ILogAiService auditService;
 
     public AiChatService(AiChatModelRegistry modelRegistry,
                          AiSearchService aiSearchService,
@@ -63,7 +63,7 @@ public class AiChatService {
                          IAiMessageService messageService,
                          AiProperties aiProperties,
                          IAiQuotaService quotaService,
-                         IAiAuditService auditService) {
+                         ILogAiService auditService) {
         this.modelRegistry = modelRegistry;
         this.aiSearchService = aiSearchService;
         this.kbService = kbService;

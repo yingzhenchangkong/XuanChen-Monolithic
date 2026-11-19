@@ -3,20 +3,6 @@
 -- 说明：主键为应用层雪花 ID（varchar(32)），不使用自增/序列；
 --       时间由应用层写入；json/长文本统一映射为长文本类型。
 
-CREATE TABLE `ai_audit_log` (
-  `id` varchar(32) NOT NULL COMMENT '主键',
-  `username` varchar(64) NULL DEFAULT NULL COMMENT '操作人',
-  `action` varchar(32) NULL DEFAULT NULL COMMENT '动作：chat/doc_upload/doc_text/doc_import/doc_parse/doc_reparse/doc_delete/feedback',
-  `module` varchar(32) NULL DEFAULT NULL COMMENT '模块：ai-chat/ai-kb',
-  `biz_id` varchar(32) NULL DEFAULT NULL COMMENT '业务id：sessionId/docId',
-  `detail` varchar(500) NULL DEFAULT NULL COMMENT '详情（问题/文件名等，已截断）',
-  `ip` varchar(64) NULL DEFAULT NULL COMMENT '客户端IP',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI操作审计日志';
-CREATE INDEX idx_ai_audit_user ON `ai_audit_log` (`username`);
-CREATE INDEX idx_ai_audit_action ON `ai_audit_log` (`action`);
-
 CREATE TABLE `ai_document` (
   `id` varchar(32) NOT NULL COMMENT '主键',
   `kb_id` varchar(32) NOT NULL COMMENT '所属知识库id',
@@ -91,81 +77,6 @@ CREATE TABLE `ai_session` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI问答会话';
 CREATE INDEX idx_ai_session_user ON `ai_session` (`user_name`);
 
-CREATE TABLE `api_info` (
-  `id` varchar(32) NOT NULL COMMENT '雪花ID',
-  `api_code` varchar(64) NOT NULL COMMENT '接口编码（访问路径 /open/api/{api_code}）',
-  `api_name` varchar(100) NOT NULL COMMENT '接口名称',
-  `api_key` varchar(64) NULL DEFAULT NULL COMMENT '访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）',
-  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '状态（0草稿，1已发布，2已停用）',
-  `steps` longtext NULL COMMENT '步骤链配置JSON（数组：sql/http/map/save 四类步骤）',
-  `remark` varchar(255) NULL DEFAULT NULL COMMENT '备注',
-  `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
-  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-  `cache_ttl` int NULL DEFAULT 0 COMMENT '结果缓存秒数（0=不缓存，仅对外分发路径生效）',
-  `alert_users` varchar(500) NULL DEFAULT NULL COMMENT '失败告警用户（登录名，逗号分隔，空=不推送）',
-  `response_schema` longtext NULL COMMENT '响应契约（JSON Schema 子集，非空则调用返回硬校验）',
-  `mask_fields` varchar(500) NULL DEFAULT NULL COMMENT '敏感字段脱敏路径（逗号分隔，支持点路径与数组穿透）',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 接口定义';
-CREATE UNIQUE INDEX uk_api_code ON `api_info` (`api_code`);
-
-CREATE TABLE `api_data` (
-  `id` varchar(32) NOT NULL COMMENT '雪花ID',
-  `api_code` varchar(64) NOT NULL COMMENT '来源接口编码',
-  `data` longtext NULL COMMENT '采集数据JSON',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '采集时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 采集数据';
-CREATE INDEX idx_open_data_code_time ON `api_data` (`api_code`, `create_time`);
-
-CREATE TABLE `api_schedule` (
-  `id` varchar(32) NOT NULL COMMENT '雪花ID',
-  `api_code` varchar(64) NOT NULL COMMENT '接口编码',
-  `cron` varchar(50) NOT NULL COMMENT 'cron 表达式（Spring 6 位格式）',
-  `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '是否启用（0停用，1启用）',
-  `last_run_time` datetime NULL DEFAULT NULL COMMENT '上次执行时间',
-  `next_run_time` datetime NULL DEFAULT NULL COMMENT '下次执行时间（到点即被调度器扫描执行）',
-  `remark` varchar(255) NULL DEFAULT NULL COMMENT '备注',
-  `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
-  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 定时采集配置';
-CREATE INDEX idx_open_sched_next ON `api_schedule` (`enabled`, `next_run_time`);
-CREATE INDEX idx_open_sched_code ON `api_schedule` (`api_code`);
-
-CREATE TABLE `api_consumer` (
-  `id` varchar(32) NOT NULL COMMENT '雪花ID',
-  `app_key` varchar(64) NOT NULL COMMENT '应用Key（公开标识）',
-  `app_secret` varchar(128) NOT NULL COMMENT '应用密钥（用于 HMAC 签名，仅创建/重置时返回一次）',
-  `app_name` varchar(100) NOT NULL COMMENT '应用名称',
-  `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '状态（0停用，1启用）',
-  `rate_limit` int NULL DEFAULT 60 COMMENT '每分钟最大调用次数（0=不限）',
-  `remark` varchar(255) NULL DEFAULT NULL COMMENT '备注',
-  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 开放接入方';
-CREATE UNIQUE INDEX uk_consumer_app_key ON `api_consumer` (`app_key`);
-
-CREATE TABLE `api_grant` (
-  `id` varchar(32) NOT NULL COMMENT '雪花ID',
-  `app_key` varchar(64) NOT NULL COMMENT '应用Key',
-  `api_code` varchar(64) NOT NULL COMMENT '接口编码',
-  `expire_time` datetime NULL DEFAULT NULL COMMENT '过期时间（空=永久）',
-  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 接入方授权';
-CREATE UNIQUE INDEX uk_grant_key_code ON `api_grant` (`app_key`, `api_code`);
-
 CREATE TABLE `api_collect` (
   `id` varchar(32) NOT NULL COMMENT '雪花ID',
   `name` varchar(100) NOT NULL COMMENT '任务名称',
@@ -198,6 +109,63 @@ CREATE TABLE `api_collect` (
 CREATE INDEX idx_api_collect_next ON `api_collect` (`enabled`, `next_run_time`);
 CREATE INDEX idx_api_collect_code ON `api_collect` (`api_code`);
 
+CREATE TABLE `api_consumer` (
+  `id` varchar(32) NOT NULL COMMENT '雪花ID',
+  `app_key` varchar(64) NOT NULL COMMENT '应用Key（公开标识）',
+  `app_secret` varchar(128) NOT NULL COMMENT '应用密钥（用于 HMAC 签名，仅创建/重置时返回一次）',
+  `app_name` varchar(100) NOT NULL COMMENT '应用名称',
+  `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '状态（0停用，1启用）',
+  `rate_limit` int NULL DEFAULT 60 COMMENT '每分钟最大调用次数（0=不限）',
+  `remark` varchar(255) NULL DEFAULT NULL COMMENT '备注',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 开放接入方';
+CREATE UNIQUE INDEX uk_consumer_app_key ON `api_consumer` (`app_key`);
+
+CREATE TABLE `api_data` (
+  `id` varchar(32) NOT NULL COMMENT '雪花ID',
+  `api_code` varchar(64) NOT NULL COMMENT '来源接口编码',
+  `data` longtext NULL COMMENT '采集数据JSON',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '采集时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 采集数据';
+CREATE INDEX idx_open_data_code_time ON `api_data` (`api_code`, `create_time`);
+
+CREATE TABLE `api_grant` (
+  `id` varchar(32) NOT NULL COMMENT '雪花ID',
+  `app_key` varchar(64) NOT NULL COMMENT '应用Key',
+  `api_code` varchar(64) NOT NULL COMMENT '接口编码',
+  `expire_time` datetime NULL DEFAULT NULL COMMENT '过期时间（空=永久）',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 接入方授权';
+CREATE UNIQUE INDEX uk_grant_key_code ON `api_grant` (`app_key`, `api_code`);
+
+CREATE TABLE `api_info` (
+  `id` varchar(32) NOT NULL COMMENT '雪花ID',
+  `api_code` varchar(64) NOT NULL COMMENT '接口编码（访问路径 /open/api/{api_code}）',
+  `api_name` varchar(100) NOT NULL COMMENT '接口名称',
+  `api_key` varchar(64) NULL DEFAULT NULL COMMENT '访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）',
+  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '状态（0草稿，1已发布，2已停用）',
+  `steps` longtext NULL COMMENT '步骤链配置JSON（数组：sql/http/map/save 四类步骤）',
+  `remark` varchar(255) NULL DEFAULT NULL COMMENT '备注',
+  `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  `cache_ttl` int NULL DEFAULT 0 COMMENT '结果缓存秒数（0=不缓存，仅对外分发路径生效）',
+  `alert_users` varchar(500) NULL DEFAULT NULL COMMENT '失败告警用户（登录名，逗号分隔，空=不推送）',
+  `response_schema` longtext NULL COMMENT '响应契约（JSON Schema 子集，非空则调用返回硬校验）',
+  `mask_fields` varchar(500) NULL DEFAULT NULL COMMENT '敏感字段脱敏路径（逗号分隔，支持点路径与数组穿透）',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 接口定义';
+CREATE UNIQUE INDEX uk_api_code ON `api_info` (`api_code`);
+
 CREATE TABLE `api_point` (
   `id` varchar(32) NOT NULL COMMENT '雪花ID',
   `task_id` varchar(32) NOT NULL COMMENT '所属采集任务（api_collect.id）',
@@ -220,6 +188,24 @@ CREATE TABLE `api_point` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 工业采集位号';
 CREATE UNIQUE INDEX uk_point_task_code ON `api_point` (`task_id`, `point_code`);
 CREATE INDEX idx_point_task ON `api_point` (`task_id`);
+
+CREATE TABLE `api_schedule` (
+  `id` varchar(32) NOT NULL COMMENT '雪花ID',
+  `api_code` varchar(64) NOT NULL COMMENT '接口编码',
+  `cron` varchar(50) NOT NULL COMMENT 'cron 表达式（Spring 6 位格式）',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '是否启用（0停用，1启用）',
+  `last_run_time` datetime NULL DEFAULT NULL COMMENT '上次执行时间',
+  `next_run_time` datetime NULL DEFAULT NULL COMMENT '下次执行时间（到点即被调度器扫描执行）',
+  `remark` varchar(255) NULL DEFAULT NULL COMMENT '备注',
+  `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 定时采集配置';
+CREATE INDEX idx_open_sched_next ON `api_schedule` (`enabled`, `next_run_time`);
+CREATE INDEX idx_open_sched_code ON `api_schedule` (`api_code`);
 
 CREATE TABLE `api_version` (
   `id` varchar(32) NOT NULL COMMENT '雪花ID',
@@ -601,6 +587,20 @@ CREATE TABLE `gen_table_sub` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '代码生成 子表配置';
 CREATE INDEX idx_table_id ON `gen_table_sub` (`table_id`);
 
+CREATE TABLE `log_ai` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `username` varchar(64) NULL DEFAULT NULL COMMENT '操作人',
+  `action` varchar(32) NULL DEFAULT NULL COMMENT '动作：chat/doc_upload/doc_text/doc_import/doc_parse/doc_reparse/doc_delete/feedback',
+  `module` varchar(32) NULL DEFAULT NULL COMMENT '模块：ai-chat/ai-kb',
+  `biz_id` varchar(32) NULL DEFAULT NULL COMMENT '业务id：sessionId/docId',
+  `detail` varchar(500) NULL DEFAULT NULL COMMENT '详情（问题/文件名等，已截断）',
+  `ip` varchar(64) NULL DEFAULT NULL COMMENT '客户端IP',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日志 AI';
+CREATE INDEX idx_log_ai_user ON `log_ai` (`username`);
+CREATE INDEX idx_log_ai_action ON `log_ai` (`action`);
+
 CREATE TABLE `log_api` (
   `id` varchar(32) NOT NULL COMMENT '雪花ID',
   `api_code` varchar(64) NOT NULL COMMENT '接口编码',
@@ -633,7 +633,7 @@ CREATE TABLE `log_bpm_node` (
   `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
   `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '流程节点后端处理器执行日志';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日志 流程节点处理器执行';
 CREATE UNIQUE INDEX uk_log_bpm_node ON `log_bpm_node` (`instance_id`, `node_key`, `handler_code`, `phase`, `enter_round`);
 CREATE INDEX idx_log_bpm_node_status ON `log_bpm_node` (`status`);
 
@@ -655,6 +655,24 @@ CREATE TABLE `log_generator` (
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日志 代码生成';
 CREATE INDEX idx_table_id ON `log_generator` (`table_id`);
+
+CREATE TABLE `log_job` (
+  `id` varchar(32) NOT NULL,
+  `job_id` varchar(32) NOT NULL,
+  `job_code` varchar(64) NOT NULL,
+  `instance_id` varchar(64) NOT NULL COMMENT '执行实例标识（IP:port:uuid）',
+  `trigger_type` tinyint(1) NOT NULL COMMENT '1定时 2手动 3重试',
+  `retry_times` int NOT NULL DEFAULT 0,
+  `start_time` datetime NOT NULL,
+  `end_time` datetime NULL DEFAULT NULL,
+  `duration_ms` bigint NULL DEFAULT NULL,
+  `status` tinyint(1) NOT NULL COMMENT '0运行中 1成功 2失败 3超时 4跳过(未抢到锁)',
+  `error_msg` longtext NULL COMMENT '错误摘要 + 堆栈（截断 2000 字）',
+  `create_time` datetime NULL DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日志 统一任务调度';
+CREATE INDEX idx_log_job_time ON `log_job` (`job_code`, `start_time`);
+CREATE INDEX idx_log_job_status ON `log_job` (`status`, `start_time`);
 
 CREATE TABLE `log_login` (
   `id` varchar(32) NOT NULL COMMENT '主键',
@@ -861,13 +879,13 @@ CREATE TABLE `sys_account` (
   `password` varchar(128) NOT NULL COMMENT '密码',
   `pwd_reset_required` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否要求下次登录修改密码（1是0否）',
   `status` tinyint(1) NULL DEFAULT NULL COMMENT '账号状态（1正常2冻结）',
-  `salt` varchar(8) NULL DEFAULT NULL COMMENT '盐值（sb3用）',
   `order_no` int NULL DEFAULT NULL COMMENT '排序码',
   `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
   `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
   `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
   `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
   `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  `theme` varchar(32) NULL DEFAULT NULL COMMENT '界面主题偏好（classic/ink/inkDark/tech，空值按 classic 处理）',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户账号表';
 
@@ -939,6 +957,43 @@ CREATE TABLE `sys_dict_item` (
   `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '字典明细表';
+
+CREATE TABLE `sys_job` (
+  `id` varchar(32) NOT NULL COMMENT '雪花ID',
+  `job_code` varchar(64) NOT NULL COMMENT '任务编码（唯一，如 fileClean / noticePublish）',
+  `job_name` varchar(100) NOT NULL COMMENT '任务名称',
+  `job_group` varchar(32) NOT NULL DEFAULT 'system' COMMENT '分组：system/business/file/api/cache',
+  `job_type` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1系统运维任务 2业务配置任务',
+  `handler` varchar(128) NOT NULL COMMENT 'JobHandler SPI code，或 Spring bean 名',
+  `params` varchar(1000) NULL DEFAULT NULL COMMENT '任务参数 JSON（如 {\"taskId\":\"...\"}）',
+  `cron` varchar(50) NULL DEFAULT NULL COMMENT 'Spring 6 位 cron；与 fixed_delay_ms 二选一',
+  `fixed_delay_ms` bigint NULL DEFAULT NULL COMMENT '固定间隔（毫秒）；cron 为空时生效',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '0停用 1启用',
+  `allow_concurrent` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否允许同任务并发（默认否）',
+  `lock_ttl_seconds` int NOT NULL DEFAULT 300 COMMENT '分布式锁 TTL',
+  `timeout_seconds` int NOT NULL DEFAULT 300 COMMENT '单次执行超时',
+  `retry_max` int NOT NULL DEFAULT 3 COMMENT '连续失败重试上限',
+  `retry_backoff_seconds` int NOT NULL DEFAULT 60 COMMENT '退避基数（指数，上限 1h）',
+  `misfire_policy` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1立即补跑 2跳过本次 3按最后时间顺延',
+  `next_run_time` datetime NULL DEFAULT NULL COMMENT '下次执行时间（NULL=尽快）',
+  `last_run_time` datetime NULL DEFAULT NULL,
+  `last_status` tinyint(1) NULL DEFAULT NULL COMMENT '1成功 2失败 3超时 4跳过',
+  `last_duration_ms` bigint NULL DEFAULT NULL,
+  `last_error` varchar(500) NULL DEFAULT NULL,
+  `fail_count` int NOT NULL DEFAULT 0,
+  `dead_flag` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1死信（调度跳过，需手动恢复）',
+  `dead_time` datetime NULL DEFAULT NULL,
+  `owner` varchar(64) NULL DEFAULT NULL COMMENT '负责人（告警接收人）',
+  `remark` varchar(255) NULL DEFAULT NULL,
+  `del_flag` tinyint(1) NULL DEFAULT 0,
+  `create_by` varchar(32) NULL DEFAULT NULL,
+  `create_time` datetime NULL DEFAULT NULL,
+  `update_by` varchar(32) NULL DEFAULT NULL,
+  `update_time` datetime NULL DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '统一任务调度';
+CREATE UNIQUE INDEX uk_sys_job_code ON `sys_job` (`job_code`);
+CREATE INDEX idx_sys_job_next ON `sys_job` (`enabled`, `dead_flag`, `next_run_time`);
 
 CREATE TABLE `sys_menu` (
   `id` varchar(32) NOT NULL COMMENT '菜单ID',
@@ -1093,58 +1148,3 @@ CREATE TABLE `vis_screen` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '数据大屏';
 CREATE INDEX idx_vis_screen_code ON `vis_screen` (`screen_code`);
 CREATE INDEX idx_vis_screen_status ON `vis_screen` (`status`);
-
-CREATE TABLE `sys_job` (
-  `id` varchar(32) NOT NULL COMMENT '雪花ID',
-  `job_code` varchar(64) NOT NULL COMMENT '任务编码（唯一，如 fileClean / noticePublish）',
-  `job_name` varchar(100) NOT NULL COMMENT '任务名称',
-  `job_group` varchar(32) NOT NULL DEFAULT 'system' COMMENT '分组：system/business/file/api/cache',
-  `job_type` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1系统运维任务 2业务配置任务',
-  `handler` varchar(128) NOT NULL COMMENT 'JobHandler SPI code，或 Spring bean 名',
-  `params` varchar(1000) NULL DEFAULT NULL COMMENT '任务参数 JSON（如 {"taskId":"..."}）',
-  `cron` varchar(50) NULL DEFAULT NULL COMMENT 'Spring 6 位 cron；与 fixed_delay_ms 二选一',
-  `fixed_delay_ms` bigint NULL DEFAULT NULL COMMENT '固定间隔（毫秒）；cron 为空时生效',
-  `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '0停用 1启用',
-  `allow_concurrent` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否允许同任务并发（默认否）',
-  `lock_ttl_seconds` int NOT NULL DEFAULT 300 COMMENT '分布式锁 TTL',
-  `timeout_seconds` int NOT NULL DEFAULT 300 COMMENT '单次执行超时',
-  `retry_max` int NOT NULL DEFAULT 3 COMMENT '连续失败重试上限',
-  `retry_backoff_seconds` int NOT NULL DEFAULT 60 COMMENT '退避基数（指数，上限 1h）',
-  `misfire_policy` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1立即补跑 2跳过本次 3按最后时间顺延',
-  `next_run_time` datetime NULL DEFAULT NULL COMMENT '下次执行时间（NULL=尽快）',
-  `last_run_time` datetime NULL DEFAULT NULL,
-  `last_status` tinyint(1) NULL DEFAULT NULL COMMENT '1成功 2失败 3超时 4跳过',
-  `last_duration_ms` bigint NULL DEFAULT NULL,
-  `last_error` varchar(500) NULL DEFAULT NULL,
-  `fail_count` int NOT NULL DEFAULT 0,
-  `dead_flag` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1死信（调度跳过，需手动恢复）',
-  `dead_time` datetime NULL DEFAULT NULL,
-  `owner` varchar(64) NULL DEFAULT NULL COMMENT '负责人（告警接收人）',
-  `remark` varchar(255) NULL DEFAULT NULL,
-  `del_flag` tinyint(1) NULL DEFAULT 0,
-  `create_by` varchar(32) NULL DEFAULT NULL,
-  `create_time` datetime NULL DEFAULT NULL,
-  `update_by` varchar(32) NULL DEFAULT NULL,
-  `update_time` datetime NULL DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '统一任务调度定义';
-CREATE UNIQUE INDEX uk_sys_job_code ON `sys_job` (`job_code`);
-CREATE INDEX idx_sys_job_next ON `sys_job` (`enabled`, `dead_flag`, `next_run_time`);
-
-CREATE TABLE `sys_job_log` (
-  `id` varchar(32) NOT NULL,
-  `job_id` varchar(32) NOT NULL,
-  `job_code` varchar(64) NOT NULL,
-  `instance_id` varchar(64) NOT NULL COMMENT '执行实例标识（IP:port:uuid）',
-  `trigger_type` tinyint(1) NOT NULL COMMENT '1定时 2手动 3重试',
-  `retry_times` int NOT NULL DEFAULT 0,
-  `start_time` datetime NOT NULL,
-  `end_time` datetime NULL DEFAULT NULL,
-  `duration_ms` bigint NULL DEFAULT NULL,
-  `status` tinyint(1) NOT NULL COMMENT '0运行中 1成功 2失败 3超时 4跳过(未抢到锁)',
-  `error_msg` longtext NULL COMMENT '错误摘要 + 堆栈（截断 2000 字）',
-  `create_time` datetime NULL DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '统一任务执行日志';
-CREATE INDEX idx_sys_job_log_time ON `sys_job_log` (`job_code`, `start_time`);
-CREATE INDEX idx_sys_job_log_status ON `sys_job_log` (`status`, `start_time`);

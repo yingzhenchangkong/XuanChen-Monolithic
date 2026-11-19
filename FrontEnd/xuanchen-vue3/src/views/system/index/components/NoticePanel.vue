@@ -2,11 +2,11 @@
   <a-card :bordered="false">
     <template #title>
       <div class="panel-head">
-        <span class="panel-icon" style="color: #1677ff; background-color: #e6f1fb;">
+        <span class="panel-icon" style="color: var(--xc-primary); background-color: var(--xc-primary-bg);">
           <BellOutlined />
         </span>
         <span class="panel-name">未读公告</span>
-        <span class="panel-count" style="color: #1677ff;">{{ count ?? 0 }}</span>
+        <span class="panel-count" style="color: var(--xc-primary);">{{ count ?? 0 }}</span>
       </div>
     </template>
     <template #extra>
@@ -157,7 +157,7 @@ const handleSetRead = async (notice: DashboardNotice) => {
   gap: 8px;
   /* 与待办 / 审批 / 报表等面板的列表项保持同一节奏，避免行内条目错位 */
   padding: 7px 0;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid var(--xc-border);
 
   &:last-child {
     border-bottom: none;
@@ -184,13 +184,13 @@ const handleSetRead = async (notice: DashboardNotice) => {
   transition: color 0.2s;
 
   &:hover {
-    color: #1677ff;
+    color: var(--xc-primary);
   }
 }
 
 .notice-time {
   margin-top: 2px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
   font-size: 12px;
 }
 </style>

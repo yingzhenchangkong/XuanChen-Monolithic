@@ -11,7 +11,7 @@ import com.xuanchen.ai.kb.entity.AiKb;
 import com.xuanchen.ai.kb.rag.AiIngestService;
 import com.xuanchen.ai.kb.service.IAiDocumentService;
 import com.xuanchen.ai.kb.service.IAiKbService;
-import com.xuanchen.ai.service.IAiAuditService;
+import com.xuanchen.ai.service.ILogAiService;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.filemanage.entity.FileInfo;
@@ -93,7 +93,7 @@ public class AiDocumentController {
     @Autowired
     private IAuthServiceCommon authServiceCommon;
     @Autowired
-    private IAiAuditService auditService;
+    private ILogAiService auditService;
 
     /**
      * 分页查询知识库下的文档

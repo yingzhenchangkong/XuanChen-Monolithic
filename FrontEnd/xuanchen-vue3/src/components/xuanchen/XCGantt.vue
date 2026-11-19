@@ -1,10 +1,9 @@
 <template>
-  <div ref="container" class="xc-gantt" :class="{ 'xc-gantt--dark': theme === 'dark' }"
-    :style="{ height: `${height}px` }"></div>
+  <div ref="container" class="xc-gantt" :style="{ height: `${height}px` }"></div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { gantt } from 'dhtmlx-gantt';
 import 'dhtmlx-gantt/codebase/dhtmlxgantt.css';
@@ -48,6 +47,21 @@ const container = ref<HTMLElement | null>(null);
 const eventIds: string[] = [];
 let inited = false;
 let currentScale: GanttScale = 'day';
+
+/**
+ * dhtmlx v10 内置暗色皮肤挂在 :root[data-gantt-theme=dark]（官方变量集覆盖 189 个令牌），
+ * 必须在 <html> 上开关属性；卸载时移除避免残留影响其他页面。
+ * 容器上的局部变量覆盖（见样式）让底色/文字/边框贴合应用主题的 antd 桥接变量。
+ */
+const applyRootTheme = () => {
+  if (props.theme === 'dark') document.documentElement.dataset.ganttTheme = 'dark';
+  else delete document.documentElement.dataset.ganttTheme;
+};
+
+watch(() => props.theme, () => {
+  applyRootTheme();
+  if (inited) gantt.render();
+});
 
 function toGanttTask(t: GanttTaskData) {
   const isMilestone = t.taskType === 2;
@@ -236,8 +250,12 @@ defineExpose({
   focusTask, getSelectedId, unselectTask, showDateAt, updateTaskProgress,
 });
 
-onMounted(initGantt);
+onMounted(() => {
+  applyRootTheme();
+  initGantt();
+});
 onBeforeUnmount(() => {
+  delete document.documentElement.dataset.ganttTheme;
   eventIds.forEach((id) => gantt.detachEvent(id));
   eventIds.length = 0;
   if (inited) gantt.clearAll();
@@ -246,6 +264,24 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 局部覆盖 dhtmlx 皮肤变量：明色下与官方默认值一致，暗色（html[data-gantt-theme=dark]）下
+   由官方暗色变量集兜底、再被这里的 antd 桥接变量接管，让甘特贴合墨夜/科技/暖夜的底色。
+   注意 dhtmlx 原版并未定义 container-background / grid-body-background 等变量
+   （靠透明露出外层背景），这里显式补全让渲染路径确定 */
+.xc-gantt {
+  --dhx-gantt-container-background: var(--ant-color-bg-container, #fff);
+  --dhx-gantt-container-color: var(--ant-color-text, rgba(0, 0, 0, .88));
+  --dhx-gantt-grid-body-background: transparent;
+  --dhx-gantt-scale-background: var(--ant-color-bg-layout, #f5f5f5);
+  --dhx-gantt-base-colors-background: var(--ant-color-bg-container, #fff);
+  --dhx-gantt-base-colors-text-base: var(--ant-color-text, rgba(0, 0, 0, .88));
+  --dhx-gantt-base-colors-text-light: var(--ant-color-text-secondary, rgba(0, 0, 0, .45));
+  --dhx-gantt-base-colors-border: var(--ant-color-border, #d9d9d9);
+  --dhx-gantt-base-colors-border-light: var(--ant-color-border-secondary, #f0f0f0);
+  --dhx-gantt-base-colors-select: var(--xc-primary-bg, #eff3ff);
+  --dhx-gantt-base-colors-hover-color: var(--ant-color-fill-tertiary, rgba(0, 0, 0, .06));
+}
+
 .xc-gantt {
   width: 100%;
   background: var(--ant-color-bg-container, #fff);
@@ -254,21 +290,19 @@ onBeforeUnmount(() => {
 .xc-gantt :deep(.gantt_container) {
   border-color: var(--ant-color-border-secondary, #f0f0f0);
   font-family: inherit;
+  background: transparent;
+}
+
+/* dhtmlx 原版此处硬编码浅灰边框，暗色下刺眼 */
+.xc-gantt :deep(.gantt_grid),
+.xc-gantt :deep(.gantt_task_scale),
+.xc-gantt :deep(.gantt_grid_scale) {
+  border-color: var(--ant-color-border-secondary, #e2e3e4) !important;
 }
 
 .xc-gantt :deep(.gantt_grid_scale),
 .xc-gantt :deep(.gantt_task_scale) {
   color: var(--ant-color-text-primary, rgba(0, 0, 0, .88));
   background: var(--ant-color-bg-layout, #f5f5f5);
-}
-
-.xc-gantt--dark {
-  --dhx-gantt-base-colors-background: #1f1f1f;
-  --dhx-gantt-base-colors-font: #e6e6e6;
-  --dhx-gantt-base-colors-border: #3a3a3a;
-  --dhx-gantt-grid-color: #1f1f1f;
-  --dhx-gantt-task-color: #1f1f1f;
-  background: #1f1f1f;
-  color: #e6e6e6;
 }
 </style>

@@ -1,18 +1,37 @@
 <template>
   <div class="my-file-page">
-    <!-- 左侧：文件夹树（三期） -->
-    <a-card size="small" class="folder-panel" title="文件夹">
-      <template #extra>
-        <a-tooltip title="新建文件夹">
-          <a @click="openCreateFolder(0)"><PlusOutlined /></a>
-        </a-tooltip>
+    <!-- 左侧：文件夹树（可整体收起/展开，给右侧文件列表腾出空间） -->
+    <a-card size="small" class="folder-panel" :class="{ 'folder-panel-collapsed': folderCollapsed }">
+      <template #title>
+        <span v-if="!folderCollapsed">文件夹</span>
       </template>
-      <a-spin :spinning="folderLoading">
+      <template #extra>
+        <span class="folder-panel-tools">
+          <template v-if="!folderCollapsed">
+            <a-tooltip title="新建文件夹">
+              <a class="folder-tool" @click="openCreateFolder(0)"><PlusOutlined /></a>
+            </a-tooltip>
+          </template>
+          <a-tooltip :title="folderCollapsed ? '展开文件夹栏' : '收起文件夹栏'">
+            <a class="folder-tool" @click="folderCollapsed = !folderCollapsed">
+              <MenuUnfoldOutlined v-if="folderCollapsed" />
+              <MenuFoldOutlined v-else />
+            </a>
+          </a-tooltip>
+        </span>
+      </template>
+      <template v-if="!folderCollapsed">
+        <a-spin :spinning="folderLoading">
         <a-tree v-if="folderTreeData.length" :tree-data="folderTreeData" block-node
           :selected-keys="selectedFolderKeys" :expanded-keys="expandedKeys"
           @select="onSelectFolder" @expand="onExpandTree">
           <template #title="{ key, title }">
-            <span class="folder-title">
+            <span class="folder-title" :class="{ 'tree-drop-active': treeDropKey === String(key) }"
+              @dragenter="onTreeDragEnter($event, String(key))" @dragover="onTreeDragOver($event)"
+              @dragleave="onTreeDragLeave($event, String(key))"
+              @drop="onTreeDrop($event, String(key), String(title))">
+              <component :is="expandedKeys.includes(String(key)) ? FolderOpenOutlined : FolderOutlined"
+                class="folder-icon" />
               <span class="folder-name" :title="String(title)">{{ title }}</span>
               <span v-if="key !== '0'" class="folder-ops" @click.stop>
                 <a-tooltip title="重命名">
@@ -28,25 +47,36 @@
             </span>
           </template>
         </a-tree>
-      </a-spin>
+        </a-spin>
+        <div class="tree-drop-hint">提示：文件可直接拖到左侧文件夹上传</div>
+      </template>
+      <div v-else class="folder-collapsed-label" @click="folderCollapsed = false">文件夹</div>
     </a-card>
 
     <!-- 右侧：文件列表 -->
     <div class="list-panel">
+      <!-- 常驻位置条：让“上传到哪”始终可见，不必等拖起来才提示 -->
+      <div class="folder-location">
+        <FolderOpenOutlined class="location-icon" />
+        <span class="location-label">当前位置</span>
+        <template v-for="(name, index) in folderPathNames" :key="index">
+          <span class="location-sep">/</span>
+          <span class="location-name" :class="{ 'location-current': index === folderPathNames.length - 1 }">{{ name }}</span>
+        </template>
+      </div>
+      <!-- 整行拖拽上传区：点击选文件 / 拖入上传到当前文件夹；列表区域不再接收拖放 -->
+      <div class="upload-drop-wrapper" @dragenter="onDragEnter" @dragover="onDragOver" @dragleave="onDragLeave"
+        @drop="onDrop">
+        <a-upload :show-upload-list="false" :before-upload="handleBeforeUpload" :custom-request="handleUpload"
+          :disabled="uploading">
+          <div class="upload-drop-zone" :class="{ 'drop-zone-active': dragActive }">
+            <UploadOutlined class="drop-zone-icon" />
+            <span>点击选择文件，或直接把文件拖到这里上传</span>
+          </div>
+        </a-upload>
+      </div>
       <XCListPage ref="listRef" :url="url" :columns="columns" :query-form-items="queryFormItems"
         :query-params="queryParams" :selection="false" export-title="我的文件">
-        <!-- 工具栏：通用文件上传按钮（分片上传：init → 分片 → complete，秒传/断点续传内含） -->
-        <template #toolbar-prepend>
-          <a-upload :show-upload-list="false" :before-upload="handleBeforeUpload" :custom-request="handleUpload"
-            :disabled="uploading">
-            <a-button type="primary" :loading="uploading">
-              <template #icon>
-                <UploadOutlined />
-              </template>{{ uploading ? '上传中…' : '上传文件' }}
-            </a-button>
-          </a-upload>
-        </template>
-
         <!-- 类型/大小/存储列 -->
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'ext'">
@@ -91,9 +121,9 @@
     </div>
   </div>
 
-  <!-- 上传进度（大文件分片上传） -->
+  <!-- 上传进度（大文件分片上传；多文件拖入时串行排队） -->
   <a-modal :open="uploading" :closable="false" :mask-closable="false" :keyboard="false" :footer="null"
-    :width="420" title="正在上传">
+    :width="420" :title="uploadTotal > 1 ? `正在上传（${uploadCurrent}/${uploadTotal}）` : '正在上传'">
     <div class="upload-file-name">{{ uploadFileName }}</div>
     <a-progress :percent="uploadPercent" status="active" />
     <div class="upload-hint">支持秒传与断点续传，请保持页面开启</div>
@@ -136,6 +166,9 @@
         </div>
         <XCCadViewer v-else-if="previewKind === 'cad'" :url="previewSrc" class="preview-cad" />
         <XCOfficeViewer v-else-if="previewKind === 'office'" :file-id="previewFileId" class="preview-office" />
+        <XCVideoPlayer v-else-if="previewKind === 'video'" :src="previewSrc" class="preview-video" />
+        <audio v-else-if="previewKind === 'audio'" :src="previewSrc" class="preview-audio" controls
+          controlslist="nodownload" preload="metadata"></audio>
         <iframe v-else :src="previewSrc" class="preview-frame"></iframe>
         <XCWatermark :text="watermarkText" />
       </template>
@@ -199,18 +232,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import {
-  DeleteOutlined, DownloadOutlined, EditOutlined, EyeOutlined, FileTextOutlined, LinkOutlined,
-  PlusOutlined, ShareAltOutlined, StopOutlined, UploadOutlined,
+  DeleteOutlined, DownloadOutlined, EditOutlined, EyeOutlined, FileTextOutlined, FolderOpenOutlined,
+  FolderOutlined, LinkOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, ShareAltOutlined,
+  StopOutlined, UploadOutlined,
 } from '@ant-design/icons-vue';
 
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import XCModal from '@/components/xuanchen/XCModal.vue';
 import XCCadViewer from '@/components/xuanchen/XCCadViewer.vue';
 import XCOfficeViewer from '@/components/xuanchen/XCOfficeViewer.vue';
+import XCVideoPlayer from '@/components/xuanchen/XCVideoPlayer.vue';
 import XCWatermark from '@/components/xuanchen/XCWatermark.vue';
 import { useAuthStore } from '@/stores';
 import { computeFileMd5 } from '@/utils/fileMd5';
@@ -221,7 +256,7 @@ import {
 } from '../filemanage.api';
 import type { FileInfoRecord, FolderRecord, ShareRecord } from '../filemanage.api';
 import {
-  columns, formatFileSize, isImageExt, isOfficeExt, isTextExt, queryParams, queryFormItems, storageTypeText,
+  columns, formatFileSize, isAudioExt, isImageExt, isOfficeExt, isTextExt, isVideoExt, queryParams, queryFormItems, storageTypeText,
 } from '../filemanage.data';
 
 const listRef = ref();
@@ -242,26 +277,44 @@ const url = {
   delete: '/fileinfo/delete',
 };
 
-/** 前端预校验：上限 50MB（与后端 xuanchen.fileinfo.max-size 一致） */
+/** 前端预校验：普通文件上限 50MB（与后端 xuanchen.fileinfo.max-size 一致），媒体类 1GB（media-max-size） */
 const MAX_SIZE_MB = 50;
-const handleBeforeUpload = (file: File) => {
-  if (file.size / 1024 / 1024 >= MAX_SIZE_MB) {
-    message.error(`文件大小不能超过 ${MAX_SIZE_MB}MB`);
+const MEDIA_MAX_SIZE_MB = 1024;
+/** 单文件校验：按钮上传与拖入上传共用（后端仍有白名单 + 魔数兜底） */
+const validateUploadFile = (file: File): boolean => {
+  const ext = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '';
+  const isMedia = isVideoExt(ext) || isAudioExt(ext);
+  const maxMb = isMedia ? MEDIA_MAX_SIZE_MB : MAX_SIZE_MB;
+  if (file.size / 1024 / 1024 >= maxMb) {
+    message.error(`「${file.name}」大小不能超过 ${maxMb}MB`);
     return false;
   }
   return true;
 };
+const handleBeforeUpload = (file: File) => validateUploadFile(file);
 
-//---------------------------- 分片上传（含秒传/断点续传） ----------------------------
+//---------------------------- 分片上传（含秒传/断点续传、多文件串行队列） ----------------------------
 const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB，与后端单片上限（10MB）内取整
+const MAX_DROP_FILES = 20; // 一次拖入上限，避免误拖整个目录卡死页面
+
+interface UploadTask {
+  file: File;
+  /** 入队瞬间锁定目标文件夹，排队期间用户切换目录不影响本批文件 */
+  folderId: string;
+  /** 目标文件夹名，用于上传完成后的回执提示 */
+  folderName: string;
+}
+
 const uploading = ref(false);
 const uploadPercent = ref(0);
 const uploadFileName = ref('');
+const uploadQueue = ref<UploadTask[]>([]);
+const uploadTotal = ref(0);
+const uploadCurrent = ref(0);
 
-const handleUpload = async (option: { file: File }) => {
-  const file = option.file;
-  uploading.value = true;
-  uploadFileName.value = file.name;
+/** 上传单个文件（分片 init → 分片 → complete），错误均在内部消化，不中断队列 */
+const uploadOne = async (task: UploadTask) => {
+  const file = task.file;
   uploadPercent.value = 0;
   try {
     //1、init：秒传命中直接完成；命中断点续传返回已传分片
@@ -272,16 +325,16 @@ const handleUpload = async (option: { file: File }) => {
       fileSize: file.size,
       md5,
       bizType: 'common',
-      folderId: (queryParams.folderId as string) || '0',
+      folderId: task.folderId,
       totalChunks,
       chunkSize: CHUNK_SIZE,
     });
     if (initRes.code !== 200 || !initRes.data) {
-      message.error(initRes.msg || '上传初始化失败');
+      message.error(initRes.msg || `「${file.name}」上传初始化失败`);
       return;
     }
     if (initRes.data.instant && initRes.data.file) {
-      message.success(`「${initRes.data.file.name}」秒传成功！`);
+      message.success(`「${initRes.data.file.name}」已秒传至「${task.folderName}」`);
       listRef.value?.loadData();
       return;
     }
@@ -301,7 +354,7 @@ const handleUpload = async (option: { file: File }) => {
       form.append('file', blob, `chunk-${i}`);
       const chunkRes = await uploadChunkApi(form);
       if (chunkRes.code !== 200) {
-        message.warning(chunkRes.msg || `第 ${i + 1} 片上传失败，重新上传同名文件可续传`);
+        message.warning(chunkRes.msg || `「${file.name}」第 ${i + 1} 片上传失败，重新上传同名文件可续传`);
         return;
       }
       uploadPercent.value = Math.round(((i + 1) / totalChunks) * 100);
@@ -309,15 +362,149 @@ const handleUpload = async (option: { file: File }) => {
     //3、complete：服务端合并 + MD5 复核 + 落存储
     const completeRes = await chunkCompleteApi(uploadId);
     if (completeRes.code === 200 && completeRes.data?.file) {
-      message.success(`「${completeRes.data.file.name}」上传成功！`);
+      message.success(`「${completeRes.data.file.name}」已上传至「${task.folderName}」`);
       listRef.value?.loadData();
     } else {
-      message.error(completeRes.msg || '上传完成处理失败');
+      message.error(completeRes.msg || `「${file.name}」上传完成处理失败`);
     }
   } catch {
     // HTTP 错误已由响应拦截器统一提示
+  }
+};
+
+/** 串行消费队列：同时只允许一个分片任务在跑，避免进度与 Redis 任务互相覆盖 */
+const runUploadQueue = async () => {
+  if (uploading.value) {
+    return;
+  }
+  uploading.value = true;
+  try {
+    while (uploadQueue.value.length) {
+      const task = uploadQueue.value.shift()!;
+      uploadCurrent.value += 1;
+      uploadFileName.value = task.file.name;
+      await uploadOne(task);
+    }
   } finally {
     uploading.value = false;
+  }
+};
+
+/** 按钮选择、列表拖放、文件夹树拖放共用的入队入口；后两个参数用于树节点指定目录 */
+const enqueueUploads = (files: File[], targetFolderId?: string, targetFolderName?: string) => {
+  const accepted = files.filter(validateUploadFile);
+  if (!accepted.length) {
+    return;
+  }
+  if (accepted.length > MAX_DROP_FILES) {
+    message.error(`一次最多上传 ${MAX_DROP_FILES} 个文件，请分批拖入`);
+    return;
+  }
+  const folderId = targetFolderId ?? (queryParams.folderId as string) ?? '0';
+  const folderName = targetFolderName || currentFolderName.value;
+  const tasks: UploadTask[] = accepted.map((file) => ({ file, folderId, folderName }));
+  if (uploading.value) {
+    uploadTotal.value += tasks.length;
+  } else {
+    uploadTotal.value = tasks.length;
+    uploadCurrent.value = 0;
+  }
+  uploadQueue.value.push(...tasks);
+  void runUploadQueue();
+};
+
+const handleUpload = async (option: { file: File }) => {
+  enqueueUploads([option.file]);
+};
+
+//---------------------------- 整行拖拽上传区（列表区域不再接收拖放） ----------------------------
+const dragActive = ref(false);
+const treeDropKey = ref<string | null>(null); // 当前高亮的文件夹树节点
+let dragDepth = 0; // 拖动经过子元素会反复触发 enter/leave，用计数器避免高亮闪烁
+
+const containsFiles = (e: DragEvent): boolean =>
+  Array.from(e.dataTransfer?.types ?? []).includes('Files');
+
+const onDragEnter = (e: DragEvent) => {
+  if (!containsFiles(e)) {
+    return;
+  }
+  dragDepth += 1;
+  dragActive.value = true;
+};
+
+const onDragOver = (e: DragEvent) => {
+  if (!containsFiles(e)) {
+    return;
+  }
+  e.preventDefault(); // 允许 drop
+  if (e.dataTransfer) {
+    e.dataTransfer.dropEffect = 'copy';
+  }
+};
+
+const onDragLeave = () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) {
+    dragActive.value = false;
+  }
+};
+
+const onDrop = (e: DragEvent) => {
+  dragDepth = 0;
+  dragActive.value = false;
+  if (!containsFiles(e)) {
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  enqueueUploads(Array.from(e.dataTransfer?.files ?? []));
+};
+
+/** 文件夹树节点投放：拖到哪个节点就传到哪个文件夹，无需先点选 */
+const onTreeDragEnter = (e: DragEvent, key: string) => {
+  if (!containsFiles(e)) {
+    return;
+  }
+  e.preventDefault();
+  treeDropKey.value = key;
+};
+
+const onTreeDragOver = (e: DragEvent) => {
+  if (!containsFiles(e)) {
+    return;
+  }
+  e.preventDefault();
+  if (e.dataTransfer) {
+    e.dataTransfer.dropEffect = 'copy';
+  }
+};
+
+const onTreeDragLeave = (e: DragEvent, key: string) => {
+  // 经过节点内部子元素时不清除高亮
+  const next = e.relatedTarget as Node | null;
+  if (next && (e.currentTarget as HTMLElement).contains(next)) {
+    return;
+  }
+  if (treeDropKey.value === key) {
+    treeDropKey.value = null;
+  }
+};
+
+const onTreeDrop = (e: DragEvent, key: string, title: string) => {
+  treeDropKey.value = null;
+  if (!containsFiles(e)) {
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  enqueueUploads(Array.from(e.dataTransfer?.files ?? []), key, key === '0' ? '我的文件' : title);
+};
+
+/** 页面非投放区禁止浏览器直接打开文件，但不接收上传 */
+const preventWindowFileDrop = (e: DragEvent) => {
+  if (containsFiles(e)) {
+    e.preventDefault();
   }
 };
 
@@ -349,6 +536,44 @@ const folderTreeData = computed<FolderNode[]>(() => {
   return [{ title: '我的文件', key: '0', children: roots }];
 });
 
+/** 拖放提示用的当前文件夹名（与 queryParams.folderId 保持一致） */
+const currentFolderName = computed(() => {
+  const find = (nodes: FolderNode[], id: string): string | undefined => {
+    for (const node of nodes) {
+      if (node.key === id) {
+        return node.title;
+      }
+      const hit = find(node.children, id);
+      if (hit) {
+        return hit;
+      }
+    }
+    return undefined;
+  };
+  const id = (queryParams.folderId as string) || '0';
+  return id === '0' ? '我的文件' : (find(folderTreeData.value, id) || '当前文件夹');
+});
+
+/** 常驻位置条用的完整路径：我的文件 / 父文件夹 / 当前文件夹 */
+const folderPathNames = computed<string[]>(() => {
+  const id = (queryParams.folderId as string) || '0';
+  if (id === '0') {
+    return ['我的文件'];
+  }
+  const map = new Map(folders.value.map((f) => [f.id, f]));
+  const names: string[] = [];
+  let current = map.get(id);
+  let guard = 0; // 数据异常时防止环形 parentId 死循环
+  while (current && guard++ < 50) {
+    names.unshift(current.folderName);
+    if (!current.parentId || current.parentId === '0') {
+      break;
+    }
+    current = map.get(current.parentId);
+  }
+  return ['我的文件', ...names];
+});
+
 const loadFolders = async () => {
   folderLoading.value = true;
   try {
@@ -375,6 +600,9 @@ const onSelectFolder = (keys: (string | number)[]) => {
 const onExpandTree = (keys: (string | number)[]) => {
   expandedKeys.value = keys.map(String);
 };
+
+/** 整个文件夹栏的收起/展开（收起后文件列表占满整行） */
+const folderCollapsed = ref(false);
 
 //新建/重命名弹窗
 const folderModalVisible = ref(false);
@@ -445,7 +673,7 @@ const previewVisible = ref(false);
 const previewLoading = ref(false);
 const previewSrc = ref('');
 const previewName = ref('');
-const previewKind = ref<'image' | 'frame' | 'text' | 'markdown' | 'cad' | 'office'>('frame');
+const previewKind = ref<'image' | 'frame' | 'text' | 'markdown' | 'cad' | 'office' | 'video' | 'audio'>('frame');
 
 /** 文本预览：内容由后端解码后返回，编码可手动切换（自动识别失败时兜底） */
 const previewText = ref('');
@@ -576,7 +804,7 @@ const handlePreview = async (record: FileInfoRecord) => {
   const cad = CAD_EXTS.includes(record.ext);
   const text = isTextExt(record.ext);
   if (!office && !cad && !text && !isImageExt(record.ext) && !SVG_EXTS.includes(record.ext)
-    && record.ext !== 'pdf') {
+    && !isVideoExt(record.ext) && !isAudioExt(record.ext) && record.ext !== 'pdf') {
     message.info('该类型不支持在线预览，请下载后查看');
     return;
   }
@@ -627,6 +855,24 @@ const handlePreview = async (record: FileInfoRecord) => {
     //Office 文档：ONLYOFFICE 原格式只读预览（组件内自带失败提示与重试）
     previewKind.value = 'office';
     previewLoading.value = false;
+    return;
+  }
+  if (isVideoExt(record.ext) || isAudioExt(record.ext)) {
+    //媒体文件：浏览器原生 video/audio 播放，只需一个带有效期的 inline 预签名地址
+    previewKind.value = isVideoExt(record.ext) ? 'video' : 'audio';
+    try {
+      const res = await getFileUrlApi(record.id, true);
+      if (res.code === 200 && res.data) {
+        previewSrc.value = res.data;
+      } else {
+        previewVisible.value = false;
+        message.error(res.msg || '获取预览地址失败');
+      }
+    } catch {
+      previewVisible.value = false;
+    } finally {
+      previewLoading.value = false;
+    }
     return;
   }
   previewKind.value = isImageExt(record.ext) || SVG_EXTS.includes(record.ext) ? 'image' : 'frame';
@@ -764,6 +1010,14 @@ const handleRevokeShare = async (id: string) => {
 onMounted(() => {
   //queryParams.folderId 默认 '0'（data.ts），与树默认选中"我的文件"根节点一致
   loadFolders();
+  // 拖偏到页面其它位置时阻止浏览器直接打开文件（不接收上传）
+  window.addEventListener('dragover', preventWindowFileDrop);
+  window.addEventListener('drop', preventWindowFileDrop);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('dragover', preventWindowFileDrop);
+  window.removeEventListener('drop', preventWindowFileDrop);
 });
 </script>
 
@@ -778,20 +1032,174 @@ onMounted(() => {
   width: 230px;
   flex-shrink: 0;
   align-self: flex-start;
+  transition: width 0.2s;
+}
+
+/* 文件夹栏整体收起：只留一条窄栏，右侧文件列表占满 */
+.folder-panel.folder-panel-collapsed {
+  width: 44px;
+}
+
+.folder-panel-collapsed :deep(.ant-card-head) {
+  padding: 0 6px;
+}
+
+.folder-panel-collapsed :deep(.ant-card-head-title) {
+  display: none;
+}
+
+.folder-panel-collapsed :deep(.ant-card-extra) {
+  margin-left: 0;
+}
+
+.folder-panel-collapsed :deep(.ant-card-body) {
+  padding: 10px 0;
+}
+
+.folder-collapsed-label {
+  writing-mode: vertical-rl;
+  letter-spacing: 3px;
+  text-align: center;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.folder-panel-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.folder-tool {
+  color: var(--ant-color-text-secondary, #595959);
+  font-size: 14px;
+}
+
+.folder-tool:hover {
+  color: #1677ff;
+}
+
+.tree-drop-hint {
+  margin-top: 8px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .list-panel {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+
+/* 常驻位置条 */
+.folder-location {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--ant-color-border, #f0f0f0);
+  border-radius: 6px;
+  background: var(--ant-color-bg-container, #fff);
+  font-size: 13px;
+}
+
+.location-icon {
+  color: #1677ff;
+}
+
+.location-label {
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.location-sep {
+  color: var(--ant-color-text-quaternary, #bfbfbf);
+}
+
+.location-name {
+  color: var(--ant-color-text, #262626);
+}
+
+.location-current {
+  font-weight: 600;
+}
+
+/* 整行拖拽上传区：点击选文件 / 拖入上传，拖入时自身高亮（列表区域不再接收拖放） */
+.upload-drop-wrapper {
+  margin-bottom: 8px;
+}
+
+/* antd Upload 内部有两层 inline-block 的 span，只设 wrapper 不够，需逐层撑满整行 */
+.upload-drop-wrapper :deep(.ant-upload-wrapper),
+.upload-drop-wrapper :deep(.ant-upload),
+.upload-drop-wrapper :deep(.ant-upload-select) {
+  display: block;
+  width: 100%;
+}
+
+.upload-drop-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  /* 默认即展示 hover 配色：主题主色虚线 + 主色淡底 + 主色文字 */
+  border: 1px dashed var(--xc-primary, #1677ff);
+  border-radius: 6px;
+  background: var(--xc-primary-bg, #e6f4ff);
+  color: var(--xc-primary, #1677ff);
+  font-size: 14px;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+
+/* hover / 拖入时只做轻微加深，不改配色，跨亮暗主题都“略深一点” */
+.upload-drop-zone:hover,
+.upload-drop-zone.drop-zone-active {
+  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.05);
+}
+
+.drop-zone-icon {
+  font-size: 18px;
 }
 
 .folder-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+/* 文件拖到树节点上时的投放高亮 */
+.folder-title.tree-drop-active {
+  background: rgba(22, 119, 255, 0.16);
+  outline: 1px dashed #1677ff;
+}
+
+.folder-title.tree-drop-active .folder-name::after {
+  content: '（放到这里）';
+  color: #1677ff;
+  font-size: 12px;
+}
+
+.folder-icon {
+  flex-shrink: 0;
+  margin-right: 6px;
+  color: #faad14;
 }
 
 .folder-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -831,6 +1239,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: #f5f5f5;
+  overflow: hidden;
 }
 
 .preview-spin {
@@ -847,6 +1256,17 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   border: none;
+}
+
+/* 视频播放器：占满预览区，内部自适应缩放无滚动条 */
+.preview-video {
+  width: 100%;
+  height: 100%;
+}
+
+/* 音频：固定宽度居中（原生控件只有一条控制栏） */
+.preview-audio {
+  width: min(560px, 90%);
 }
 
 .preview-office {
@@ -945,7 +1365,7 @@ onMounted(() => {
   margin: 0.6em 0;
 }
 .preview-markdown :deep(a) {
-  color: #1677ff;
+  color: var(--xc-primary);
   text-decoration: none;
 }
 .preview-markdown :deep(a:hover) {

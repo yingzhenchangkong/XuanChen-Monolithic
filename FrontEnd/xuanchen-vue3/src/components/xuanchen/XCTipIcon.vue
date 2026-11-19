@@ -24,7 +24,7 @@ defineProps({
   color: rgba(0, 0, 0, 0.35);
 
   &:hover {
-    color: #1677ff;
+    color: var(--xc-primary);
   }
 }
 </style>

@@ -2,87 +2,6 @@
   "source": "Documents/xuanchen-monolithic.sql",
   "tables": [
     {
-      "name": "ai_audit_log",
-      "comment": "AI操作审计日志",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "主键"
-        },
-        {
-          "name": "username",
-          "type": "varchar(64)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "操作人"
-        },
-        {
-          "name": "action",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "动作：chat/doc_upload/doc_text/doc_import/doc_parse/doc_reparse/doc_delete/feedback"
-        },
-        {
-          "name": "module",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "模块：ai-chat/ai-kb"
-        },
-        {
-          "name": "biz_id",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "业务id：sessionId/docId"
-        },
-        {
-          "name": "detail",
-          "type": "varchar(500)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "详情（问题/文件名等，已截断）"
-        },
-        {
-          "name": "ip",
-          "type": "varchar(64)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "客户端IP"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "idx_ai_audit_user",
-          "unique": false,
-          "columns": [
-            "username"
-          ]
-        },
-        {
-          "name": "idx_ai_audit_action",
-          "unique": false,
-          "columns": [
-            "action"
-          ]
-        }
-      ]
-    },
-    {
       "name": "ai_document",
       "comment": "AI知识库文档",
       "columns": [
@@ -518,449 +437,6 @@
       ]
     },
     {
-      "name": "api_info",
-      "comment": "接口 接口定义",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "雪花ID"
-        },
-        {
-          "name": "api_code",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "接口编码（访问路径 /open/api/{api_code}）"
-        },
-        {
-          "name": "api_name",
-          "type": "varchar(100)",
-          "nullable": false,
-          "default": null,
-          "comment": "接口名称"
-        },
-        {
-          "name": "api_key",
-          "type": "varchar(64)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）"
-        },
-        {
-          "name": "status",
-          "type": "tinyint(1)",
-          "nullable": false,
-          "default": "0",
-          "comment": "状态（0草稿，1已发布，2已停用）"
-        },
-        {
-          "name": "steps",
-          "type": "mediumtext",
-          "nullable": true,
-          "default": null,
-          "comment": "步骤链配置JSON（数组：sql/http/map/save 四类步骤）"
-        },
-        {
-          "name": "remark",
-          "type": "varchar(255)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "备注"
-        },
-        {
-          "name": "del_flag",
-          "type": "tinyint(1)",
-          "nullable": true,
-          "default": "0",
-          "comment": "删除状态（0正常，1已删除）"
-        },
-        {
-          "name": "create_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建人"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建时间"
-        },
-        {
-          "name": "update_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "更新人"
-        },
-        {
-          "name": "update_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "更新时间"
-        },
-        {
-          "name": "cache_ttl",
-          "type": "int",
-          "nullable": true,
-          "default": "0",
-          "comment": "结果缓存秒数（0=不缓存，仅对外分发路径生效）"
-        },
-        {
-          "name": "alert_users",
-          "type": "varchar(500)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "失败告警用户（登录名，逗号分隔，空=不推送）"
-        },
-        {
-          "name": "response_schema",
-          "type": "mediumtext",
-          "nullable": true,
-          "default": null,
-          "comment": "响应契约（JSON Schema 子集，非空则调用返回硬校验）"
-        },
-        {
-          "name": "mask_fields",
-          "type": "varchar(500)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "敏感字段脱敏路径（逗号分隔，支持点路径与数组穿透）"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "uk_api_code",
-          "unique": true,
-          "columns": [
-            "api_code"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "api_data",
-      "comment": "接口 采集数据",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "雪花ID"
-        },
-        {
-          "name": "api_code",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "来源接口编码"
-        },
-        {
-          "name": "data",
-          "type": "mediumtext",
-          "nullable": true,
-          "default": null,
-          "comment": "采集数据JSON"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "采集时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "idx_open_data_code_time",
-          "unique": false,
-          "columns": [
-            "api_code",
-            "create_time"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "api_schedule",
-      "comment": "接口 定时采集配置",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "雪花ID"
-        },
-        {
-          "name": "api_code",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "接口编码"
-        },
-        {
-          "name": "cron",
-          "type": "varchar(50)",
-          "nullable": false,
-          "default": null,
-          "comment": "cron 表达式（Spring 6 位格式）"
-        },
-        {
-          "name": "enabled",
-          "type": "tinyint(1)",
-          "nullable": false,
-          "default": "1",
-          "comment": "是否启用（0停用，1启用）"
-        },
-        {
-          "name": "last_run_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "上次执行时间"
-        },
-        {
-          "name": "next_run_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "下次执行时间（到点即被调度器扫描执行）"
-        },
-        {
-          "name": "remark",
-          "type": "varchar(255)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "备注"
-        },
-        {
-          "name": "del_flag",
-          "type": "tinyint(1)",
-          "nullable": true,
-          "default": "0",
-          "comment": "删除状态（0正常，1已删除）"
-        },
-        {
-          "name": "create_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建人"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建时间"
-        },
-        {
-          "name": "update_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "更新人"
-        },
-        {
-          "name": "update_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "更新时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "idx_open_sched_next",
-          "unique": false,
-          "columns": [
-            "enabled",
-            "next_run_time"
-          ]
-        },
-        {
-          "name": "idx_open_sched_code",
-          "unique": false,
-          "columns": [
-            "api_code"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "api_consumer",
-      "comment": "接口 开放接入方",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "雪花ID"
-        },
-        {
-          "name": "app_key",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "应用Key（公开标识）"
-        },
-        {
-          "name": "app_secret",
-          "type": "varchar(128)",
-          "nullable": false,
-          "default": null,
-          "comment": "应用密钥（用于 HMAC 签名，仅创建/重置时返回一次）"
-        },
-        {
-          "name": "app_name",
-          "type": "varchar(100)",
-          "nullable": false,
-          "default": null,
-          "comment": "应用名称"
-        },
-        {
-          "name": "status",
-          "type": "tinyint(1)",
-          "nullable": false,
-          "default": "1",
-          "comment": "状态（0停用，1启用）"
-        },
-        {
-          "name": "rate_limit",
-          "type": "int",
-          "nullable": true,
-          "default": "60",
-          "comment": "每分钟最大调用次数（0=不限）"
-        },
-        {
-          "name": "remark",
-          "type": "varchar(255)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "备注"
-        },
-        {
-          "name": "create_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建人"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建时间"
-        },
-        {
-          "name": "update_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "更新人"
-        },
-        {
-          "name": "update_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "更新时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "uk_consumer_app_key",
-          "unique": true,
-          "columns": [
-            "app_key"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "api_grant",
-      "comment": "接口 接入方授权",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "雪花ID"
-        },
-        {
-          "name": "app_key",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "应用Key"
-        },
-        {
-          "name": "api_code",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "接口编码"
-        },
-        {
-          "name": "expire_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "过期时间（空=永久）"
-        },
-        {
-          "name": "create_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建人"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "uk_grant_key_code",
-          "unique": true,
-          "columns": [
-            "app_key",
-            "api_code"
-          ]
-        }
-      ]
-    },
-    {
       "name": "api_collect",
       "comment": "接口 采集任务",
       "columns": [
@@ -1169,6 +645,339 @@
       ]
     },
     {
+      "name": "api_consumer",
+      "comment": "接口 开放接入方",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "雪花ID"
+        },
+        {
+          "name": "app_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "应用Key（公开标识）"
+        },
+        {
+          "name": "app_secret",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default": null,
+          "comment": "应用密钥（用于 HMAC 签名，仅创建/重置时返回一次）"
+        },
+        {
+          "name": "app_name",
+          "type": "varchar(100)",
+          "nullable": false,
+          "default": null,
+          "comment": "应用名称"
+        },
+        {
+          "name": "status",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "1",
+          "comment": "状态（0停用，1启用）"
+        },
+        {
+          "name": "rate_limit",
+          "type": "int",
+          "nullable": true,
+          "default": "60",
+          "comment": "每分钟最大调用次数（0=不限）"
+        },
+        {
+          "name": "remark",
+          "type": "varchar(255)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "备注"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建人"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        },
+        {
+          "name": "update_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新人"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "uk_consumer_app_key",
+          "unique": true,
+          "columns": [
+            "app_key"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "api_data",
+      "comment": "接口 采集数据",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "雪花ID"
+        },
+        {
+          "name": "api_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "来源接口编码"
+        },
+        {
+          "name": "data",
+          "type": "mediumtext",
+          "nullable": true,
+          "default": null,
+          "comment": "采集数据JSON"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "采集时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_open_data_code_time",
+          "unique": false,
+          "columns": [
+            "api_code",
+            "create_time"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "api_grant",
+      "comment": "接口 接入方授权",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "雪花ID"
+        },
+        {
+          "name": "app_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "应用Key"
+        },
+        {
+          "name": "api_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "接口编码"
+        },
+        {
+          "name": "expire_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "过期时间（空=永久）"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建人"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "uk_grant_key_code",
+          "unique": true,
+          "columns": [
+            "app_key",
+            "api_code"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "api_info",
+      "comment": "接口 接口定义",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "雪花ID"
+        },
+        {
+          "name": "api_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "接口编码（访问路径 /open/api/{api_code}）"
+        },
+        {
+          "name": "api_name",
+          "type": "varchar(100)",
+          "nullable": false,
+          "default": null,
+          "comment": "接口名称"
+        },
+        {
+          "name": "api_key",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）"
+        },
+        {
+          "name": "status",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "0",
+          "comment": "状态（0草稿，1已发布，2已停用）"
+        },
+        {
+          "name": "steps",
+          "type": "mediumtext",
+          "nullable": true,
+          "default": null,
+          "comment": "步骤链配置JSON（数组：sql/http/map/save 四类步骤）"
+        },
+        {
+          "name": "remark",
+          "type": "varchar(255)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "备注"
+        },
+        {
+          "name": "del_flag",
+          "type": "tinyint(1)",
+          "nullable": true,
+          "default": "0",
+          "comment": "删除状态（0正常，1已删除）"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建人"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        },
+        {
+          "name": "update_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新人"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新时间"
+        },
+        {
+          "name": "cache_ttl",
+          "type": "int",
+          "nullable": true,
+          "default": "0",
+          "comment": "结果缓存秒数（0=不缓存，仅对外分发路径生效）"
+        },
+        {
+          "name": "alert_users",
+          "type": "varchar(500)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "失败告警用户（登录名，逗号分隔，空=不推送）"
+        },
+        {
+          "name": "response_schema",
+          "type": "mediumtext",
+          "nullable": true,
+          "default": null,
+          "comment": "响应契约（JSON Schema 子集，非空则调用返回硬校验）"
+        },
+        {
+          "name": "mask_fields",
+          "type": "varchar(500)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "敏感字段脱敏路径（逗号分隔，支持点路径与数组穿透）"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "uk_api_code",
+          "unique": true,
+          "columns": [
+            "api_code"
+          ]
+        }
+      ]
+    },
+    {
       "name": "api_point",
       "comment": "接口 工业采集位号",
       "columns": [
@@ -1309,6 +1118,116 @@
           "unique": false,
           "columns": [
             "task_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "api_schedule",
+      "comment": "接口 定时采集配置",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "雪花ID"
+        },
+        {
+          "name": "api_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "接口编码"
+        },
+        {
+          "name": "cron",
+          "type": "varchar(50)",
+          "nullable": false,
+          "default": null,
+          "comment": "cron 表达式（Spring 6 位格式）"
+        },
+        {
+          "name": "enabled",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "1",
+          "comment": "是否启用（0停用，1启用）"
+        },
+        {
+          "name": "last_run_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "上次执行时间"
+        },
+        {
+          "name": "next_run_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "下次执行时间（到点即被调度器扫描执行）"
+        },
+        {
+          "name": "remark",
+          "type": "varchar(255)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "备注"
+        },
+        {
+          "name": "del_flag",
+          "type": "tinyint(1)",
+          "nullable": true,
+          "default": "0",
+          "comment": "删除状态（0正常，1已删除）"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建人"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        },
+        {
+          "name": "update_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新人"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_open_sched_next",
+          "unique": false,
+          "columns": [
+            "enabled",
+            "next_run_time"
+          ]
+        },
+        {
+          "name": "idx_open_sched_code",
+          "unique": false,
+          "columns": [
+            "api_code"
           ]
         }
       ]
@@ -3626,6 +3545,87 @@
       ]
     },
     {
+      "name": "log_ai",
+      "comment": "日志 AI",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键"
+        },
+        {
+          "name": "username",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "操作人"
+        },
+        {
+          "name": "action",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "动作：chat/doc_upload/doc_text/doc_import/doc_parse/doc_reparse/doc_delete/feedback"
+        },
+        {
+          "name": "module",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "模块：ai-chat/ai-kb"
+        },
+        {
+          "name": "biz_id",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "业务id：sessionId/docId"
+        },
+        {
+          "name": "detail",
+          "type": "varchar(500)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "详情（问题/文件名等，已截断）"
+        },
+        {
+          "name": "ip",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "客户端IP"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_log_ai_user",
+          "unique": false,
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "idx_log_ai_action",
+          "unique": false,
+          "columns": [
+            "action"
+          ]
+        }
+      ]
+    },
+    {
       "name": "log_api",
       "comment": "日志 接口",
       "columns": [
@@ -3709,7 +3709,7 @@
     },
     {
       "name": "log_bpm_node",
-      "comment": "流程节点后端处理器执行日志",
+      "comment": "日志 流程节点处理器执行",
       "columns": [
         {
           "name": "id",
@@ -3960,6 +3960,117 @@
           "unique": false,
           "columns": [
             "table_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "log_job",
+      "comment": "日志 统一任务调度",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": ""
+        },
+        {
+          "name": "job_id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": ""
+        },
+        {
+          "name": "job_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": ""
+        },
+        {
+          "name": "instance_id",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "执行实例标识（IP:port:uuid）"
+        },
+        {
+          "name": "trigger_type",
+          "type": "tinyint",
+          "nullable": false,
+          "default": null,
+          "comment": "1定时 2手动 3重试"
+        },
+        {
+          "name": "retry_times",
+          "type": "int",
+          "nullable": false,
+          "default": "0",
+          "comment": ""
+        },
+        {
+          "name": "start_time",
+          "type": "datetime",
+          "nullable": false,
+          "default": null,
+          "comment": ""
+        },
+        {
+          "name": "end_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "duration_ms",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "status",
+          "type": "tinyint",
+          "nullable": false,
+          "default": null,
+          "comment": "0运行中 1成功 2失败 3超时 4跳过(未抢到锁)"
+        },
+        {
+          "name": "error_msg",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "错误摘要 + 堆栈（截断 2000 字）"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_log_job_time",
+          "unique": false,
+          "columns": [
+            "job_code",
+            "start_time"
+          ]
+        },
+        {
+          "name": "idx_log_job_status",
+          "unique": false,
+          "columns": [
+            "status",
+            "start_time"
           ]
         }
       ]
@@ -5172,13 +5283,6 @@
           "comment": "账号状态（1正常2冻结）"
         },
         {
-          "name": "salt",
-          "type": "varchar(8)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "盐值（sb3用）"
-        },
-        {
           "name": "order_no",
           "type": "int",
           "nullable": true,
@@ -5219,6 +5323,13 @@
           "nullable": true,
           "default": "NULL",
           "comment": "更新时间"
+        },
+        {
+          "name": "theme",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "界面主题偏好（classic/ink/inkDark/tech，空值按 classic 处理）"
         }
       ],
       "primaryKey": [
@@ -5618,6 +5729,250 @@
         "id"
       ],
       "indexes": []
+    },
+    {
+      "name": "sys_job",
+      "comment": "统一任务调度",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "雪花ID"
+        },
+        {
+          "name": "job_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "任务编码（唯一，如 fileClean / noticePublish）"
+        },
+        {
+          "name": "job_name",
+          "type": "varchar(100)",
+          "nullable": false,
+          "default": null,
+          "comment": "任务名称"
+        },
+        {
+          "name": "job_group",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": "'system'",
+          "comment": "分组：system/business/file/api/cache"
+        },
+        {
+          "name": "job_type",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "1",
+          "comment": "1系统运维任务 2业务配置任务"
+        },
+        {
+          "name": "handler",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default": null,
+          "comment": "JobHandler SPI code，或 Spring bean 名"
+        },
+        {
+          "name": "params",
+          "type": "varchar(1000)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "任务参数 JSON（如 {\\\"taskId\\\":\\\"...\\\"}）"
+        },
+        {
+          "name": "cron",
+          "type": "varchar(50)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "Spring 6 位 cron；与 fixed_delay_ms 二选一"
+        },
+        {
+          "name": "fixed_delay_ms",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "固定间隔（毫秒）；cron 为空时生效"
+        },
+        {
+          "name": "enabled",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "1",
+          "comment": "0停用 1启用"
+        },
+        {
+          "name": "allow_concurrent",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "comment": "是否允许同任务并发（默认否）"
+        },
+        {
+          "name": "lock_ttl_seconds",
+          "type": "int",
+          "nullable": false,
+          "default": "300",
+          "comment": "分布式锁 TTL"
+        },
+        {
+          "name": "timeout_seconds",
+          "type": "int",
+          "nullable": false,
+          "default": "300",
+          "comment": "单次执行超时"
+        },
+        {
+          "name": "retry_max",
+          "type": "int",
+          "nullable": false,
+          "default": "3",
+          "comment": "连续失败重试上限"
+        },
+        {
+          "name": "retry_backoff_seconds",
+          "type": "int",
+          "nullable": false,
+          "default": "60",
+          "comment": "退避基数（指数，上限 1h）"
+        },
+        {
+          "name": "misfire_policy",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "1",
+          "comment": "1立即补跑 2跳过本次 3按最后时间顺延"
+        },
+        {
+          "name": "next_run_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "下次执行时间（NULL=尽快）"
+        },
+        {
+          "name": "last_run_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "last_status",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "1成功 2失败 3超时 4跳过"
+        },
+        {
+          "name": "last_duration_ms",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "last_error",
+          "type": "varchar(500)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "fail_count",
+          "type": "int",
+          "nullable": false,
+          "default": "0",
+          "comment": ""
+        },
+        {
+          "name": "dead_flag",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "comment": "1死信（调度跳过，需手动恢复）"
+        },
+        {
+          "name": "dead_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "owner",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "负责人（告警接收人）"
+        },
+        {
+          "name": "remark",
+          "type": "varchar(255)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "del_flag",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "0",
+          "comment": ""
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "update_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": ""
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "uk_sys_job_code",
+          "unique": true,
+          "columns": [
+            "job_code"
+          ]
+        },
+        {
+          "name": "idx_sys_job_next",
+          "unique": false,
+          "columns": [
+            "enabled",
+            "dead_flag",
+            "next_run_time"
+          ]
+        }
+      ]
     },
     {
       "name": "sys_menu",
@@ -6527,361 +6882,6 @@
           "unique": false,
           "columns": [
             "status"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "sys_job",
-      "comment": "统一任务调度定义",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "雪花ID"
-        },
-        {
-          "name": "job_code",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "任务编码（唯一，如 fileClean / noticePublish）"
-        },
-        {
-          "name": "job_name",
-          "type": "varchar(100)",
-          "nullable": false,
-          "default": null,
-          "comment": "任务名称"
-        },
-        {
-          "name": "job_group",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": "'system'",
-          "comment": "分组：system/business/file/api/cache"
-        },
-        {
-          "name": "job_type",
-          "type": "tinyint",
-          "nullable": false,
-          "default": "1",
-          "comment": "1系统运维任务 2业务配置任务"
-        },
-        {
-          "name": "handler",
-          "type": "varchar(128)",
-          "nullable": false,
-          "default": null,
-          "comment": "JobHandler SPI code，或 Spring bean 名"
-        },
-        {
-          "name": "params",
-          "type": "varchar(1000)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "任务参数 JSON（如 {\"taskId\":\"...\"}）"
-        },
-        {
-          "name": "cron",
-          "type": "varchar(50)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "Spring 6 位 cron；与 fixed_delay_ms 二选一"
-        },
-        {
-          "name": "fixed_delay_ms",
-          "type": "bigint",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "固定间隔（毫秒）；cron 为空时生效"
-        },
-        {
-          "name": "enabled",
-          "type": "tinyint",
-          "nullable": false,
-          "default": "1",
-          "comment": "0停用 1启用"
-        },
-        {
-          "name": "allow_concurrent",
-          "type": "tinyint",
-          "nullable": false,
-          "default": "0",
-          "comment": "是否允许同任务并发（默认否）"
-        },
-        {
-          "name": "lock_ttl_seconds",
-          "type": "int",
-          "nullable": false,
-          "default": "300",
-          "comment": "分布式锁 TTL"
-        },
-        {
-          "name": "timeout_seconds",
-          "type": "int",
-          "nullable": false,
-          "default": "300",
-          "comment": "单次执行超时"
-        },
-        {
-          "name": "retry_max",
-          "type": "int",
-          "nullable": false,
-          "default": "3",
-          "comment": "连续失败重试上限"
-        },
-        {
-          "name": "retry_backoff_seconds",
-          "type": "int",
-          "nullable": false,
-          "default": "60",
-          "comment": "退避基数（指数，上限 1h）"
-        },
-        {
-          "name": "misfire_policy",
-          "type": "tinyint",
-          "nullable": false,
-          "default": "1",
-          "comment": "1立即补跑 2跳过本次 3按最后时间顺延"
-        },
-        {
-          "name": "next_run_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "下次执行时间（NULL=尽快）"
-        },
-        {
-          "name": "last_run_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "last_status",
-          "type": "tinyint",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "1成功 2失败 3超时 4跳过"
-        },
-        {
-          "name": "last_duration_ms",
-          "type": "bigint",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "last_error",
-          "type": "varchar(500)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "fail_count",
-          "type": "int",
-          "nullable": false,
-          "default": "0",
-          "comment": ""
-        },
-        {
-          "name": "dead_flag",
-          "type": "tinyint",
-          "nullable": false,
-          "default": "0",
-          "comment": "1死信（调度跳过，需手动恢复）"
-        },
-        {
-          "name": "dead_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "owner",
-          "type": "varchar(64)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "负责人（告警接收人）"
-        },
-        {
-          "name": "remark",
-          "type": "varchar(255)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "del_flag",
-          "type": "tinyint",
-          "nullable": true,
-          "default": "0",
-          "comment": ""
-        },
-        {
-          "name": "create_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "update_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "update_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "uk_sys_job_code",
-          "unique": true,
-          "columns": [
-            "job_code"
-          ]
-        },
-        {
-          "name": "idx_sys_job_next",
-          "unique": false,
-          "columns": [
-            "enabled",
-            "dead_flag",
-            "next_run_time"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "sys_job_log",
-      "comment": "统一任务执行日志",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": ""
-        },
-        {
-          "name": "job_id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": ""
-        },
-        {
-          "name": "job_code",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": ""
-        },
-        {
-          "name": "instance_id",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "执行实例标识（IP:port:uuid）"
-        },
-        {
-          "name": "trigger_type",
-          "type": "tinyint",
-          "nullable": false,
-          "default": null,
-          "comment": "1定时 2手动 3重试"
-        },
-        {
-          "name": "retry_times",
-          "type": "int",
-          "nullable": false,
-          "default": "0",
-          "comment": ""
-        },
-        {
-          "name": "start_time",
-          "type": "datetime",
-          "nullable": false,
-          "default": null,
-          "comment": ""
-        },
-        {
-          "name": "end_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "duration_ms",
-          "type": "bigint",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        },
-        {
-          "name": "status",
-          "type": "tinyint",
-          "nullable": false,
-          "default": null,
-          "comment": "0运行中 1成功 2失败 3超时 4跳过(未抢到锁)"
-        },
-        {
-          "name": "error_msg",
-          "type": "text",
-          "nullable": true,
-          "default": null,
-          "comment": "错误摘要 + 堆栈（截断 2000 字）"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": ""
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "idx_sys_job_log_time",
-          "unique": false,
-          "columns": [
-            "job_code",
-            "start_time"
-          ]
-        },
-        {
-          "name": "idx_sys_job_log_status",
-          "unique": false,
-          "columns": [
-            "status",
-            "start_time"
           ]
         }
       ]

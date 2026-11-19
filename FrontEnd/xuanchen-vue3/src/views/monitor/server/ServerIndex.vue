@@ -82,6 +82,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { useSettingsStore } from '@/stores';
 import { getServerInfoApi } from './server.api';
 import type { ServerInfo } from './server.types';
 import { columns } from './server.data';
@@ -168,6 +169,10 @@ const updateCharts = () => {
   });
   trendChart?.setOption(buildTrendOption(history), true);
 };
+
+// 图表配色随主题切换：墨夜等暗色主题下文字/网格换亮色系（见 server.charts.ts chartPalette）
+const settingsStore = useSettingsStore();
+watch(() => settingsStore.themeKey, () => updateCharts());
 
 // ---------- 仪表盘卡片配置 ----------
 /** 磁盘整体使用率：汇总各盘 已用/总容量 */
@@ -345,7 +350,7 @@ onBeforeUnmount(() => {
 .toolbar-label {
   margin-left: auto;
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
 }
 
 .gauge-row {
@@ -356,8 +361,8 @@ onBeforeUnmount(() => {
 }
 
 .gauge-card {
-  background: #fff;
-  border: 1px solid #f0f0f0;
+  background: var(--xc-bg-container);
+  border: 1px solid var(--xc-border);
   border-radius: 8px;
   padding: 12px;
   text-align: center;
@@ -366,7 +371,7 @@ onBeforeUnmount(() => {
 .gauge-title {
   margin: 0;
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
 }
 
 .gauge-chart {
@@ -377,7 +382,7 @@ onBeforeUnmount(() => {
 .gauge-sub {
   margin: 0;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -410,6 +415,6 @@ onBeforeUnmount(() => {
 .disk-sub {
   margin: 2px 0 0;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
 }
 </style>

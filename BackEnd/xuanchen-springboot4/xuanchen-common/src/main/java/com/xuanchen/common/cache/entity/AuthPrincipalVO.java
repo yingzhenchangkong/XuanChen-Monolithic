@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 最小鉴权主体缓存 DTO。
  *
- * <p><b>绝不包含 password / salt</b>：本对象只用于过滤器构造 SecurityContext 或 Shiro
+ * <p><b>绝不包含 password（凭证哈希）</b>：本对象只用于过滤器构造 SecurityContext 或 Shiro
  * 授权信息，登录时的密码校验始终直查数据库。把凭证哈希写进 Redis 会扩大泄露面。
  *
  * @author XuanChen

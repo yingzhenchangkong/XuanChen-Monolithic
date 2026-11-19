@@ -1,4 +1,4 @@
-import { Edge, Graph, Node, type Cell } from '@antv/x6';
+import { Edge, Graph, Node, type Cell, type NodeConfig } from '@antv/x6';
 
 /** ============ 类型 ============ */
 export interface ShapeItem {
@@ -169,7 +169,8 @@ const common = { ports: PORTS, zIndex: 1 };
  * 形状定义集中在这里，注册时逐个判重。
  * 旧快照里的 8 个形状名保持不变，新增形状只做增量添加，保证历史数据可直接打开。
  */
-const SHAPES: Record<string, Node.Config & { inherit?: string }> = {
+// x6 v3：Node.Config 命名空间类型改为顶层导出的 NodeConfig
+const SHAPES: Record<string, NodeConfig & { inherit?: string }> = {
   // ---- 起止与连接 ----
   'flow-start': {
     inherit: 'ellipse', width: 70, height: 40,

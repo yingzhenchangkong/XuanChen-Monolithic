@@ -63,10 +63,6 @@ public class SysAccount implements Serializable {
      */
     private Integer status;
     /**
-     * 盐值（sb3 用）
-     */
-    private String salt;
-    /**
      * 排序码
      */
     private Integer orderNo;

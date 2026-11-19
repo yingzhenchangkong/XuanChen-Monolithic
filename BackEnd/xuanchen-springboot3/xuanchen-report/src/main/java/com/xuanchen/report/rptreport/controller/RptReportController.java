@@ -13,6 +13,7 @@ import com.xuanchen.report.rptreport.service.IRptReportService;
 import com.xuanchen.report.rpttemplate.entity.RptTemplate;
 import com.xuanchen.report.rpttemplate.service.IRptTemplateService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -43,10 +44,11 @@ public class RptReportController {
     private DefinitionCacheService definitionCacheService;
 
     /**
-     * 分页列表（管理）
+     * 分页列表（只读）：与菜单权限 report:list 对齐，登录用户只要被授予报表菜单即可查看。
+     * 新增/修改/删除等写操作仍限 admin。
      */
     @GetMapping("/list")
-    @RequiresRoles("admin")
+    @RequiresPermissions("report:list")
     public Result<IPage<RptReport>> list(RptReport rptReport,
                                          @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                                          @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {

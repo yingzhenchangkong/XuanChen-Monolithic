@@ -11,12 +11,18 @@ echarts.use([GaugeChart, LineChart, GridComponent, LegendComponent, TooltipCompo
 
 export { echarts };
 
-const TEXT_SUB = 'rgba(0, 0, 0, 0.45)';
-const SPLIT_LINE = 'rgba(0, 0, 0, 0.08)';
-const AXIS_LINE = 'rgba(0, 0, 0, 0.15)';
+import { useSettingsStore } from '@/stores';
+import { getChartPalette } from '@/themes';
+
+/**
+ * 图表配色随主题切换：色值统一取自 @/themes 注册表（与 server.charts.ts 同源，单一事实源）。
+ * 系列数据色刻意不随主题。
+ */
+const chartPalette = () => getChartPalette(useSettingsStore().themeKey);
 
 /** 仪表盘 option（环状进度，指针隐藏，中间显示数值；颜色由调用方按语义传入） */
 export const buildGaugeOption = (value: number, color: string, unit = '%'): any => {
+  const { gaugeTrack } = chartPalette();
   return {
     series: [
       {
@@ -28,7 +34,7 @@ export const buildGaugeOption = (value: number, color: string, unit = '%'): any 
         radius: '95%',
         center: ['50%', '58%'],
         progress: { show: true, width: 10, roundCap: true, itemStyle: { color } },
-        axisLine: { roundCap: true, lineStyle: { width: 10, color: [[1, 'rgba(0, 0, 0, 0.06)']] } },
+        axisLine: { roundCap: true, lineStyle: { width: 10, color: [[1, gaugeTrack]] } },
         axisTick: { show: false },
         splitLine: { show: false },
         axisLabel: { show: false },
@@ -66,42 +72,45 @@ const TREND_SERIES = [
 ];
 
 /** 缓存实时趋势折线 option：左轴计数（OPS/连接/键），右轴内存 MB */
-export const buildCacheTrendOption = (points: CacheTrendPoint[]): any => ({
-  tooltip: { trigger: 'axis' },
-  legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: TEXT_SUB, fontSize: 12 } },
-  grid: { left: 48, right: 48, top: 30, bottom: 24 },
-  xAxis: {
-    type: 'category',
-    boundaryGap: false,
-    data: points.map((p) => p.time),
-    axisLabel: { color: TEXT_SUB, fontSize: 11 },
-    axisLine: { lineStyle: { color: AXIS_LINE } },
-    axisTick: { show: false },
-  },
-  yAxis: [
-    {
-      type: 'value',
-      name: '次数',
-      nameTextStyle: { color: TEXT_SUB, fontSize: 11 },
-      axisLabel: { color: TEXT_SUB, fontSize: 11 },
-      splitLine: { lineStyle: { color: SPLIT_LINE } },
+export const buildCacheTrendOption = (points: CacheTrendPoint[]): any => {
+  const { textSub, splitLine, axisLine } = chartPalette();
+  return {
+    tooltip: { trigger: 'axis' },
+    legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: textSub, fontSize: 12 } },
+    grid: { left: 48, right: 48, top: 30, bottom: 24 },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: points.map((p) => p.time),
+      axisLabel: { color: textSub, fontSize: 11 },
+      axisLine: { lineStyle: { color: axisLine } },
+      axisTick: { show: false },
     },
-    {
-      type: 'value',
-      name: 'MB',
-      nameTextStyle: { color: TEXT_SUB, fontSize: 11 },
-      axisLabel: { color: TEXT_SUB, fontSize: 11 },
-      splitLine: { show: false },
-    },
-  ],
-  series: TREND_SERIES.map((s) => ({
-    name: s.name,
-    type: 'line',
-    smooth: true,
-    showSymbol: false,
-    yAxisIndex: s.axis,
-    data: points.map((p) => p[s.key]),
-    lineStyle: { width: 2, color: s.color },
-    itemStyle: { color: s.color },
-  })),
-});
+    yAxis: [
+      {
+        type: 'value',
+        name: '次数',
+        nameTextStyle: { color: textSub, fontSize: 11 },
+        axisLabel: { color: textSub, fontSize: 11 },
+        splitLine: { lineStyle: { color: splitLine } },
+      },
+      {
+        type: 'value',
+        name: 'MB',
+        nameTextStyle: { color: textSub, fontSize: 11 },
+        axisLabel: { color: textSub, fontSize: 11 },
+        splitLine: { show: false },
+      },
+    ],
+    series: TREND_SERIES.map((s) => ({
+      name: s.name,
+      type: 'line',
+      smooth: true,
+      showSymbol: false,
+      yAxisIndex: s.axis,
+      data: points.map((p) => p[s.key]),
+      lineStyle: { width: 2, color: s.color },
+      itemStyle: { color: s.color },
+    })),
+  };
+};

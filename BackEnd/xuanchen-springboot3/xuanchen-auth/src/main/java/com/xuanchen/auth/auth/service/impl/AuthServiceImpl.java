@@ -36,6 +36,13 @@ import java.util.regex.Pattern;
  */
 @Service
 public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IAuthService {
+
+    /**
+     * 允许保存的主题 key 白名单（须与前端 src/themes/index.ts 的 THEMES 注册表保持一致）
+     */
+    private static final Set<String> ALLOWED_THEMES = Set.of(
+            "classic", "ink", "inkDark", "tech", "eyeGreen", "purple", "warm", "warmDark");
+
     @Autowired
     private AuthMapper authMapper;
 
@@ -132,6 +139,9 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
             userInfo.setMobile((String) userData.get("mobile"));
             userInfo.setEmail((String) userData.get("email"));
             userInfo.setAvatar((String) userData.get("avatar"));
+            Object themeObj = userData.get("theme");
+            String theme = themeObj == null ? null : themeObj.toString();
+            userInfo.setTheme(StringUtil.isEmpty(theme) ? "classic" : theme);
         }
         userInfo.setToken(token);
         userInfo.setPwdResetRequired(CommonConst.YES.equals(sysUser.getPwdResetRequired()) ? CommonConst.YES : CommonConst.NO);
@@ -274,19 +284,9 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
             return false;
         }
         String storedHash = sysUser.getPassword();
-        if (!passwordCodec.matches(password, storedHash, sysUser.getSalt())) {
+        if (!passwordCodec.matches(password, storedHash)) {
             addLoginFailOvertimes(username, clientIp);
             return false;
-        }
-        if (!passwordCodec.isBcrypt(storedHash)) {
-            String upgradedHash = passwordCodec.encode(password);
-            UpdateWrapper<Auth> updateWrapper = new UpdateWrapper<>();
-            updateWrapper.set("password", upgradedHash)
-                    .set("salt", null)
-                    .eq("user_name", username);
-            update(updateWrapper);
-            sysUser.setPassword(upgradedHash);
-            sysUser.setSalt(null);
         }
         return true;
     }
@@ -339,7 +339,6 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
         UpdateWrapper<Auth> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("id", sysUser.getId())
                 .set("password", authServiceCommon.encryptPassword(newPassword))
-                .set("salt", null)
                 .set("pwd_reset_required", CommonConst.NO);
         update(updateWrapper);
         kickOutAllSessions(userName);
@@ -397,6 +396,19 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
         return data;
     }
 
+    @Override
+    public boolean updateTheme(String userName, String theme) {
+        if (StringUtil.isEmpty(userName) || StringUtil.isEmpty(theme)) {
+            return false;
+        }
+        if (!ALLOWED_THEMES.contains(theme)) {
+            return false;
+        }
+        com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Auth> uw =
+                new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<>();
+        uw.eq("user_name", userName).set("theme", theme);
+        return update(uw);
+    }
     @Override
     public String encryptPassword(String rawPassword) {
         return authServiceCommon.encryptPassword(rawPassword);

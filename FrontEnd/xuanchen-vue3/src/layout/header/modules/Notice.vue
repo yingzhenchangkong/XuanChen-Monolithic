@@ -238,7 +238,7 @@ const goMyTodo = () => {
 }
 
 .bell-wrap:hover .icon {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .notice-menu {
@@ -264,7 +264,7 @@ const goMyTodo = () => {
 }
 
 .notice-color {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .approve-color {

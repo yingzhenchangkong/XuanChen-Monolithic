@@ -41,10 +41,11 @@ public class OfficeEditController {
     @GetMapping("/config")
     public Result<Map<String, Object>> config(@RequestParam(name = "fileId") String fileId,
                                               @RequestParam(name = "mode", required = false, defaultValue = "edit") String mode,
+                                              @RequestParam(name = "theme", required = false) String theme,
                                               HttpServletRequest request) {
         String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         try {
-            return Result.success(officeEditService.buildConfig(fileId, username, isAdmin(), "view".equals(mode)));
+            return Result.success(officeEditService.buildConfig(fileId, username, isAdmin(), "view".equals(mode), theme));
         } catch (IllegalArgumentException e) {
             return Result.badRequest(e.getMessage());
         } catch (Exception e) {

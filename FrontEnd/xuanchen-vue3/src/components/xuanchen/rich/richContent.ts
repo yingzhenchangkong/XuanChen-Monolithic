@@ -46,6 +46,45 @@ export function isEmptyDoc(doc?: JSONContent | null): boolean {
   return children.every(child => isEmptyDoc(child))
 }
 
+/**
+ * TipTap JSON → 带结构的纯文本（知识库 RAG 入库用）。
+ * 只保留语义内容：标题/列表转 Markdown 前缀，图片取 alt 说明；
+ * 加粗/颜色/对齐等纯样式标记全部丢弃，避免 HTML/JSON 语法污染向量检索。
+ */
+export function richJsonToPlainText(json?: string | null): string {
+  const inline = (nodes: JSONContent[] = []): string =>
+    nodes.map(node => {
+      if (node.type === 'text') return node.text ?? ''
+      if (node.type === 'hardBreak') return '\n'
+      if (node.type === 'image') {
+        const alt = node.attrs?.alt
+        return alt ? `[图片：${alt}]` : ''
+      }
+      return inline(node.content)
+    }).join('')
+
+  const block = (node: JSONContent): string => {
+    if (node.type === 'paragraph') return inline(node.content)
+    if (node.type === 'heading') {
+      const level = Math.min(6, Math.max(1, Number(node.attrs?.level) || 1))
+      return `${'#'.repeat(level)} ${inline(node.content)}`
+    }
+    if (node.type === 'bulletList') {
+      return (node.content ?? []).map(item => `- ${inline(item.content).trim()}`).join('\n')
+    }
+    if (node.type === 'orderedList') {
+      return (node.content ?? [])
+        .map((item, index) => `${index + 1}. ${inline(item.content).trim()}`).join('\n')
+    }
+    if (node.type === 'codeBlock') return inline(node.content)
+    if (node.type === 'blockquote') return inline(node.content).split('\n').map(l => `> ${l}`).join('\n')
+    if (node.type === 'horizontalRule') return '---'
+    return inline(node.content)
+  }
+
+  return (parseDoc(json).content ?? []).map(block).filter(line => line.trim()).join('\n\n').trim()
+}
+
 const ALLOWED_TAGS = new Set([
   'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'span', 'div',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote',

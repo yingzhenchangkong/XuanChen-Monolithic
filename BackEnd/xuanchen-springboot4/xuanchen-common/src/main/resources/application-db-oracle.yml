@@ -1,0 +1,26 @@
+# ============================================================
+# 主库：Oracle（11g / 12c+，由 XC_DB_ORACLE_MODE 切换）
+# 激活：XC_DB_PROFILE=oracle（boot application.yml 的 include 自动拼成 db-oracle），并同时设置
+#   SPRING_DATASOURCE_URL=jdbc:oracle:thin:@//host:1521/service_name
+#   SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
+# 交付包用 -Pdb-oracle 打 ojdbc11；版本由 Spring Boot BOM 管理，无需装私服。
+# 首次安装：先用 Oracle 用户作为 schema，执行 Documents/db/oracle/V1__init.sql 与 V1__seed.sql
+#   （两者均带 SET DEFINE OFF，seed 中 datetime 字面量已改写为 TO_TIMESTAMP）。
+# ============================================================
+xuanchen:
+  db:
+    vendor: oracle
+    # 11g=ROWNUM 分页 + LIMIT→ROWNUM 包裹；12c=OFFSET/FETCH（默认）
+    mode: ${XC_DB_ORACLE_MODE:12c}
+    strict: ${XC_DB_STRICT:false}
+    # Oracle 必须走方言显式 DbType：11g=ORACLE(ROWNUM)、12c=ORACLE_12C(OFFSET/FETCH)
+    auto-detect-pagination: false
+
+spring:
+  datasource:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:oracle.jdbc.OracleDriver}
+    druid:
+      validation-query: SELECT 1 FROM DUAL
+      # wall 防火墙按 MySQL 语法解析，Oracle 下会误伤 MERGE / FETCH
+      filters: stat
+      pool-prepared-statements: false

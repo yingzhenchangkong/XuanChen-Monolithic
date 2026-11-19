@@ -18,13 +18,27 @@ public final class FileMagicUtil {
     }
 
     /**
+     * 媒体类扩展名（浏览器原生可播的容器格式，供文件中心在线预览）。
+     * 大小限制与普通文件分开（xuanchen.fileinfo.media-max-size，默认 1GB），
+     * 上传校验与分片任务校验共用本集合，勿在其他类重复维护。
+     */
+    public static final Set<String> MEDIA_EXTS = Set.of(
+            "mp4", "mov", "webm", "ogg", "mp3", "wav", "flac", "m4a");
+
+    public static boolean isMediaExt(String ext) {
+        return ext != null && MEDIA_EXTS.contains(ext);
+    }
+
+    /**
      * 通用上传允许的扩展名总白名单
      */
     public static final Set<String> GENERAL_ALLOW = Set.of(
             "jpg", "jpeg", "png", "gif", "webp", "bmp",
             "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
             "txt", "md", "csv", "json", "zip", "rar", "7z",
-            "svg", "dwg", "dxf");
+            "svg", "dwg", "dxf",
+            //媒体类与 MEDIA_EXTS 保持一致
+            "mp4", "mov", "webm", "ogg", "mp3", "wav", "flac", "m4a");
 
     /**
      * 无稳定魔数、按扩展名直接放行的纯文本类
@@ -96,6 +110,39 @@ public final class FileMagicUtil {
         //DXF：ASCII 文本，节头为 "  0\r\nSECTION" / "999" 注释开头，取前 64 字节做启发式
         if (looksLikeDxf(bytes)) {
             return Set.of("dxf");
+        }
+        //ISO BMFF 容器（mp4/mov/m4a/m4v）：偏移 4 起 "ftyp"，按 brand 细分
+        if (bytes[4] == 'f' && bytes[5] == 't' && bytes[6] == 'y' && bytes[7] == 'p') {
+            String brand = new String(bytes, 8, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            if (brand.startsWith("qt")) {
+                return Set.of("mov");
+            }
+            if (brand.startsWith("M4A") || brand.startsWith("M4B")) {
+                return Set.of("m4a");
+            }
+            return Set.of("mp4", "mov", "m4a");
+        }
+        //EBML 容器（webm/mkv）: 1A 45 DF A3（白名单只收 webm）
+        if ((bytes[0] & 0xFF) == 0x1A && bytes[1] == 0x45 && (bytes[2] & 0xFF) == 0xDF && (bytes[3] & 0xFF) == 0xA3) {
+            return Set.of("webm");
+        }
+        //OGG: "OggS"
+        if (bytes[0] == 'O' && bytes[1] == 'g' && bytes[2] == 'g' && bytes[3] == 'S') {
+            return Set.of("ogg");
+        }
+        //WAV: RIFF....WAVE（RIFF 已被 WEBP 分支排除，此处补 WAVE 子类型）
+        if (bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+                && bytes[8] == 'W' && bytes[9] == 'A' && bytes[10] == 'V' && bytes[11] == 'E') {
+            return Set.of("wav");
+        }
+        //FLAC: "fLaC"
+        if (bytes[0] == 'f' && bytes[1] == 'L' && bytes[2] == 'a' && bytes[3] == 'C') {
+            return Set.of("flac");
+        }
+        //MP3: "ID3" 标签头或 0xFFEx 帧同步
+        if ((bytes[0] == 'I' && bytes[1] == 'D' && bytes[2] == '3')
+                || ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
+            return Set.of("mp3");
         }
         return Set.of();
     }

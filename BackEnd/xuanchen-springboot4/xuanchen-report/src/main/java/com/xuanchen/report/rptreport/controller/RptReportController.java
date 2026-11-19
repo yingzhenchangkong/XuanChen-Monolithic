@@ -43,10 +43,11 @@ public class RptReportController {
     private DefinitionCacheService definitionCacheService;
 
     /**
-     * 分页列表（管理）
+     * 分页列表（只读）：与菜单权限 report:list 对齐，登录用户只要被授予报表菜单即可查看。
+     * 新增/修改/删除等写操作仍限 admin。
      */
     @GetMapping("/list")
-    @PreAuthorize("hasRole('admin')")
+    @PreAuthorize("hasAuthority('report:list')")
     public Result<IPage<RptReport>> list(RptReport rptReport,
                                          @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                                          @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {

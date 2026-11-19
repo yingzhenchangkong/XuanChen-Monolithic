@@ -11,33 +11,11 @@
  Target Server Version : 80046 (8.0.46)
  File Encoding         : 65001
 
- Date: 13/11/2026 23:56:13
+ Date: 17/11/2026 06:00:41
 */
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
-
--- ----------------------------
--- Table structure for ai_audit_log
--- ----------------------------
-DROP TABLE IF EXISTS `ai_audit_log`;
-CREATE TABLE `ai_audit_log`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键',
-  `username` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '操作人',
-  `action` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '动作：chat/doc_upload/doc_text/doc_import/doc_parse/doc_reparse/doc_delete/feedback',
-  `module` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '模块：ai-chat/ai-kb',
-  `biz_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '业务id：sessionId/docId',
-  `detail` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '详情（问题/文件名等，已截断）',
-  `ip` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '客户端IP',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  INDEX `idx_ai_audit_user`(`username` ASC) USING BTREE,
-  INDEX `idx_ai_audit_action`(`action` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI操作审计日志' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of ai_audit_log
--- ----------------------------
 
 -- ----------------------------
 -- Table structure for ai_document
@@ -156,122 +134,6 @@ CREATE TABLE `ai_session`  (
 -- ----------------------------
 
 -- ----------------------------
--- Table structure for api
--- ----------------------------
-DROP TABLE IF EXISTS `api_info`;
-CREATE TABLE `api_info`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
-  `api_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '接口编码（访问路径 /open/api/{api_code}）',
-  `api_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '接口名称',
-  `api_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）',
-  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '状态（0草稿，1已发布，2已停用）',
-  `steps` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '步骤链配置JSON（数组：sql/http/map/save 四类步骤）',
-  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '备注',
-  `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
-  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '更新人',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-  `cache_ttl` int NULL DEFAULT 0 COMMENT '结果缓存秒数（0=不缓存，仅对外分发路径生效）',
-  `alert_users` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '失败告警用户（登录名，逗号分隔，空=不推送）',
-  `response_schema` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '响应契约（JSON Schema 子集，非空则调用返回硬校验）',
-  `mask_fields` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '敏感字段脱敏路径（逗号分隔，支持点路径与数组穿透）',
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `uk_api_code`(`api_code` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 接口定义' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of api_info
--- ----------------------------
-INSERT INTO `api_info` VALUES ('2116897640980148225', 'test', '测试', NULL, 0, '[{\"type\":\"save\",\"name\":\"archive\",\"config\":{\"source\":\"params\"}}]', '', 0, 'admin4', '2026-11-01 22:18:22', 'admin4', '2026-11-01 22:18:22', 0, NULL, NULL, NULL);
-
--- ----------------------------
--- Table structure for api_data
--- ----------------------------
-DROP TABLE IF EXISTS `api_data`;
-CREATE TABLE `api_data`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
-  `api_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '来源接口编码',
-  `data` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '采集数据JSON',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '采集时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  INDEX `idx_open_data_code_time`(`api_code` ASC, `create_time` DESC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 采集数据' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of api_data
--- ----------------------------
-
--- ----------------------------
--- Table structure for api_schedule
--- ----------------------------
-DROP TABLE IF EXISTS `api_schedule`;
-CREATE TABLE `api_schedule`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
-  `api_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '接口编码',
-  `cron` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'cron 表达式（Spring 6 位格式）',
-  `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '是否启用（0停用，1启用）',
-  `last_run_time` datetime NULL DEFAULT NULL COMMENT '上次执行时间',
-  `next_run_time` datetime NULL DEFAULT NULL COMMENT '下次执行时间（到点即被调度器扫描执行）',
-  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '备注',
-  `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
-  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '更新人',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  INDEX `idx_open_sched_next`(`enabled` ASC, `next_run_time` ASC) USING BTREE,
-  INDEX `idx_open_sched_code`(`api_code` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 定时采集配置' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of api_schedule
--- ----------------------------
-
--- ----------------------------
--- Table structure for api_consumer
--- ----------------------------
-DROP TABLE IF EXISTS `api_consumer`;
-CREATE TABLE `api_consumer`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
-  `app_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '应用Key（公开标识）',
-  `app_secret` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '应用密钥（用于 HMAC 签名，仅创建/重置时返回一次）',
-  `app_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '应用名称',
-  `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '状态（0停用，1启用）',
-  `rate_limit` int NULL DEFAULT 60 COMMENT '每分钟最大调用次数（0=不限）',
-  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '备注',
-  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '更新人',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `uk_consumer_app_key`(`app_key` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 开放接入方' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of api_consumer
--- ----------------------------
-
--- ----------------------------
--- Table structure for api_grant
--- ----------------------------
-DROP TABLE IF EXISTS `api_grant`;
-CREATE TABLE `api_grant`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
-  `app_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '应用Key',
-  `api_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '接口编码',
-  `expire_time` datetime NULL DEFAULT NULL COMMENT '过期时间（空=永久）',
-  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `uk_grant_key_code`(`app_key` ASC, `api_code` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 接入方授权' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of api_grant
--- ----------------------------
-
--- ----------------------------
 -- Table structure for api_collect
 -- ----------------------------
 DROP TABLE IF EXISTS `api_collect`;
@@ -308,6 +170,100 @@ CREATE TABLE `api_collect`  (
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 采集任务' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
+-- Records of api_collect
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for api_consumer
+-- ----------------------------
+DROP TABLE IF EXISTS `api_consumer`;
+CREATE TABLE `api_consumer`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
+  `app_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '应用Key（公开标识）',
+  `app_secret` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '应用密钥（用于 HMAC 签名，仅创建/重置时返回一次）',
+  `app_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '应用名称',
+  `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '状态（0停用，1启用）',
+  `rate_limit` int NULL DEFAULT 60 COMMENT '每分钟最大调用次数（0=不限）',
+  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '备注',
+  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '更新人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_consumer_app_key`(`app_key` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 开放接入方' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of api_consumer
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for api_data
+-- ----------------------------
+DROP TABLE IF EXISTS `api_data`;
+CREATE TABLE `api_data`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
+  `api_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '来源接口编码',
+  `data` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '采集数据JSON',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '采集时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_open_data_code_time`(`api_code` ASC, `create_time` DESC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 采集数据' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of api_data
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for api_grant
+-- ----------------------------
+DROP TABLE IF EXISTS `api_grant`;
+CREATE TABLE `api_grant`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
+  `app_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '应用Key',
+  `api_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '接口编码',
+  `expire_time` datetime NULL DEFAULT NULL COMMENT '过期时间（空=永久）',
+  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_grant_key_code`(`app_key` ASC, `api_code` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 接入方授权' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of api_grant
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for api_info
+-- ----------------------------
+DROP TABLE IF EXISTS `api_info`;
+CREATE TABLE `api_info`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
+  `api_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '接口编码（访问路径 /open/api/{api_code}）',
+  `api_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '接口名称',
+  `api_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）',
+  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '状态（0草稿，1已发布，2已停用）',
+  `steps` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '步骤链配置JSON（数组：sql/http/map/save 四类步骤）',
+  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '备注',
+  `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
+  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '更新人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  `cache_ttl` int NULL DEFAULT 0 COMMENT '结果缓存秒数（0=不缓存，仅对外分发路径生效）',
+  `alert_users` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '失败告警用户（登录名，逗号分隔，空=不推送）',
+  `response_schema` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '响应契约（JSON Schema 子集，非空则调用返回硬校验）',
+  `mask_fields` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '敏感字段脱敏路径（逗号分隔，支持点路径与数组穿透）',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_api_code`(`api_code` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 接口定义' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of api_info
+-- ----------------------------
+INSERT INTO `api_info` VALUES ('2116897640980148225', 'test', '测试', NULL, 0, '[{\"type\":\"save\",\"name\":\"archive\",\"config\":{\"source\":\"params\"}}]', '', 0, 'admin4', '2026-11-01 22:18:22', 'admin4', '2026-11-01 22:18:22', 0, NULL, NULL, NULL);
+
+-- ----------------------------
 -- Table structure for api_point
 -- ----------------------------
 DROP TABLE IF EXISTS `api_point`;
@@ -335,6 +291,36 @@ CREATE TABLE `api_point`  (
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 工业采集位号' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
+-- Records of api_point
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for api_schedule
+-- ----------------------------
+DROP TABLE IF EXISTS `api_schedule`;
+CREATE TABLE `api_schedule`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
+  `api_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '接口编码',
+  `cron` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'cron 表达式（Spring 6 位格式）',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '是否启用（0停用，1启用）',
+  `last_run_time` datetime NULL DEFAULT NULL COMMENT '上次执行时间',
+  `next_run_time` datetime NULL DEFAULT NULL COMMENT '下次执行时间（到点即被调度器扫描执行）',
+  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '备注',
+  `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
+  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '更新人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_open_sched_next`(`enabled` ASC, `next_run_time` ASC) USING BTREE,
+  INDEX `idx_open_sched_code`(`api_code` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 定时采集配置' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of api_schedule
+-- ----------------------------
+
+-- ----------------------------
 -- Table structure for api_version
 -- ----------------------------
 DROP TABLE IF EXISTS `api_version`;
@@ -355,7 +341,7 @@ CREATE TABLE `api_version`  (
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '接口 配置版本快照' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
--- Records of api_collect
+-- Records of api_version
 -- ----------------------------
 
 -- ----------------------------
@@ -975,6 +961,28 @@ CREATE TABLE `gen_table_sub`  (
 -- ----------------------------
 
 -- ----------------------------
+-- Table structure for log_ai
+-- ----------------------------
+DROP TABLE IF EXISTS `log_ai`;
+CREATE TABLE `log_ai`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键',
+  `username` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '操作人',
+  `action` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '动作：chat/doc_upload/doc_text/doc_import/doc_parse/doc_reparse/doc_delete/feedback',
+  `module` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '模块：ai-chat/ai-kb',
+  `biz_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '业务id：sessionId/docId',
+  `detail` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '详情（问题/文件名等，已截断）',
+  `ip` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '客户端IP',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_log_ai_user`(`username` ASC) USING BTREE,
+  INDEX `idx_log_ai_action`(`action` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '日志 AI' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of log_ai
+-- ----------------------------
+
+-- ----------------------------
 -- Table structure for log_api
 -- ----------------------------
 DROP TABLE IF EXISTS `log_api`;
@@ -1020,7 +1028,7 @@ CREATE TABLE `log_bpm_node`  (
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `uk_log_bpm_node`(`instance_id` ASC, `node_key` ASC, `handler_code` ASC, `phase` ASC, `enter_round` ASC) USING BTREE,
   INDEX `idx_log_bpm_node_status`(`status` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '流程节点后端处理器执行日志' ROW_FORMAT = DYNAMIC;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '日志 流程节点处理器执行' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of log_bpm_node
@@ -1051,6 +1059,32 @@ CREATE TABLE `log_generator`  (
 
 -- ----------------------------
 -- Records of log_generator
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for log_job
+-- ----------------------------
+DROP TABLE IF EXISTS `log_job`;
+CREATE TABLE `log_job`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `job_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `job_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `instance_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '执行实例标识（IP:port:uuid）',
+  `trigger_type` tinyint NOT NULL COMMENT '1定时 2手动 3重试',
+  `retry_times` int NOT NULL DEFAULT 0,
+  `start_time` datetime NOT NULL,
+  `end_time` datetime NULL DEFAULT NULL,
+  `duration_ms` bigint NULL DEFAULT NULL,
+  `status` tinyint NOT NULL COMMENT '0运行中 1成功 2失败 3超时 4跳过(未抢到锁)',
+  `error_msg` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '错误摘要 + 堆栈（截断 2000 字）',
+  `create_time` datetime NULL DEFAULT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_log_job_time`(`job_code` ASC, `start_time` ASC) USING BTREE,
+  INDEX `idx_log_job_status`(`status` ASC, `start_time` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '日志 统一任务调度' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of log_job
 -- ----------------------------
 
 -- ----------------------------
@@ -1449,27 +1483,27 @@ CREATE TABLE `sys_account`  (
   `password` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '密码',
   `pwd_reset_required` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否要求下次登录修改密码（1是0否）',
   `status` tinyint(1) NULL DEFAULT NULL COMMENT '账号状态（1正常2冻结）',
-  `salt` varchar(8) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '盐值（sb3用）',
   `order_no` int NULL DEFAULT NULL COMMENT '排序码',
   `del_flag` tinyint(1) NULL DEFAULT 0 COMMENT '删除状态（0正常，1已删除）',
   `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建人',
   `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
   `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '更新人',
   `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  `theme` varchar(32) NULL DEFAULT NULL COMMENT '界面主题偏好（classic/ink/inkDark/tech，空值按 classic 处理）',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户账号表' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of sys_account
 -- ----------------------------
-INSERT INTO `sys_account` VALUES ('1757768950749499393', '2111585397828644865', 'admin', '管理员', NULL, '18931540689', 'admin@xuanchen.com', '0c633818ae54281006d5ef2ee7559d6af1df38d4fe93aea77c733adc9a817df2d3149ce6c7e053e97d67de3d028ec61c921e4b4b6b66e3b787e193bb0a6e5d39', 0, 1, 'hBOpLQrn', NULL, 0, 'super', '2024-02-14 22:09:10', 'admin4', '2026-10-18 06:30:50');
-INSERT INTO `sys_account` VALUES ('1757769284339273730', '2111586696175448065', 'test01', '测试01', NULL, '18931541689', 'test01@xuanchen.com', '77a399ac55ae7b8400f27ef6c7d936d623bf54137a6c356cd96d97d14895dcae756e60f1cfd70bc3b2069800f206950ef1ef13169898df979b034217af528acb', 0, 1, 'RAtMIWos', NULL, 0, 'admin', '2024-02-14 22:10:30', 'admin4', '2026-10-18 06:35:52');
-INSERT INTO `sys_account` VALUES ('1757769358909804546', '2111586977894264834', 'test02', '测试02', NULL, '18931542689', 'test02@xuanchen.com', '9e83250f13f5ad1d60c468602bdc399237cfa5462d1f431fca9726a888f14fb086ab3abba7197b420397f23cfa87f072f57afb3b77d8b343e0c4a434861d2b52', 0, 1, 'icXXjqXS', NULL, 0, 'admin', '2024-02-14 22:10:48', 'admin4', '2026-10-18 06:36:02');
-INSERT INTO `sys_account` VALUES ('1772395839434694658', '2111587377011650562', 'test03', '测试03', NULL, '18931543689', 'test03@xuanchen.com', 'f867ff114a35884dce6879007c0d6f80ed5215cd584bc21aa94425dc5795216d7d2b6fc7110abd503eba305eeed65bbd165093ee0742346b6a20170ae8f8c2d5', 0, 1, 'WV!cdspi', NULL, 0, NULL, '2024-03-26 06:51:12', 'admin4', '2026-10-18 06:37:26');
-INSERT INTO `sys_account` VALUES ('1772396269187276802', '2111587659510607873', 'test04', '测试04', NULL, '18931544689', 'test04@xuanchen.com', '8adc7121a7680e80c2bf7220d04e025ecdf5fca6110f603c29c4e94cf2873d161d5cf22b14ac30d0d7d58cea9000e7bd9a595f09b2e67514579932cf6d0b8bd8', 0, 1, 'fucgEGEe', NULL, 0, NULL, '2024-03-26 06:52:55', 'admin4', '2026-10-18 06:38:32');
-INSERT INTO `sys_account` VALUES ('1779508954504761345', '2111587929095303170', 'test05', '测试05', NULL, '18931545689', 'test05@xuanchen.com', 'dfccc65fb09352a3f7fb7e971d96aaa9feafbc38fd5d61815ef2dc8c721743b009e4bcdc9c19cef1805a905157ee8fb66d588334803d93519608a9117631aacd', 0, 1, 'cFy&xQYO', NULL, 0, 'admin', '2024-04-14 21:56:11', 'admin4', '2026-10-18 06:39:43');
-INSERT INTO `sys_account` VALUES ('1779511801023696897', '2111588170670436353', 'test06', '测试06', NULL, '18931546689', 'test06@xuanchen.com', 'd67ed4a624a53499d0bfa739aaf4e59071314a9cf1dd9cf59a17577a6d80d8d5f90c2dab9e3819b81321532261fea439d0869869961c5a0e980c98941389cc61', 0, 1, 'iRbcpUG%', NULL, 0, 'admin', '2024-04-14 22:07:30', 'admin4', '2026-10-18 06:40:35');
-INSERT INTO `sys_account` VALUES ('1779511801023696898', '2111585678603743233', 'admin4', '管理员4', NULL, '18931548689', 'admin4@xuanchen.com', '$2a$10$lSSiQQ4P1atDCM89UxYZJOMWLSeseVtecdmIifTJNCzRJ1dbPi6EW', 0, 1, NULL, NULL, 0, 'super', '2026-03-27 09:48:15', 'admin4', '2026-10-18 06:30:43');
+INSERT INTO `sys_account` VALUES ('1757768950749499393', '2111585397828644865', 'admin', '管理员', NULL, '18931540689', 'admin@xuanchen.com', '$2a$10$2hP6PMP/Scm4.Z8YukXEl./n6PxGthxQzaNLA1kMHnZbOM4DTH8WG', '0', '1', NULL, '0', 'super', '2024-02-14 22:09:10', 'admin4', '2026-10-18 06:30:50', 'classic');
+INSERT INTO `sys_account` VALUES ('1779511801023696898', '2111585678603743233', 'admin4', '管理员4', NULL, '18931548689', 'admin4@xuanchen.com', '$2a$10$lSSiQQ4P1atDCM89UxYZJOMWLSeseVtecdmIifTJNCzRJ1dbPi6EW', '0', '1', NULL, '0', 'super', '2026-03-27 09:48:15', 'admin4', '2026-10-18 06:30:43', 'classic');
+INSERT INTO `sys_account` VALUES ('1757769284339273730', '2111586696175448065', 'test01', '测试01', NULL, '18931541689', 'test01@xuanchen.com', '$2a$10$EOPQH61IWychCof5ynyLze2hX7M/w3i1JqFB7b1FZF1RhT2UQczJm', '0', '1', NULL, '0', NULL, '2024-02-14 22:10:30', NULL, '2026-10-18 06:35:52', NULL);
+INSERT INTO `sys_account` VALUES ('1757769358909804546', '2111586977894264834', 'test02', '测试02', NULL, '18931542689', 'test02@xuanchen.com', '$2a$10$boUO.qjsEqCFpgHtCm5kRe.l5jyYpooZIN4DvG0o8jpooDKU./dk6', '0', '1', NULL, '0', NULL, '2024-02-14 22:10:48', NULL, '2026-10-18 06:36:02', NULL);
+INSERT INTO `sys_account` VALUES ('1772395839434694658', '2111587377011650562', 'test03', '测试03', NULL, '18931543689', 'test03@xuanchen.com', '$2a$10$q68Oex3mVrpRJagWXL4qI.ZgE2Wrr0qiJagy0AXJc0sxqoTekoaRK', '0', '1', NULL, '0', NULL, '2024-03-26 06:51:12', NULL, '2026-10-18 06:37:26', NULL);
+INSERT INTO `sys_account` VALUES ('1772396269187276802', '2111587659510607873', 'test04', '测试04', NULL, '18931544689', 'test04@xuanchen.com', '$2a$10$slGUgdwbaDOGW/zL7xKZpumnsc20w.XyGW4Drht2TLpxMRvtBFtZi', '0', '1', NULL, '0', NULL, '2024-03-26 06:52:55', NULL, '2026-10-18 06:38:32', NULL);
+INSERT INTO `sys_account` VALUES ('1779508954504761345', '2111587929095303170', 'test05', '测试05', NULL, '18931545689', 'test05@xuanchen.com', '$2a$10$KioTkvS5cOMavkbIyax2EON.pBlAlbOQTjJsebjCXyjrLnoVTZnae', '0', '1', NULL, '0', NULL, '2024-04-14 21:56:11', NULL, '2026-10-18 06:39:43', NULL);
+INSERT INTO `sys_account` VALUES ('1779511801023696897', '2111588170670436353', 'test06', '测试06', NULL, '18931546689', 'test06@xuanchen.com', '$2a$10$/2vQHtqZIhhmYFEqcMKCqeH1a1hH3qVPrftS64XUWpNl2LTZijdr.', '0', '1', NULL, '0', NULL, '2024-04-14 22:07:30', NULL, '2026-10-18 06:40:35', NULL);
 
 -- ----------------------------
 -- Table structure for sys_account_role
@@ -1570,6 +1604,7 @@ INSERT INTO `sys_dict` VALUES ('1988219272327151617', 'yes_no', '是否', 1, 1, 
 INSERT INTO `sys_dict` VALUES ('2012158527658344450', 'config_type', '参数类型', 3, 1, 0, 'admin', '2026-01-16 21:42:32', 'admin', '2026-02-14 22:52:43');
 INSERT INTO `sys_dict` VALUES ('2015181385600995330', 'account_status', '账号状态', 4, 1, 0, 'admin', '2026-01-25 05:54:17', 'admin', '2026-02-14 22:52:47');
 INSERT INTO `sys_dict` VALUES ('2022685399402033153', 'succ_fail', '成功失败', 2, 1, 0, 'admin', '2026-02-14 22:52:34', NULL, NULL);
+INSERT INTO `sys_dict` VALUES ('2026111414000000001', 'todo_type', '待办类型', 14, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
 INSERT INTO `sys_dict` VALUES ('2026841705318932481', 'db_conn_type', '数据库连接类型', 5, 1, 0, 'admin', '2026-02-26 10:08:14', NULL, NULL);
 INSERT INTO `sys_dict` VALUES ('2026844564127178753', 'db_table_column_type', '数据库表字段类型', 6, 1, 0, 'admin', '2026-02-26 10:19:36', NULL, NULL);
 INSERT INTO `sys_dict` VALUES ('2026846530785992706', 'ui_control_type', '前端控件类型', 7, 1, 0, 'admin', '2026-02-26 10:27:25', NULL, NULL);
@@ -1579,7 +1614,6 @@ INSERT INTO `sys_dict` VALUES ('2110984511192494081', 'marital_status', '婚姻�
 INSERT INTO `sys_dict` VALUES ('2110984843473645570', 'education', '学历', 11, 1, 0, 'admin4', '2026-10-16 14:43:02', 'admin4', '2026-10-16 14:43:02');
 INSERT INTO `sys_dict` VALUES ('2110985368617283586', 'person_type', '人员类型', 12, 1, 0, 'admin4', '2026-10-16 14:45:07', 'admin4', '2026-10-16 14:45:07');
 INSERT INTO `sys_dict` VALUES ('2111180307926011906', 'person_status', '人员状态', 13, 1, 0, 'admin4', '2026-10-17 03:39:44', 'admin4', '2026-10-17 03:39:44');
-INSERT INTO `sys_dict` VALUES ('2026111414000000001', 'todo_type', '待办类型', 14, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
 
 -- ----------------------------
 -- Table structure for sys_dict_item
@@ -1611,6 +1645,11 @@ INSERT INTO `sys_dict_item` VALUES ('2015181432967270402', 'account_status', '�
 INSERT INTO `sys_dict_item` VALUES ('2015181480673284097', 'account_status', '冻结', '2', 2, 1, 0, 'admin', '2026-01-25 05:54:40', NULL, NULL);
 INSERT INTO `sys_dict_item` VALUES ('2022685559305678850', 'succ_fail', '成功', '1', 1, 1, 0, 'admin', '2026-02-14 22:53:12', NULL, NULL);
 INSERT INTO `sys_dict_item` VALUES ('2022685602842554369', 'succ_fail', '失败', '0', 2, 1, 0, 'admin', '2026-02-14 22:53:22', NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026111414000000011', 'todo_type', '个人', 'personal', 1, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026111414000000012', 'todo_type', '公司', 'company', 2, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026111414000000013', 'todo_type', '生活', 'life', 3, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026111414000000014', 'todo_type', '运动', 'sport', 4, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026111414000000015', 'todo_type', '其他', 'other', 5, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
 INSERT INTO `sys_dict_item` VALUES ('2026841998664359937', 'db_conn_type', 'MySQL', 'mysql', 1, 1, 0, 'admin', '2026-02-26 10:09:24', NULL, NULL);
 INSERT INTO `sys_dict_item` VALUES ('2026842286813044738', 'db_conn_type', 'PostgreSQL', 'postgresql', 2, 1, 0, 'admin', '2026-02-26 10:10:33', NULL, NULL);
 INSERT INTO `sys_dict_item` VALUES ('2026843088566837249', 'db_conn_type', 'SQL Server', 'sqlserver', 3, 1, 0, 'admin', '2026-02-26 10:13:44', NULL, NULL);
@@ -1658,11 +1697,59 @@ INSERT INTO `sys_dict_item` VALUES ('2111180596120834049', 'person_status', '在
 INSERT INTO `sys_dict_item` VALUES ('2111180640840503297', 'person_status', '试用', '2', 2, 1, 0, 'admin4', '2026-10-17 03:41:03', 'admin4', '2026-10-17 03:41:03');
 INSERT INTO `sys_dict_item` VALUES ('2111180677419028482', 'person_status', '离职', '3', 3, 1, 0, 'admin4', '2026-10-17 03:41:12', 'admin4', '2026-10-17 03:41:12');
 INSERT INTO `sys_dict_item` VALUES ('2111180714828025857', 'person_status', '退休', '4', 4, 1, 0, 'admin4', '2026-10-17 03:41:21', 'admin4', '2026-10-17 03:41:21');
-INSERT INTO `sys_dict_item` VALUES ('2026111414000000011', 'todo_type', '个人', 'personal', 1, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
-INSERT INTO `sys_dict_item` VALUES ('2026111414000000012', 'todo_type', '公司', 'company', 2, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
-INSERT INTO `sys_dict_item` VALUES ('2026111414000000013', 'todo_type', '生活', 'life', 3, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
-INSERT INTO `sys_dict_item` VALUES ('2026111414000000014', 'todo_type', '运动', 'sport', 4, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
-INSERT INTO `sys_dict_item` VALUES ('2026111414000000015', 'todo_type', '其他', 'other', 5, 1, 0, 'admin', '2026-11-14 14:00:00', NULL, NULL);
+
+-- ----------------------------
+-- Table structure for sys_job
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_job`;
+CREATE TABLE `sys_job`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
+  `job_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '任务编码（唯一，如 fileClean / noticePublish）',
+  `job_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '任务名称',
+  `job_group` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'system' COMMENT '分组：system/business/file/api/cache',
+  `job_type` tinyint NOT NULL DEFAULT 1 COMMENT '1系统运维任务 2业务配置任务',
+  `handler` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'JobHandler SPI code，或 Spring bean 名',
+  `params` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '任务参数 JSON（如 {\"taskId\":\"...\"}）',
+  `cron` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT 'Spring 6 位 cron；与 fixed_delay_ms 二选一',
+  `fixed_delay_ms` bigint NULL DEFAULT NULL COMMENT '固定间隔（毫秒）；cron 为空时生效',
+  `enabled` tinyint NOT NULL DEFAULT 1 COMMENT '0停用 1启用',
+  `allow_concurrent` tinyint NOT NULL DEFAULT 0 COMMENT '是否允许同任务并发（默认否）',
+  `lock_ttl_seconds` int NOT NULL DEFAULT 300 COMMENT '分布式锁 TTL',
+  `timeout_seconds` int NOT NULL DEFAULT 300 COMMENT '单次执行超时',
+  `retry_max` int NOT NULL DEFAULT 3 COMMENT '连续失败重试上限',
+  `retry_backoff_seconds` int NOT NULL DEFAULT 60 COMMENT '退避基数（指数，上限 1h）',
+  `misfire_policy` tinyint NOT NULL DEFAULT 1 COMMENT '1立即补跑 2跳过本次 3按最后时间顺延',
+  `next_run_time` datetime NULL DEFAULT NULL COMMENT '下次执行时间（NULL=尽快）',
+  `last_run_time` datetime NULL DEFAULT NULL,
+  `last_status` tinyint NULL DEFAULT NULL COMMENT '1成功 2失败 3超时 4跳过',
+  `last_duration_ms` bigint NULL DEFAULT NULL,
+  `last_error` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
+  `fail_count` int NOT NULL DEFAULT 0,
+  `dead_flag` tinyint NOT NULL DEFAULT 0 COMMENT '1死信（调度跳过，需手动恢复）',
+  `dead_time` datetime NULL DEFAULT NULL,
+  `owner` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '负责人（告警接收人）',
+  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
+  `del_flag` tinyint NULL DEFAULT 0,
+  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
+  `create_time` datetime NULL DEFAULT NULL,
+  `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
+  `update_time` datetime NULL DEFAULT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_sys_job_code`(`job_code` ASC) USING BTREE,
+  INDEX `idx_sys_job_next`(`enabled` ASC, `dead_flag` ASC, `next_run_time` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '统一任务调度' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of sys_job
+-- ----------------------------
+INSERT INTO `sys_job` VALUES ('2026111504000000101', 'fileClean', '文件中心清理', 'file', 1, 'fileClean', NULL, '0 0 3 * * ?', NULL, 1, 0, 1800, 1800, 3, 300, 1, '2026-11-18 03:00:00', '2026-11-17 05:56:33', 1, 60, NULL, 0, 0, NULL, 'admin', '回收站超期删除+过期共享撤销+分片上传超期清理', 0, 'admin', '2026-11-15 00:00:00', '', '2026-11-17 05:56:33');
+INSERT INTO `sys_job` VALUES ('2026111504000000102', 'noticePublish', '定时通知发布', 'system', 1, 'noticePublish', NULL, '0/30 * * * * ?', NULL, 1, 0, 60, 120, 3, 120, 1, '2026-11-17 06:01:00', '2026-11-17 06:00:31', 1, 22, NULL, 0, 0, NULL, 'admin', '扫描到点待发布通知并逐条发布', 0, 'admin', '2026-11-15 00:00:00', '', '2026-11-17 06:00:31');
+INSERT INTO `sys_job` VALUES ('2026111504000000103', 'apiScheduleScan', '接口定时采集扫描', 'api', 2, 'apiScheduleScan', NULL, '0/5 * * * * ?', NULL, 1, 0, 600, 600, 3, 300, 1, '2026-11-17 06:00:45', '2026-11-17 06:00:40', 1, 19, NULL, 0, 0, NULL, 'admin', '扫描 api_schedule 到期任务并直驱执行引擎', 0, 'admin', '2026-11-15 00:00:00', '', '2026-11-17 06:00:40');
+INSERT INTO `sys_job` VALUES ('2026111504000000104', 'apiCollectScan', '采集任务扫描', 'api', 2, 'apiCollectScan', NULL, '0/5 * * * * ?', NULL, 1, 0, 600, 600, 3, 300, 1, '2026-11-17 06:00:45', '2026-11-17 06:00:40', 1, 25, NULL, 0, 0, NULL, 'admin', '扫描 api_collect 到期任务并直驱执行', 0, 'admin', '2026-11-15 00:00:00', '', '2026-11-17 06:00:40');
+INSERT INTO `sys_job` VALUES ('2026111504000000105', 'apiDataTtlClean', '采集数据TTL清理', 'api', 2, 'apiDataTtlClean', NULL, '0 10 3 * * ?', NULL, 1, 0, 1800, 1800, 2, 600, 1, '2026-11-18 03:10:00', '2026-11-17 05:56:33', 1, 12, NULL, 0, 0, NULL, 'admin', '按 ttl_days 清理超期 api_data', 0, 'admin', '2026-11-15 00:00:00', '', '2026-11-17 05:56:33');
+INSERT INTO `sys_job` VALUES ('2026111504000000106', 'cacheReconcile', '缓存全量对齐', 'cache', 1, 'cacheReconcile', NULL, '0 0 * * * ?', NULL, 1, 0, 120, 600, 2, 300, 1, '2026-11-17 07:00:00', '2026-11-17 06:00:01', 1, 44, NULL, 0, 0, NULL, 'admin', '递增各域版本号使旧缓存键失效', 0, 'admin', '2026-11-15 00:00:00', '', '2026-11-17 06:00:01');
+INSERT INTO `sys_job` VALUES ('2026111504000000107', 'jobLogClean', '执行日志清理', 'system', 1, 'jobLogClean', NULL, '0 20 3 * * ?', NULL, 1, 0, 600, 600, 1, 600, 1, '2026-11-18 03:20:00', '2026-11-17 05:56:33', 1, 16, NULL, 0, 0, NULL, 'admin', '清理超过保留天数的 log_job', 0, 'admin', '2026-11-15 00:00:00', '', '2026-11-17 05:56:33');
+INSERT INTO `sys_job` VALUES ('2026111504000000108', 'exportArtifactClean', '导出残留清理', 'system', 1, 'exportArtifactClean', NULL, '0 40 3 * * ?', NULL, 1, 0, 600, 600, 1, 600, 1, '2026-11-18 03:40:00', '2026-11-17 05:56:33', 1, 12, NULL, 0, 0, NULL, 'admin', '兜底清理异步导出临时目录中超过 24 小时的残留文件', 0, 'admin', '2026-11-15 00:00:00', '', '2026-11-17 05:56:33');
 
 -- ----------------------------
 -- Table structure for sys_menu
@@ -1700,7 +1787,7 @@ INSERT INTO `sys_menu` VALUES ('1749432617295568898', '1749431870600404994', '/s
 INSERT INTO `sys_menu` VALUES ('1754784215470551042', NULL, '/monitor', 'monitor', NULL, NULL, '系统监控', 'FundProjectionScreenOutlined', 'M', 0, 3, 1, 0, NULL, NULL, 'admin4', '2026-10-22 14:02:16');
 INSERT INTO `sys_menu` VALUES ('1754785169498550273', '1754784215470551042', '/monitor/onlineuser', 'onlineuser', 'monitor/onlineuser/OnLineUserList', 'monitor:onlineuser:list', '在线用户', 'TeamOutlined', 'C', 1, 1, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:26:01');
 INSERT INTO `sys_menu` VALUES ('1754788628566224898', '1754784215470551042', '/monitor/server', 'server', 'monitor/server/ServerIndex', 'monitor:server:list', '性能监控', 'ThunderboltOutlined', 'C', 1, 2, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:28:39');
-INSERT INTO `sys_menu` VALUES ('1754788962474766338', '1754784215470551042', '/monitor/loglogin', 'loglogin', 'monitor/loglogin/LogLoginList', 'monitor:log:list', '登录日志', 'FileTextOutlined', 'C', 1, 4, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:27:17');
+INSERT INTO `sys_menu` VALUES ('1754788962474766338', '2026111705000000101', '/monitor/loglogin', 'loglogin', 'monitor/loglogin/LogLoginList', 'monitor:log:list', '登录日志', 'FileTextOutlined', 'C', 1, 1, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:27:17');
 INSERT INTO `sys_menu` VALUES ('1755046069899927554', '1754784215470551042', '/monitor/cache', 'cache', 'monitor/cache/CacheIndex', 'monitor:cache:list', '缓存监控', 'HddOutlined', 'C', 1, 3, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:29:05');
 INSERT INTO `sys_menu` VALUES ('1755046069899927566', '2113139662246281218', '/generator/generator', 'generatorgenerator', 'generator/gentable/GenTableList', 'tool:generator:Index', '代码生成', 'CodeOutlined', 'C', 1, 3, 1, 0, NULL, NULL, 'admin4', '2026-10-22 13:42:07');
 INSERT INTO `sys_menu` VALUES ('1980379819136446465', NULL, '/notice', 'notice', '', '', '通知公告', 'SoundOutlined', 'M', 0, 9, 1, 0, 'admin', '2025-10-21 05:05:17', 'admin4', '2026-10-25 15:18:29');
@@ -1709,7 +1796,7 @@ INSERT INTO `sys_menu` VALUES ('1980380162117267458', '1980379819136446465', '/n
 INSERT INTO `sys_menu` VALUES ('1980380293801635841', '1980379819136446465', '/notice/list', 'noticelist', 'system/notice/NoticeList', 'system:notice:Index', '通知列表', 'SoundOutlined', 'C', 1, 3, 1, 0, 'admin', '2025-10-21 05:07:10', 'admin4', '2026-10-10 16:18:42');
 INSERT INTO `sys_menu` VALUES ('2010005313825574914', '2113149146301628418', '/masterdata/post', 'masterdatapost', 'masterdata/post/PostList', '', '岗位管理', 'ContactsOutlined', NULL, 1, 5, 1, 0, 'admin', '2026-01-10 23:06:26', 'admin4', '2026-10-22 14:05:29');
 INSERT INTO `sys_menu` VALUES ('2010005751476031490', '1749431870600404994', '/system/config', 'config', 'system/config/ConfigList', '', '参数配置', 'SettingOutlined', NULL, 1, 8, 1, 0, 'admin', '2026-01-10 23:08:10', 'admin4', '2026-10-10 16:13:37');
-INSERT INTO `sys_menu` VALUES ('2018684546272215041', '1754784215470551042', '/monitor/logoperation', 'logoperation', 'monitor/logoperation/LogOperationList', '', '操作日志', 'FileTextOutlined', NULL, 1, 5, 1, 0, 'admin', '2026-02-03 21:54:36', 'admin4', '2026-10-10 16:27:51');
+INSERT INTO `sys_menu` VALUES ('2018684546272215041', '2026111705000000101', '/monitor/logoperation', 'logoperation', 'monitor/logoperation/LogOperationList', '', '操作日志', 'FileTextOutlined', NULL, 1, 2, 1, 0, 'admin', '2026-02-03 21:54:36', 'admin4', '2026-10-10 16:27:51');
 INSERT INTO `sys_menu` VALUES ('2026101704000000001', '1749431870600404994', '/system/account', 'account', 'system/account/AccountList', 'system:account:list', '账号管理', 'UserOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-17 04:02:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026101704000000002', '2113149146301628418', '/masterdata/person', 'masterdataperson', 'masterdata/person/PersonList', 'system:person:list', '人员管理', 'IdcardOutlined', 'C', 1, 3, 1, 0, 'admin4', '2026-10-17 04:02:00', 'admin4', '2026-10-22 14:05:11');
 INSERT INTO `sys_menu` VALUES ('2026102204000000001', NULL, '/report', 'report', NULL, NULL, '报表管理', 'BarChartOutlined', 'M', 0, 6, 1, 0, NULL, NULL, 'admin4', '2026-10-22 14:02:06');
@@ -1732,20 +1819,22 @@ INSERT INTO `sys_menu` VALUES ('2026102515000000103', '2026102515000000101', '/o
 INSERT INTO `sys_menu` VALUES ('2026102515000000104', '2026102515000000101', '/onlinedoc/doc', 'onlinedocdoc', 'online/doc/DocList', 'online:doc:list', 'Office文档', 'FileTextOutlined', 'C', 1, 4, 1, 0, 'admin4', '2026-11-07 22:10:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102516000000101', NULL, '/openapi', 'api', NULL, NULL, '接口服务', 'ApiOutlined', 'M', 0, 6, 1, 0, NULL, NULL, 'admin4', '2026-10-25 16:20:00');
 INSERT INTO `sys_menu` VALUES ('2026102516000000102', '2026102516000000101', '/openapi/api', 'apiapi', 'api/designer/ApiList', 'api:api:list', '接口管理', 'LinkOutlined', 'C', 1, 1, 1, 0, 'admin4', '2026-10-25 16:20:00', NULL, NULL);
+INSERT INTO `sys_menu` VALUES ('2026102516000000103', '2026102516000000106', '/collect/data', 'apidata', 'api/data/DataList', 'api:data:list', '采集数据', 'DatabaseOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-25 16:20:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102516000000104', '2026102516000000101', '/openapi/consumer', 'apiconsumer', 'api/consumer/ConsumerList', 'api:consumer:list', '接入方管理', 'TeamOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-11-14 08:00:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102516000000105', '2026102516000000101', '/openapi/docs', 'apidocs', 'api/docs/OpenDocs', 'api:docs:list', '接口文档', 'BookOutlined', 'C', 1, 3, 1, 0, 'admin4', '2026-11-14 08:00:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102516000000106', NULL, '/collect', 'collect', NULL, NULL, '数据采集', 'CloudDownloadOutlined', 'M', 0, 7, 1, 0, NULL, NULL, 'admin4', '2026-11-14 08:00:00');
 INSERT INTO `sys_menu` VALUES ('2026102516000000107', '2026102516000000106', '/collect/task', 'collecttask', 'api/collect/CollectList', 'api:collect:list', '采集任务', 'CloudSyncOutlined', 'C', 1, 1, 1, 0, 'admin4', '2026-11-14 08:00:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102516000000103', '2026102516000000106', '/collect/data', 'apidata', 'api/data/DataList', 'api:data:list', '采集数据', 'DatabaseOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-25 16:20:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102804000000101', '2026102304000000101', '/businessprocess/form', 'businessprocessform', 'businessprocess/form/FormList', 'businessprocess:form:list', '在线表单', 'FormOutlined', 'C', 1, 1, 1, 0, 'admin', '2026-10-28 11:00:00', 'admin4', '2026-11-01 22:06:30');
-INSERT INTO `sys_menu` VALUES ('2026102807000000101', '1754784215470551042', '/monitor/logapi', 'logapi', 'monitor/logapi/LogApiList', 'monitor:logapi:list', '接口日志', 'ApiOutlined', 'C', 1, 6, 1, 0, 'admin', '2026-10-28 13:00:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102807000000102', '1754784215470551042', '/monitor/loggenerator', 'loggenerator', 'monitor/loggenerator/LogGeneratorList', 'monitor:loggenerator:list', '代码生成日志', 'CodeOutlined', 'C', 1, 7, 1, 0, 'admin', '2026-10-28 13:00:00', NULL, NULL);
+INSERT INTO `sys_menu` VALUES ('2026102807000000101', '2026111705000000101', '/monitor/logapi', 'logapi', 'monitor/logapi/LogApiList', 'monitor:logapi:list', '接口日志', 'ApiOutlined', 'C', 1, 3, 1, 0, 'admin', '2026-10-28 13:00:00', NULL, NULL);
+INSERT INTO `sys_menu` VALUES ('2026102807000000102', '2026111705000000101', '/monitor/loggenerator', 'loggenerator', 'monitor/loggenerator/LogGeneratorList', 'monitor:loggenerator:list', '代码生成日志', 'CodeOutlined', 'C', 1, 4, 1, 0, 'admin', '2026-10-28 13:00:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102914000000001', NULL, '/aiknowledge', 'aiknowledge', NULL, NULL, 'AI 知识库', 'RobotOutlined', NULL, 0, 11, 1, 0, 'admin', '2026-10-29 14:06:45', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102914000000002', '2026102914000000001', '/aiknowledge/knowledge', 'aiknowledgeknowledge', 'ai/knowledge/KnowledgeList', NULL, '知识库管理', 'BookOutlined', 'C', 1, 1, 1, 0, 'admin', '2026-10-29 14:06:45', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102914000000003', '2026102914000000001', '/aiknowledge/searchtest', 'aiknowledgesearchtest', 'ai/knowledge/SearchTest', NULL, '检索测试', 'SearchOutlined', 'C', 1, 2, 1, 0, 'admin', '2026-10-29 14:06:45', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026110501000000001', '1749431870600404994', '/system/datasource', 'datasource', 'system/datasource/DatasourceList', 'system:datasource:list', '数据源配置', 'DatabaseOutlined', 'C', 1, 9, 1, 0, 'admin', '2026-11-05 12:00:00', NULL, NULL);
--- 2026-11-15 入口收敛：/plan 目录与「项目管理」「甘特视图」三个菜单下线（与在线文档甘特图共用同一套 gantt_* 表与接口），统一到 /onlinedoc/gantt
 INSERT INTO `sys_menu` VALUES ('2026111305000000102', '2026102515000000101', '/onlinedoc/gantt', 'onlinedocgantt', 'plan/PlanList', 'gantt:project:list', '甘特图', 'BarChartOutlined', 'C', 1, 3, 1, 0, 'admin', '2026-11-13 12:00:00', NULL, NULL);
+INSERT INTO `sys_menu` VALUES ('2026111504000000201', '1749431870600404994', '/system/job', 'job', 'system/job/JobList', 'system:job:list', '定时任务', 'ScheduleOutlined', 'C', 1, 50, 1, 0, NULL, NULL, 'admin', '2026-11-15 00:00:00');
+INSERT INTO `sys_menu` VALUES ('2026111504000000202', '2026111705000000101', '/system/job/log', 'joblog', 'system/job/JobLog', 'system:job:log', '定时任务日志', 'FileTextOutlined', 'C', 1, 5, 1, 0, NULL, NULL, 'admin', '2026-11-15 00:00:00');
+INSERT INTO `sys_menu` VALUES ('2026111705000000101', NULL, '/log', 'log', NULL, NULL, '日志管理', 'FileTextOutlined', 'M', 0, 4, 1, 0, 'admin', '2026-11-17 05:30:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2111231618197430273', NULL, '/visualization', 'visualization', 'visualization/VisualizationDesign', 'visualization:design', '数据大屏', 'FundProjectionScreenOutlined', 'C', 1, 7, 1, 0, 'admin4', '2026-10-17 07:03:37', 'admin', '2026-10-23 16:41:17');
 INSERT INTO `sys_menu` VALUES ('2112062509100000001', '2113139662246281218', '/generator/profile', 'generatorprofile', 'generator/profile/GenProfileList', '', '项目预设', 'SettingOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-20 09:10:00', 'admin4', '2026-10-22 13:42:54');
 INSERT INTO `sys_menu` VALUES ('2113139662246281218', NULL, '/generator', 'generator', '', '', '代码生成器', 'CodeOutlined', NULL, 0, 10, 1, 0, 'admin4', '2026-10-22 13:25:30', 'admin4', '2026-10-25 15:18:32');
@@ -1883,8 +1972,14 @@ CREATE TABLE `sys_role_menu`  (
 -- ----------------------------
 -- Records of sys_role_menu
 -- ----------------------------
--- /plan 三个菜单的 admin 授权随菜单一并移除（在线文档甘特图授权保留）
 INSERT INTO `sys_role_menu` VALUES ('2026111305000000202', '1750881083171422209', '2026111305000000102');
+INSERT INTO `sys_role_menu` VALUES ('2026111408000000101', '1750881083171422209', '2026102516000000104');
+INSERT INTO `sys_role_menu` VALUES ('2026111408000000102', '1750881083171422209', '2026102516000000105');
+INSERT INTO `sys_role_menu` VALUES ('2026111408000000103', '1750881083171422209', '2026102516000000106');
+INSERT INTO `sys_role_menu` VALUES ('2026111408000000104', '1750881083171422209', '2026102516000000107');
+INSERT INTO `sys_role_menu` VALUES ('2026111504000000301', '1750881083171422209', '2026111504000000201');
+INSERT INTO `sys_role_menu` VALUES ('2026111504000000302', '1750881083171422209', '2026111504000000202');
+INSERT INTO `sys_role_menu` VALUES ('2026111705000000301', '1750881083171422209', '2026111705000000101');
 INSERT INTO `sys_role_menu` VALUES ('2118426673517613057', '1750881083171422209', '2026102304000000101');
 INSERT INTO `sys_role_menu` VALUES ('2118426673517613058', '1750881083171422209', '2026102304000000102');
 INSERT INTO `sys_role_menu` VALUES ('2118426673517613059', '1750881083171422209', '1754784215470551042');
@@ -1930,10 +2025,6 @@ INSERT INTO `sys_role_menu` VALUES ('2118426673651830788', '1750881083171422209'
 INSERT INTO `sys_role_menu` VALUES ('2118426673651830789', '1750881083171422209', '2026102516000000101');
 INSERT INTO `sys_role_menu` VALUES ('2118426673651830790', '1750881083171422209', '2026102516000000103');
 INSERT INTO `sys_role_menu` VALUES ('2118426673651830791', '1750881083171422209', '2026102516000000102');
-INSERT INTO `sys_role_menu` VALUES ('2026111408000000101', '1750881083171422209', '2026102516000000104');
-INSERT INTO `sys_role_menu` VALUES ('2026111408000000102', '1750881083171422209', '2026102516000000105');
-INSERT INTO `sys_role_menu` VALUES ('2026111408000000103', '1750881083171422209', '2026102516000000106');
-INSERT INTO `sys_role_menu` VALUES ('2026111408000000104', '1750881083171422209', '2026102516000000107');
 INSERT INTO `sys_role_menu` VALUES ('2118426673651830792', '1750881083171422209', '2026102515000000101');
 INSERT INTO `sys_role_menu` VALUES ('2118426673651830793', '1750881083171422209', '2026102515000000104');
 INSERT INTO `sys_role_menu` VALUES ('2118426673651830794', '1750881083171422209', '2026102515000000103');
@@ -1961,9 +2052,6 @@ INSERT INTO `sys_role_menu` VALUES ('2118426760230653967', '1745438525662351362'
 INSERT INTO `sys_role_menu` VALUES ('2118426760230653968', '1745438525662351362', '2010005313825574914');
 INSERT INTO `sys_role_menu` VALUES ('2118426760230653969', '1745438525662351362', '2026102304000000105');
 INSERT INTO `sys_role_menu` VALUES ('2118426760230653970', '1745438525662351362', '1749432380376113155');
--- 统一调度菜单授权（admin 角色，菜单查询 SQL 完全依赖本表关联，无 admin 全量放行）
-INSERT INTO `sys_role_menu` VALUES ('2026111504000000301', '1750881083171422209', '2026111504000000201');
-INSERT INTO `sys_role_menu` VALUES ('2026111504000000302', '1750881083171422209', '2026111504000000202');
 
 -- ----------------------------
 -- Table structure for sys_todo
@@ -2128,86 +2216,6 @@ CREATE TABLE `vis_screen`  (
 -- ----------------------------
 -- Records of vis_screen
 -- ----------------------------
-INSERT INTO `vis_screen` (`id`,`screen_code`,`screen_name`,`config_json`,`thumbnail`,`status`,`is_home`,`publish_time`,`remark`,`del_flag`,`create_by`,`create_time`,`update_by`,`update_time`) VALUES ('2116897896685891585', 'DP_TEST001', '大屏-测试001', '{\"canvas\":{\"width\":1920,\"height\":1080,\"background\":\"#0b1020\",\"backgroundImage\":\"\",\"scaleMode\":\"fit\",\"showGrid\":true},\"widgets\":[{\"id\":\"w_mvxx24c2_n9rxt\",\"type\":\"number\",\"name\":\"数值指标\",\"x\":100,\"y\":100,\"w\":320,\"h\":150,\"zIndex\":1,\"props\":{\"title\":\"指标名称\",\"unit\":\"\",\"precision\":0,\"fontSize\":40,\"color\":\"#40a9ff\",\"titleColor\":\"#cfe3ff\",\"background\":\"rgba(23,44,86,0.55)\",\"borderColor\":\"rgba(64,169,255,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx27nb_mgr9f\",\"type\":\"text\",\"name\":\"文本\",\"x\":596,\"y\":40,\"w\":420,\"h\":64,\"zIndex\":2,\"props\":{\"text\":\"文本内容\",\"fontSize\":28,\"color\":\"#ffffff\",\"fontWeight\":\"bold\",\"align\":\"left\",\"background\":\"transparent\",\"letterSpacing\":0},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}},{\"id\":\"w_mvxx2cub_4ubtm\",\"type\":\"bar\",\"name\":\"柱状图\",\"x\":556,\"y\":144,\"w\":620,\"h\":340,\"zIndex\":3,\"props\":{\"title\":\"柱状图\",\"color\":\"\",\"showLegend\":true},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx2wd5_wbu6i\",\"type\":\"line\",\"name\":\"折线图\",\"x\":1280,\"y\":104,\"w\":620,\"h\":340,\"zIndex\":4,\"props\":{\"title\":\"折线图\",\"color\":\"\",\"showLegend\":true,\"smooth\":true,\"area\":true},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx32lb_xugo7\",\"type\":\"number\",\"name\":\"数值指标\",\"x\":100,\"y\":292,\"w\":320,\"h\":150,\"zIndex\":5,\"props\":{\"title\":\"指标名称\",\"unit\":\"\",\"precision\":0,\"fontSize\":40,\"color\":\"#40a9ff\",\"titleColor\":\"#cfe3ff\",\"background\":\"rgba(23,44,86,0.55)\",\"borderColor\":\"rgba(64,169,255,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3a45_mow9e\",\"type\":\"pie\",\"name\":\"饼图\",\"x\":100,\"y\":544,\"w\":460,\"h\":340,\"zIndex\":6,\"props\":{\"title\":\"饼图\",\"color\":\"\",\"showLegend\":true,\"roseType\":false},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3eel_c3jnu\",\"type\":\"table\",\"name\":\"表格\",\"x\":612,\"y\":552,\"w\":720,\"h\":360,\"zIndex\":7,\"props\":{\"title\":\"数据表格\",\"headerBg\":\"rgba(64,169,255,0.18)\",\"fontSize\":14,\"color\":\"#e6f0ff\",\"striped\":true,\"maxRows\":10},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3i8u_3fgh4\",\"type\":\"image\",\"name\":\"图片\",\"x\":1436,\"y\":548,\"w\":400,\"h\":260,\"zIndex\":8,\"props\":{\"src\":\"\",\"fit\":\"cover\",\"radius\":4},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}},{\"id\":\"w_mvxx3lto_i15r3\",\"type\":\"border\",\"name\":\"边框容器\",\"x\":1360,\"y\":508,\"w\":528,\"h\":368,\"zIndex\":9,\"props\":{\"title\":\"分组标题\",\"borderColor\":\"rgba(64,169,255,0.45)\",\"color\":\"#40a9ff\",\"background\":\"rgba(13,32,64,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}}]}', '', 1, 0, '2026-11-01 22:21:03', '', 0, 'admin4', '2026-11-01 22:19:23', 'admin4', '2026-11-01 22:21:03');
-
--- ----------------------------
--- Table structure for sys_job
--- ----------------------------
-CREATE TABLE `sys_job`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '雪花ID',
-  `job_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '任务编码（唯一，如 fileClean / noticePublish）',
-  `job_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '任务名称',
-  `job_group` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'system' COMMENT '分组：system/business/file/api/cache',
-  `job_type` tinyint NOT NULL DEFAULT 1 COMMENT '1系统运维任务 2业务配置任务',
-  `handler` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'JobHandler SPI code，或 Spring bean 名',
-  `params` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '任务参数 JSON（如 {"taskId":"..."}）',
-  `cron` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT 'Spring 6 位 cron；与 fixed_delay_ms 二选一',
-  `fixed_delay_ms` bigint NULL DEFAULT NULL COMMENT '固定间隔（毫秒）；cron 为空时生效',
-  `enabled` tinyint NOT NULL DEFAULT 1 COMMENT '0停用 1启用',
-  `allow_concurrent` tinyint NOT NULL DEFAULT 0 COMMENT '是否允许同任务并发（默认否）',
-  `lock_ttl_seconds` int NOT NULL DEFAULT 300 COMMENT '分布式锁 TTL',
-  `timeout_seconds` int NOT NULL DEFAULT 300 COMMENT '单次执行超时',
-  `retry_max` int NOT NULL DEFAULT 3 COMMENT '连续失败重试上限',
-  `retry_backoff_seconds` int NOT NULL DEFAULT 60 COMMENT '退避基数（指数，上限 1h）',
-  `misfire_policy` tinyint NOT NULL DEFAULT 1 COMMENT '1立即补跑 2跳过本次 3按最后时间顺延',
-  `next_run_time` datetime NULL DEFAULT NULL COMMENT '下次执行时间（NULL=尽快）',
-  `last_run_time` datetime NULL DEFAULT NULL,
-  `last_status` tinyint NULL DEFAULT NULL COMMENT '1成功 2失败 3超时 4跳过',
-  `last_duration_ms` bigint NULL DEFAULT NULL,
-  `last_error` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
-  `fail_count` int NOT NULL DEFAULT 0,
-  `dead_flag` tinyint NOT NULL DEFAULT 0 COMMENT '1死信（调度跳过，需手动恢复）',
-  `dead_time` datetime NULL DEFAULT NULL,
-  `owner` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '负责人（告警接收人）',
-  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
-  `del_flag` tinyint NULL DEFAULT 0,
-  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
-  `create_time` datetime NULL DEFAULT NULL,
-  `update_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
-  `update_time` datetime NULL DEFAULT NULL,
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `uk_sys_job_code`(`job_code` ASC) USING BTREE,
-  INDEX `idx_sys_job_next`(`enabled` ASC, `dead_flag` ASC, `next_run_time` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '统一任务调度定义' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Table structure for sys_job_log
--- ----------------------------
-CREATE TABLE `sys_job_log`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `job_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `job_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `instance_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '执行实例标识（IP:port:uuid）',
-  `trigger_type` tinyint NOT NULL COMMENT '1定时 2手动 3重试',
-  `retry_times` int NOT NULL DEFAULT 0,
-  `start_time` datetime NOT NULL,
-  `end_time` datetime NULL DEFAULT NULL,
-  `duration_ms` bigint NULL DEFAULT NULL,
-  `status` tinyint NOT NULL COMMENT '0运行中 1成功 2失败 3超时 4跳过(未抢到锁)',
-  `error_msg` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '错误摘要 + 堆栈（截断 2000 字）',
-  `create_time` datetime NULL DEFAULT NULL,
-  PRIMARY KEY (`id`) USING BTREE,
-  INDEX `idx_sys_job_log_time`(`job_code` ASC, `start_time` ASC) USING BTREE,
-  INDEX `idx_sys_job_log_status`(`status` ASC, `start_time` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '统一任务执行日志' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of sys_job（统一调度初始任务；next_run_time 为 NULL 表示尽快执行，调度器接管后自动按 cron 推算）
--- ----------------------------
-INSERT INTO `sys_job` (`id`,`job_code`,`job_name`,`job_group`,`job_type`,`handler`,`params`,`cron`,`fixed_delay_ms`,`enabled`,`allow_concurrent`,`lock_ttl_seconds`,`timeout_seconds`,`retry_max`,`retry_backoff_seconds`,`misfire_policy`,`next_run_time`,`last_run_time`,`last_status`,`last_duration_ms`,`last_error`,`fail_count`,`dead_flag`,`dead_time`,`owner`,`remark`,`del_flag`,`create_by`,`create_time`,`update_by`,`update_time`) VALUES
-('2026111504000000101','fileClean','文件中心清理','file',1,'fileClean',NULL,'0 0 3 * * ?',NULL,1,0,1800,1800,3,300,1,'2026-11-16 03:00:00',NULL,NULL,NULL,NULL,0,0,NULL,'admin','回收站超期删除+过期共享撤销+分片上传超期清理',0,'admin','2026-11-15 00:00:00',NULL,NULL),
-('2026111504000000102','noticePublish','定时通知发布','system',1,'noticePublish',NULL,'0/30 * * * * ?',NULL,1,0,60,120,3,120,1,NULL,NULL,NULL,NULL,NULL,0,0,NULL,'admin','扫描到点待发布通知并逐条发布',0,'admin','2026-11-15 00:00:00',NULL,NULL),
-('2026111504000000103','apiScheduleScan','接口定时采集扫描','api',2,'apiScheduleScan',NULL,'0/5 * * * * ?',NULL,1,0,600,600,3,300,1,NULL,NULL,NULL,NULL,NULL,0,0,NULL,'admin','扫描 api_schedule 到期任务并直驱执行引擎',0,'admin','2026-11-15 00:00:00',NULL,NULL),
-('2026111504000000104','apiCollectScan','采集任务扫描','api',2,'apiCollectScan',NULL,'0/5 * * * * ?',NULL,1,0,600,600,3,300,1,NULL,NULL,NULL,NULL,NULL,0,0,NULL,'admin','扫描 api_collect 到期任务并直驱执行',0,'admin','2026-11-15 00:00:00',NULL,NULL),
-('2026111504000000105','apiDataTtlClean','采集数据TTL清理','api',2,'apiDataTtlClean',NULL,'0 10 3 * * ?',NULL,1,0,1800,1800,2,600,1,'2026-11-16 03:10:00',NULL,NULL,NULL,NULL,0,0,NULL,'admin','按 ttl_days 清理超期 api_data',0,'admin','2026-11-15 00:00:00',NULL,NULL),
-('2026111504000000106','cacheReconcile','缓存全量对齐','cache',1,'cacheReconcile',NULL,'0 0 * * * ?',NULL,1,0,120,600,2,300,1,NULL,NULL,NULL,NULL,NULL,0,0,NULL,'admin','递增各域版本号使旧缓存键失效',0,'admin','2026-11-15 00:00:00',NULL,NULL),
-('2026111504000000107','jobLogClean','执行日志清理','system',1,'jobLogClean',NULL,'0 20 3 * * ?',NULL,1,0,600,600,1,600,1,'2026-11-16 03:20:00',NULL,NULL,NULL,NULL,0,0,NULL,'admin','清理超过保留天数的 sys_job_log',0,'admin','2026-11-15 00:00:00',NULL,NULL),
-('2026111504000000108','exportArtifactClean','导出残留清理','system',1,'exportArtifactClean',NULL,'0 40 3 * * ?',NULL,1,0,600,600,1,600,1,'2026-11-16 03:40:00',NULL,NULL,NULL,NULL,0,0,NULL,'admin','兜底清理异步导出临时目录中超过 24 小时的残留文件',0,'admin','2026-11-15 00:00:00',NULL,NULL);
-
--- ----------------------------
--- Records of sys_menu（统一调度管理菜单，挂在「系统管理」下，组件名与前端 views 文件名大小写一致）
--- ----------------------------
-INSERT INTO `sys_menu` VALUES ('2026111504000000201', '1749431870600404994', '/system/job', 'job', 'system/job/JobList', 'system:job:list', '定时任务', 'ScheduleOutlined', 'C', 1, 50, 1, 0, NULL, NULL, 'admin', '2026-11-15 00:00:00');
-INSERT INTO `sys_menu` VALUES ('2026111504000000202', '1749431870600404994', '/system/job/log', 'joblog', 'system/job/JobLog', 'system:job:log', '执行日志', 'FileTextOutlined', 'C', 1, 51, 1, 0, NULL, NULL, 'admin', '2026-11-15 00:00:00');
+INSERT INTO `vis_screen` VALUES ('2116897896685891585', 'DP_TEST001', '大屏-测试001', '{\"canvas\":{\"width\":1920,\"height\":1080,\"background\":\"#0b1020\",\"backgroundImage\":\"\",\"scaleMode\":\"fit\",\"showGrid\":true},\"widgets\":[{\"id\":\"w_mvxx24c2_n9rxt\",\"type\":\"number\",\"name\":\"数值指标\",\"x\":100,\"y\":100,\"w\":320,\"h\":150,\"zIndex\":1,\"props\":{\"title\":\"指标名称\",\"unit\":\"\",\"precision\":0,\"fontSize\":40,\"color\":\"#40a9ff\",\"titleColor\":\"#cfe3ff\",\"background\":\"rgba(23,44,86,0.55)\",\"borderColor\":\"rgba(64,169,255,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx27nb_mgr9f\",\"type\":\"text\",\"name\":\"文本\",\"x\":596,\"y\":40,\"w\":420,\"h\":64,\"zIndex\":2,\"props\":{\"text\":\"文本内容\",\"fontSize\":28,\"color\":\"#ffffff\",\"fontWeight\":\"bold\",\"align\":\"left\",\"background\":\"transparent\",\"letterSpacing\":0},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}},{\"id\":\"w_mvxx2cub_4ubtm\",\"type\":\"bar\",\"name\":\"柱状图\",\"x\":556,\"y\":144,\"w\":620,\"h\":340,\"zIndex\":3,\"props\":{\"title\":\"柱状图\",\"color\":\"\",\"showLegend\":true},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx2wd5_wbu6i\",\"type\":\"line\",\"name\":\"折线图\",\"x\":1280,\"y\":104,\"w\":620,\"h\":340,\"zIndex\":4,\"props\":{\"title\":\"折线图\",\"color\":\"\",\"showLegend\":true,\"smooth\":true,\"area\":true},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx32lb_xugo7\",\"type\":\"number\",\"name\":\"数值指标\",\"x\":100,\"y\":292,\"w\":320,\"h\":150,\"zIndex\":5,\"props\":{\"title\":\"指标名称\",\"unit\":\"\",\"precision\":0,\"fontSize\":40,\"color\":\"#40a9ff\",\"titleColor\":\"#cfe3ff\",\"background\":\"rgba(23,44,86,0.55)\",\"borderColor\":\"rgba(64,169,255,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3a45_mow9e\",\"type\":\"pie\",\"name\":\"饼图\",\"x\":100,\"y\":544,\"w\":460,\"h\":340,\"zIndex\":6,\"props\":{\"title\":\"饼图\",\"color\":\"\",\"showLegend\":true,\"roseType\":false},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3eel_c3jnu\",\"type\":\"table\",\"name\":\"表格\",\"x\":612,\"y\":552,\"w\":720,\"h\":360,\"zIndex\":7,\"props\":{\"title\":\"数据表格\",\"headerBg\":\"rgba(64,169,255,0.18)\",\"fontSize\":14,\"color\":\"#e6f0ff\",\"striped\":true,\"maxRows\":10},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3i8u_3fgh4\",\"type\":\"image\",\"name\":\"图片\",\"x\":1436,\"y\":548,\"w\":400,\"h\":260,\"zIndex\":8,\"props\":{\"src\":\"\",\"fit\":\"cover\",\"radius\":4},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}},{\"id\":\"w_mvxx3lto_i15r3\",\"type\":\"border\",\"name\":\"边框容器\",\"x\":1360,\"y\":508,\"w\":528,\"h\":368,\"zIndex\":9,\"props\":{\"title\":\"分组标题\",\"borderColor\":\"rgba(64,169,255,0.45)\",\"color\":\"#40a9ff\",\"background\":\"rgba(13,32,64,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}}]}', '', 1, 0, '2026-11-01 22:21:03', '', 0, 'admin4', '2026-11-01 22:19:23', 'admin4', '2026-11-01 22:21:03', 0);
 
 SET FOREIGN_KEY_CHECKS = 1;

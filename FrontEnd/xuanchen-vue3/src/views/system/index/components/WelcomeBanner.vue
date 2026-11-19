@@ -1,7 +1,7 @@
 <template>
   <a-card :bordered="false" class="welcome-banner">
     <div class="banner-inner">
-      <a-avatar :size="48" style="background-color: #1677ff;">
+      <a-avatar :size="48" style="background-color: var(--xc-primary);">
         {{ avatarText }}
       </a-avatar>
       <div class="banner-text">
@@ -79,7 +79,7 @@ const weekText = computed(() => {
 
   .sub-line {
     margin-top: 4px;
-    color: rgba(0, 0, 0, 0.45);
+    color: var(--xc-text-sub);
     font-size: 13px;
   }
 }
@@ -94,7 +94,7 @@ const weekText = computed(() => {
 
   .week-text {
     margin-top: 4px;
-    color: rgba(0, 0, 0, 0.45);
+    color: var(--xc-text-sub);
     font-size: 13px;
   }
 }

@@ -79,4 +79,8 @@ public class Auth implements Serializable {
      * 邮箱（对应 sys_account.email：找回密码/通知的账号凭证）
      */
     private String email;
+    /**
+     * 界面主题偏好（对应 sys_account.theme：classic/ink/inkDark/tech/eyeGreen/purple/warm/warmDark；空值按 classic 处理）
+     */
+    private String theme;
 }

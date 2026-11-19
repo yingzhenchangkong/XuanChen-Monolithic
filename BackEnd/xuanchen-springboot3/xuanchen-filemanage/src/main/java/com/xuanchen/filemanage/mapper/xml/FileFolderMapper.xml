@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.filemanage.mapper.FileFolderMapper">
+    <!-- 递归收集某文件夹的全部后代id（含自身；仅沿 del_flag=0 的有效节点向下递归） -->
+    <select id="listDescendantIds" resultType="java.lang.String">
+        WITH RECURSIVE sub(id) AS (
+            SELECT id FROM file_folder
+            WHERE id = #{id} AND username = #{username} AND del_flag = 0
+            UNION ALL
+            SELECT f.id FROM file_folder f JOIN sub ON f.parent_id = sub.id
+            WHERE f.username = #{username} AND f.del_flag = 0
+        )
+        SELECT id FROM sub
+    </select>
+</mapper>

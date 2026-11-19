@@ -168,7 +168,7 @@ watch(() => route.name, () => {
   background-color: transparent;
   padding: 2px 4px;
   border: none;
-  border-bottom: 2px solid #1890ff;
+  border-bottom: 2px solid var(--xc-primary);
   margin: 0px 15px;
 }
 </style>

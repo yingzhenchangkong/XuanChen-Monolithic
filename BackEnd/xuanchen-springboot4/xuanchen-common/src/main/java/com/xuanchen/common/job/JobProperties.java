@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import java.lang.management.ManagementFactory;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -46,6 +47,13 @@ public class JobProperties {
      * 切换由 api 模块 ApiJobMirrorSync 在启动时 reconcile。
      */
     private boolean businessMirror = false;
+
+    /**
+     * 镜像模式（businessMirror=true）下需由 Dispatcher 跳过的扫描器 jobCode。
+     * 这些行仍保留在 sys_job 供运维查看/启停，但派发阶段直接跳过（不 CAS、不写 last_run_time、
+     * 不投递、不产生空转 SUCCESS 日志），防双跑在此完成，因此启动校准无需再改动它们的 enabled。
+     */
+    private List<String> mirrorScanCodes = List.of("apiScheduleScan", "apiCollectScan");
 
     private String zone = "Asia/Shanghai";
 

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.api.mapper.LogApiMapper">
+    <!-- 时间起点以来的汇总（调用量/成功数/平均耗时） -->
+    <select id="summarySince" resultType="java.util.Map">
+        SELECT COUNT(*) AS calls,
+               COALESCE(SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END), 0) AS ok,
+               COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost
+        FROM log_api
+        WHERE create_time &gt;= #{begin}
+    </select>
+
+    <!-- 按天趋势（调用量/失败数/平均耗时） -->
+    <select id="trendSince" resultType="java.util.Map">
+        SELECT CAST(create_time AS DATE) AS date,
+               COUNT(*) AS calls,
+               COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+               COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost
+        FROM log_api
+        WHERE create_time &gt;= #{begin}
+        GROUP BY CAST(create_time AS DATE)
+        ORDER BY date
+    </select>
+
+    <!-- 慢接口 TOP（按平均耗时倒序） -->
+    <select id="slowTopSince" resultType="java.util.Map">
+        SELECT api_code,
+               COUNT(*) AS calls,
+               COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost,
+               COALESCE(MAX(cost_ms), 0) AS maxCost
+        FROM log_api
+        WHERE create_time &gt;= #{begin}
+        GROUP BY api_code
+        ORDER BY avgCost DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 失败 TOP（按失败次数倒序） -->
+    <select id="failTopSince" resultType="java.util.Map">
+        SELECT api_code, COUNT(*) AS failed
+        FROM log_api
+        WHERE success = 0 AND create_time &gt;= #{begin}
+        GROUP BY api_code
+        ORDER BY failed DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 采集维度-按天趋势（仅定时采集 trigger_type=2） -->
+    <select id="collectTrendSince" resultType="java.util.Map">
+        SELECT CAST(create_time AS DATE) AS date,
+               COUNT(*) AS calls,
+               COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+               COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost
+        FROM log_api
+        WHERE trigger_type = 2 AND create_time &gt;= #{begin}
+        GROUP BY CAST(create_time AS DATE)
+        ORDER BY date
+    </select>
+
+    <!-- 采集维度-慢接口 TOP（仅定时采集） -->
+    <select id="collectSlowTopSince" resultType="java.util.Map">
+        SELECT api_code,
+               COUNT(*) AS calls,
+               COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost,
+               COALESCE(MAX(cost_ms), 0) AS maxCost
+        FROM log_api
+        WHERE trigger_type = 2 AND create_time &gt;= #{begin}
+        GROUP BY api_code
+        ORDER BY avgCost DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 采集维度-失败 TOP（仅定时采集） -->
+    <select id="collectFailTopSince" resultType="java.util.Map">
+        SELECT api_code, COUNT(*) AS failed
+        FROM log_api
+        WHERE trigger_type = 2 AND success = 0 AND create_time &gt;= #{begin}
+        GROUP BY api_code
+        ORDER BY failed DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 开放平台-按应用汇总（调用量/成功数/平均耗时） -->
+    <select id="appSummarySince" resultType="java.util.Map">
+        SELECT app_key,
+               COUNT(*) AS calls,
+               COALESCE(SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END), 0) AS ok,
+               COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+               COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost
+        FROM log_api
+        WHERE app_key IS NOT NULL AND app_key &lt;&gt; '' AND create_time &gt;= #{begin}
+        GROUP BY app_key
+        ORDER BY calls DESC
+        LIMIT 50
+    </select>
+
+    <!-- 开放平台-应用×接口 明细 -->
+    <select id="appApiDetailSince" resultType="java.util.Map">
+        SELECT app_key,
+               api_code,
+               COUNT(*) AS calls,
+               COALESCE(SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END), 0) AS ok,
+               COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
+               COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost
+        FROM log_api
+        WHERE app_key IS NOT NULL AND app_key &lt;&gt; '' AND create_time &gt;= #{begin}
+        GROUP BY app_key, api_code
+        ORDER BY calls DESC
+        LIMIT 200
+    </select>
+</mapper>

@@ -4,7 +4,7 @@
     <a-row :gutter="[16, 16]">
       <a-col :xs="24" :sm="8">
         <div class="stat-card">
-          <span class="stat-card__icon" style="color: #1677ff">
+          <span class="stat-card__icon" style="color: var(--xc-primary)">
             <UserOutlined />
           </span>
           <div class="stat-card__meta">
@@ -200,8 +200,8 @@ const handleForceLogout = async (token: string) => {
   align-items: center;
   gap: 16px;
   padding: 20px 24px;
-  background: #fff;
-  border: 1px solid #f0f0f0;
+  background: var(--xc-bg-container);
+  border: 1px solid var(--xc-border);
   border-radius: 8px;
   transition: box-shadow 0.2s;
 }
@@ -220,13 +220,13 @@ const handleForceLogout = async (token: string) => {
   font-size: 26px;
   font-weight: 600;
   line-height: 1.2;
-  color: rgb(0 0 0 / 88%);
+  color: var(--xc-text-main);
 }
 
 .stat-card__label {
   margin-top: 2px;
   font-size: 13px;
-  color: rgb(0 0 0 / 45%);
+  color: var(--xc-text-sub);
 }
 
 .table-card {

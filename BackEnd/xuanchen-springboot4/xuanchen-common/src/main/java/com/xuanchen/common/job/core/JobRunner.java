@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.xuanchen.common.job.JobProperties;
 import com.xuanchen.common.job.annotation.XcJob;
 import com.xuanchen.common.job.entity.SysJob;
-import com.xuanchen.common.job.entity.SysJobLog;
-import com.xuanchen.common.job.mapper.SysJobLogMapper;
+import com.xuanchen.common.job.entity.LogJob;
+import com.xuanchen.common.job.mapper.LogJobMapper;
 import com.xuanchen.common.job.mapper.SysJobMapper;
 import com.xuanchen.common.job.support.JobAlert;
 import com.xuanchen.common.job.support.JobLock;
@@ -39,7 +39,7 @@ import java.util.concurrent.TimeoutException;
 public class JobRunner {
 
     private final SysJobMapper jobMapper;
-    private final SysJobLogMapper logMapper;
+    private final LogJobMapper logMapper;
     private final JobLock jobLock;
     private final JobAlert jobAlert;
     private final JobProperties props;
@@ -48,7 +48,7 @@ public class JobRunner {
 
     private final Map<String, JobHandler> handlerByCode = new ConcurrentHashMap<>();
 
-    public JobRunner(SysJobMapper jobMapper, SysJobLogMapper logMapper, JobLock jobLock,
+    public JobRunner(SysJobMapper jobMapper, LogJobMapper logMapper, JobLock jobLock,
                     JobAlert jobAlert, JobProperties props,
                     @Qualifier("xcJobWorkerExecutor") AsyncTaskExecutor workerExecutor,
                     ApplicationContext applicationContext) {
@@ -88,7 +88,7 @@ public class JobRunner {
         String logId = null;
         try {
             // 2. 落 RUNNING 日志
-            SysJobLog log = new SysJobLog();
+            LogJob log = new LogJob();
             log.setJobId(job.getId());
             log.setJobCode(code);
             log.setInstanceId(props.getInstanceId());
@@ -144,7 +144,7 @@ public class JobRunner {
     private void onSuccess(SysJob job, JobExecutionContext ctx, long start, String logId) {
         long cost = System.currentTimeMillis() - start;
         if (logId != null) {
-            logMapper.update(null, new UpdateWrapper<SysJobLog>()
+            logMapper.update(null, new UpdateWrapper<LogJob>()
                     .eq("id", logId).set("end_time", LocalDateTime.now())
                     .set("duration_ms", cost).set("status", 1));
         }
@@ -165,7 +165,7 @@ public class JobRunner {
         LocalDateTime now = LocalDateTime.now();
 
         if (logId != null) {
-            logMapper.update(null, new UpdateWrapper<SysJobLog>()
+            logMapper.update(null, new UpdateWrapper<LogJob>()
                     .eq("id", logId).set("end_time", now).set("duration_ms", cost)
                     .set("status", status).set("error_msg", truncate(error, 2000)));
         }
@@ -187,7 +187,7 @@ public class JobRunner {
     }
 
     private void writeLog(JobExecutionContext ctx, int status, long start, String error, String stack) {
-        SysJobLog log = new SysJobLog();
+        LogJob log = new LogJob();
         log.setJobId(ctx.getSysJob().getId());
         log.setJobCode(ctx.getSysJob().getJobCode());
         log.setInstanceId(props.getInstanceId());

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.api.mapper.ApiMapper">
+    <!-- 删除时重命名 api_code（追加 _del_<id>），释放唯一索引 uk_api_code -->
+    <update id="renameCodeOnDelete">
+        UPDATE api_info
+        SET api_code = CONCAT(api_code, '_del_', id)
+        WHERE id = #{id}
+    </update>
+</mapper>

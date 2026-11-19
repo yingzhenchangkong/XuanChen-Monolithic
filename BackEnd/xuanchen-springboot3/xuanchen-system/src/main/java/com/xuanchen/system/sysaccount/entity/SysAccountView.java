@@ -5,7 +5,6 @@ import org.apache.fesod.sheet.annotation.ExcelProperty;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.xuanchen.common.excel.annotation.ExcelDict;
 import com.xuanchen.common.excel.converter.ExcelDictConverter;
@@ -88,14 +87,6 @@ public class SysAccountView implements Serializable {
     @ExcelProperty(value = "账号状态", converter = ExcelDictConverter.class)
     @ExcelDict("user_status")
     private Integer status;
-    /**
-     * 盐值
-     * <p>
-     * 盐值仅服务端持有：不通过任何 JSON 响应下发，也不接受客户端赋值（新增时服务端重新生成）。
-     */
-    @ExcelIgnore
-    @JsonIgnore
-    private String salt;
     /**
      * 删除状态（0正常，1已删除）：导出翻译取自 DB 数据字典 del_flag（字典管理可维护）
      */

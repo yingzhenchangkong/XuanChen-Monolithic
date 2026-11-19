@@ -14,11 +14,13 @@
                t.task_name,
                t.task_type,
                <choose>
-            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(t.start_date, '%Y-%m-%d')</when>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb' or _databaseId == 'h2'">DATE_FORMAT(t.start_date, '%Y-%m-%d')</when>
+            <when test="_databaseId == 'sqlserver'">CONVERT(varchar(10), t.start_date, 23)</when>
             <otherwise>TO_CHAR(t.start_date, 'YYYY-MM-DD')</otherwise>
         </choose> AS start_date,
                <choose>
-            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb'">DATE_FORMAT(t.end_date, '%Y-%m-%d')</when>
+            <when test="_databaseId == null or _databaseId == 'mysql' or _databaseId == 'mariadb' or _databaseId == 'h2'">DATE_FORMAT(t.end_date, '%Y-%m-%d')</when>
+            <when test="_databaseId == 'sqlserver'">CONVERT(varchar(10), t.end_date, 23)</when>
             <otherwise>TO_CHAR(t.end_date, 'YYYY-MM-DD')</otherwise>
         </choose>   AS end_date,
                t.duration,

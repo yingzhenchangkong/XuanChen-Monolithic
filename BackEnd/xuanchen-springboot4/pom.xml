@@ -41,19 +41,21 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- 第三方依赖版本统一在此维护 -->
-        <mybatisplus.version>3.5.17</mybatisplus.version>
-        <fesod-sheet.version>2.0.2-incubating</fesod-sheet.version>
-        <jwt.version>4.6.1</jwt.version>
-        <oshi.version>7.6.1</oshi.version>
-        <langchain4j.version>1.20.2</langchain4j.version>
+        <mybatisplus.version>3.5.18.1</mybatisplus.version>
+        <fesod-sheet.version>2.1.0-incubating</fesod-sheet.version>
+        <jwt.version>4.6.2</jwt.version>
+        <oshi.version>7.7.3</oshi.version>
+        <langchain4j.version>1.23.0</langchain4j.version>
         <druid.version>1.2.28</druid.version>
         <!-- Boot BOM 未管理 commons-io，需自行钉版（原因见 dependencyManagement 处注释） -->
-        <commons-io.version>2.20.0</commons-io.version>
+        <commons-io.version>2.22.0</commons-io.version>
         <!-- Boot BOM 同样未管理 POI 与 MinIO，版本集中在此维护 -->
-        <poi.version>5.2.5</poi.version>
-        <minio.version>8.5.17</minio.version>
+        <poi.version>6.0.0</poi.version>
+        <minio.version>9.0.4</minio.version>
         <!-- 达梦 DM8 JDBC 驱动（仅 -Pdb-dm 交付包使用，版本需与服务端一致） -->
         <dm.jdbc.version>8.1.3.140</dm.jdbc.version>
+        <!-- 人大金仓 KingbaseES JDBC 驱动（仅 -Pdb-kingbase 交付包使用，需装私服） -->
+        <kingbase.jdbc.version>8.6.0</kingbase.jdbc.version>
     </properties>
 
     <dependencyManagement>

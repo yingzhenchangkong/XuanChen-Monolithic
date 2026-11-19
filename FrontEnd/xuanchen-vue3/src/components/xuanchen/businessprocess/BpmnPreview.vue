@@ -96,12 +96,12 @@ watch(() => [props.bpmnXml, props.currentKeys, props.passedKeys], () => {
 .bpm-bpmn-preview .djs-element .xc-highlight-passed:not(.djs-connection) rect,
 .bpm-bpmn-preview .djs-element .xc-highlight-passed:not(.djs-connection) circle,
 .bpm-bpmn-preview .djs-element .xc-highlight-passed:not(.djs-connection) polygon {
-  stroke: #1890ff;
+  stroke: var(--xc-primary);
   stroke-width: 2px;
 }
 
 .bpm-bpmn-preview .djs-element .xc-highlight-passed.djs-connection > path {
-  stroke: #1890ff;
+  stroke: var(--xc-primary);
   stroke-width: 2px;
 }
 

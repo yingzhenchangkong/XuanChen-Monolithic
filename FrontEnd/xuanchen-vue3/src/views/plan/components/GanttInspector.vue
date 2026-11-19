@@ -160,7 +160,7 @@ const taskNameOf = (id: string) => props.tasks.find((t) => t.id === id)?.taskNam
   font-size: 12px;
   padding: 4px;
 }
-.inspector-close:hover { color: #1677ff; }
+.inspector-close:hover { color: var(--xc-primary); }
 
 .inspector-body {
   flex: 1;
@@ -213,7 +213,7 @@ const taskNameOf = (id: string) => props.tasks.find((t) => t.id === id)?.taskNam
 .link-locate {
   border: none;
   background: transparent;
-  color: #1677ff;
+  color: var(--xc-primary);
   cursor: pointer;
   font-size: 13px;
   padding: 0 2px;
@@ -236,7 +236,7 @@ const taskNameOf = (id: string) => props.tasks.find((t) => t.id === id)?.taskNam
   display: flex;
   flex-direction: column;
 }
-.stat-cell b { font-size: 16px; color: #1677ff; }
+.stat-cell b { font-size: 16px; color: var(--xc-primary); }
 .stat-cell span { font-size: 11px; color: var(--ant-color-text-tertiary, #86909c); }
 
 .inspector-actions {

@@ -57,8 +57,8 @@
   cursor: not-allowed;
 }
 .xc-tool-btn.is-active {
-  background: #e6f4ff;
-  color: #1677ff;
+  background: var(--xc-primary-bg);
+  color: var(--xc-primary);
 }
 /* 颜色按钮改为下拉触发的 button，显式清掉 button 默认边框/背景 */
 .xc-tool-color {
@@ -135,7 +135,7 @@
   cursor: pointer;
 }
 .xc-color-auto:hover { background: #f0f0f0; }
-.xc-color-auto.is-active { border-color: #1677ff; background: #e6f4ff; }
+.xc-color-auto.is-active { border-color: var(--xc-primary); background: var(--xc-primary-bg); }
 .xc-color-auto-swatch {
   flex: none;
   width: 20px;
@@ -175,7 +175,7 @@
 }
 .xc-color-swatch.is-active {
   z-index: 2;
-  outline: 2px solid #1677ff;
+  outline: 2px solid var(--xc-primary);
   outline-offset: 1px;
 }
 .xc-color-custom {
@@ -192,7 +192,7 @@
   cursor: pointer;
 }
 .xc-color-custom:hover,
-.xc-color-custom.is-active { color: #1677ff; }
+.xc-color-custom.is-active { color: var(--xc-primary); }
 
 /* 「其他颜色」自绘 HSV 取色器：绝对定位在色板右侧，不依赖浏览器原生取色弹窗 */
 .xc-color-picker {
@@ -282,7 +282,7 @@
   font-size: 12px;
   outline: none;
 }
-.xc-color-picker-hex:focus { border-color: #1677ff; }
+.xc-color-picker-hex:focus { border-color: var(--xc-primary); }
 .xc-color-picker-actions {
   display: flex;
   justify-content: flex-end;
@@ -300,10 +300,10 @@
   font-size: 12px;
   cursor: pointer;
 }
-.xc-color-picker-actions button:hover { background: #f0f0f0; color: #1677ff; }
+.xc-color-picker-actions button:hover { background: #f0f0f0; color: var(--xc-primary); }
 .xc-color-picker-actions button.is-primary {
-  border-color: #1677ff;
-  background: #1677ff;
+  border-color: var(--xc-primary);
+  background: var(--xc-primary);
   color: #fff;
 }
 .xc-color-picker-actions button.is-primary:hover { background: #4096ff; }
@@ -372,5 +372,5 @@
 .xc-rich-editor .tiptap img,
 .xc-rich-view img { max-width: 100%; height: auto; }
 .xc-rich-editor .tiptap a,
-.xc-rich-view a { color: #1677ff; }
+.xc-rich-view a { color: var(--xc-primary); }
 .xc-rich-view { font-size: 14px; line-height: 1.8; color: #333; word-break: break-word; }

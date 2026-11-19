@@ -1,0 +1,21 @@
+# ============================================================
+# 主库：H2（本地开发 / 单元测试，非生产主库）
+# 激活：XC_DB_PROFILE=h2（boot application.yml 的 include 自动拼成 db-h2）
+# 连接地址必须带 MODE=MySQL，才能复用 MySQL 分支的 DATE_FORMAT / GROUP_CONCAT：
+#   SPRING_DATASOURCE_URL='jdbc:h2:mem:xuanchen;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1'
+# 文件库：jdbc:h2:file:/data/xuanchen;MODE=MySQL;...（DB_CLOSE_DELAY 仅 mem 需要）
+# 🔴 勿再往 SPRING_PROFILES_ACTIVE 追加 db-*，否则会与 include 同时激活两份方言配置
+# ============================================================
+xuanchen:
+  db:
+    vendor: h2
+    strict: ${XC_DB_STRICT:false}
+    auto-detect-pagination: ${XC_DB_AUTO_DETECT_PAGINATION:true}
+
+spring:
+  datasource:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.h2.Driver}
+    druid:
+      validation-query: SELECT 1
+      filters: stat,wall
+      pool-prepared-statements: true

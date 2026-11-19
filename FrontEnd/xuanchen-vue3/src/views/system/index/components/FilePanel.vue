@@ -118,14 +118,14 @@ onMounted(() => {
 
 .quota-text {
   flex-shrink: 0;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
   font-size: 12px;
   white-space: nowrap;
 }
 
 .quota-label {
   flex-shrink: 0;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
   font-size: 12px;
 }
 
@@ -139,11 +139,11 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 7px 0;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid var(--xc-border);
   cursor: pointer;
 
   &:hover .file-name {
-    color: #1677ff;
+    color: var(--xc-primary);
   }
 
   &:last-child {
@@ -154,7 +154,7 @@ onMounted(() => {
 .file-icon {
   flex-shrink: 0;
   font-size: 16px;
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .file-main {
@@ -177,7 +177,7 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
   font-size: 12px;
 }
 </style>

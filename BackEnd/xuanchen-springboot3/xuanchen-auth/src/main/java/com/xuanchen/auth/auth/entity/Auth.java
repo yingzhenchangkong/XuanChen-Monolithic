@@ -32,10 +32,6 @@ public class Auth implements Serializable {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
     /**
-     * 盐值（历史 SHA-512 方案使用；BCrypt 哈希账号为 null，盐内嵌于 $2a$ 哈希串）
-     */
-    private String salt;
-    /**
      * 是否要求下次登录修改密码（1是0否）：新增/导入/管理员重置后置 1，本人改密成功后置 0
      */
     private Integer pwdResetRequired;
@@ -88,4 +84,8 @@ public class Auth implements Serializable {
      * 邮箱（对应 sys_account.email：找回密码/通知的账号凭证）
      */
     private String email;
+    /**
+     * 界面主题偏好（对应 sys_account.theme：classic/ink/inkDark/tech/eyeGreen/purple/warm/warmDark；空值按 classic 处理）
+     */
+    private String theme;
 }

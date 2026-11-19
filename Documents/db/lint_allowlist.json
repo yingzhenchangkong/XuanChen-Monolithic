@@ -4,7 +4,7 @@
     {
       "rule": "Wrapper.last(LIMIT)",
       "path_contains": "xuanchen-",
-      "reason": "11 处均为单参数 LIMIT n，PostgreSQL 与达梦 MySQL 兼容模式都支持；方案 P2 列为验证项。若将来关闭兼容模式，统一改成 Page/setMaxRows。"
+      "reason": "均为单参数 LIMIT n。PG / 达梦 MySQL 兼容模式原生支持；SQL Server 由 SqlServerLimitInterceptor 在执行前改写为 OFFSET/FETCH。仍列为验证项：若关闭达梦兼容模式，统一改成 Page/setMaxRows。"
     },
     {
       "rule": "反引号标识符",

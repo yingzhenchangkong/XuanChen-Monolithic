@@ -49,6 +49,22 @@ public interface IFileInfoService extends IService<FileInfo> {
     FileInfo store(byte[] bytes, String originalName, String bizType, String username, String folderId);
 
     /**
+     * 磁盘文件流式存储：与 {@link #store(byte[], String, String, String, String)} 同一套校验
+     * （白名单+魔数+分类别大小限制+配额+秒传+对象去重），但不把文件整体读入内存，
+     * 供大文件（如 1GB 媒体）分片合并完成后落存储复用。
+     *
+     * @param file          磁盘文件（调用方负责清理）
+     * @param md5Hex        服务端已算好的 MD5（32 位小写/大写均可；null=内部流式重算）
+     * @param originalName  原始文件名
+     * @param bizType       业务类型
+     * @param username      归属人登录名
+     * @param folderId      目标文件夹（空/0=根目录）
+     * @return 入库后的元数据（含 id）
+     */
+    FileInfo storeFile(java.nio.file.Path file, String md5Hex, String originalName, String bizType,
+                       String username, String folderId);
+
+    /**
      * 我的文件分页（按创建时间倒序）
      *
      * @param pageNo   页码（1 起）

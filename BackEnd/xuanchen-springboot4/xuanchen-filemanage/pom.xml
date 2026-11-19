@@ -23,6 +23,15 @@
             <groupId>io.minio</groupId>
             <artifactId>minio</artifactId>
         </dependency>
+        <!-- MinIO 9.x 依赖 okhttp 5.5.1，但 okhttp:5.5.1 是空壳聚合 jar
+             （类已拆到多模块），MinIO pom 未显式传递 okhttp-jvm。
+             手动补入真实含类模块，否则 MinioClient.builder().endpoint(String)
+             间接引用的 okhttp3.HttpUrl / MediaType 等类型在编译期找不到。 -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp-jvm</artifactId>
+            <version>5.5.1</version>
+        </dependency>
     </dependencies>
 
 </project>

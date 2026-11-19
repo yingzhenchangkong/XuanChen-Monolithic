@@ -406,6 +406,9 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
         data.put("email", userData.get("email"));
         data.put("avatar", userData.get("avatar"));
         data.put("token", token);
+        Object themeObj = userData.get("theme");
+        String theme = themeObj == null ? null : themeObj.toString();
+        data.put("theme", StringUtil.isEmpty(theme) ? "classic" : theme);
         // 以数据库最新标志位为准（改密成功时已置 0）
         Object pwdResetRequiredObj = userData.get("pwdResetRequired");
         int pwdResetRequired = 0;

@@ -266,14 +266,12 @@ import {
   MoreOutlined, QuestionCircleOutlined, RedoOutlined, RightOutlined, SaveOutlined,
   ScissorOutlined, SearchOutlined, SettingOutlined, SnippetsOutlined, UndoOutlined,
 } from '@ant-design/icons-vue';
-import { Cell, Edge, Graph, Node } from '@antv/x6';
-import { Export } from '@antv/x6-plugin-export';
-import { History } from '@antv/x6-plugin-history';
-import { Keyboard } from '@antv/x6-plugin-keyboard';
-import { Selection } from '@antv/x6-plugin-selection';
-import { Snapline } from '@antv/x6-plugin-snapline';
-import { Stencil } from '@antv/x6-plugin-stencil';
-import { useAuthStore } from '@/stores';
+// x6 v3：全部插件（Export/History/Keyboard/Selection/Snapline/Stencil 等）已并入主包统一导出，
+// 不再需要 @antv/x6-plugin-* 独立包（见 https://x6.antv.antgroup.com/zh/tutorial/update）
+import { Cell, Edge, Export, Graph, History, Keyboard, Node, Selection, Snapline, Stencil } from '@antv/x6';
+import type { EdgeMetadata, NodeMetadata } from '@antv/x6';
+import { useAuthStore, useSettingsStore } from '@/stores';
+import { getThemeByKey } from '@/themes';
 import type { Result } from '@/types/api';
 import { getImageView } from '@/utils/ImageUtil';
 import { getDiagramDetailApi, saveDiagramApi } from './diagram.api';
@@ -337,6 +335,28 @@ const selectedCells = shallowRef<Cell[]>([]);
 const stats = reactive({ nodes: 0, edges: 0, selected: 0, scale: 100 });
 const canvasOptions = reactive<CanvasOptions>({ ...DEFAULT_CANVAS });
 const edgeDefaults = reactive<EdgeStyle>({ ...DEFAULT_EDGE });
+
+const settingsStore = useSettingsStore();
+/** 应用主题是否暗色（墨夜/科技/暖夜），切主题时画布底色/网格随之刷新 */
+const appThemeDark = () => getThemeByKey(settingsStore.themeKey).dark;
+
+/** 画布是 SVG 环境，CSS 变量不可用，只能取 :root 桥接变量的字面色值 */
+const rootColorVar = (name: string, fallback: string): string => {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+};
+
+/** 运行时画布背景：用户显式设置过背景色（≠默认值）随文档；否则暗色主题注入深色底。不写入快照 */
+function effectiveBackgroundColor(): string {
+  if (canvasOptions.backgroundColor !== DEFAULT_CANVAS.backgroundColor) return canvasOptions.backgroundColor;
+  if (appThemeDark()) return rootColorVar('--ant-color-bg-layout', canvasOptions.backgroundColor);
+  return canvasOptions.backgroundColor;
+}
+
+/** 网格点色：亮色浅灰点阵；暗色换半透明白微点（固定亮灰在深底上过亮，固定暗灰在三种暗底色调不同） */
+function effectiveGridColor(): string {
+  return appThemeDark() ? 'rgba(255, 255, 255, 0.16)' : '#dce1ea';
+}
 
 const searchText = ref('');
 const replaceText = ref('');
@@ -479,10 +499,10 @@ onMounted(async () => {
     grid: {
       size: canvasOptions.gridSize,
       visible: canvasOptions.gridVisible,
-      // 默认的 #aaaaaa 点阵太抢眼，降低对比度让图形成为视觉主体
-      args: { color: '#dce1ea', thickness: 1 },
+      // 默认的 #aaaaaa 点阵太抢眼，降低对比度让图形成为视觉主体；暗色主题运行时换微白点
+      args: { color: effectiveGridColor(), thickness: 1 },
     },
-    background: { color: canvasOptions.backgroundColor },
+    background: { color: effectiveBackgroundColor() },
     mousewheel: { enabled: true, minScale: 0.4, maxScale: 2.5 },
     panning: { enabled: true, eventTypes: ['leftMouseDown', 'rightMouseDown'] },
     // 锁定的节点不可拖动（锁定状态存 cell.data，随 graph.toJSON() 一并落库）
@@ -656,11 +676,12 @@ function normalizeMeta(raw: unknown): DiagramMeta {
   };
 }
 
-/** 画布设置生效（背景 / 网格 / 对齐线） */
+/** 画布设置生效（背景 / 网格 / 对齐线）。背景与网格走运行时主题适配值（见 effectiveBackgroundColor） */
 function applyCanvasOptions() {
   const g = graph;
   if (!g) return;
-  g.drawBackground({ color: canvasOptions.backgroundColor });
+  g.drawBackground({ color: effectiveBackgroundColor() });
+  g.drawGrid({ args: { color: effectiveGridColor(), thickness: 1 } });
   g.setGridSize(canvasOptions.gridSize);
   if (canvasOptions.gridVisible) g.showGrid();
   else g.hideGrid();
@@ -668,6 +689,11 @@ function applyCanvasOptions() {
 }
 
 watch(canvasOptions, applyCanvasOptions, { deep: true });
+
+/** 切换应用主题时刷新画布底色与网格（运行时适配，不标脏、不写入快照） */
+watch(() => settingsStore.themeKey, () => {
+  if (graph) applyCanvasOptions();
+});
 
 /** 左右面板折叠会改变画布宽度；等 0.18s 宽度过渡结束后同步 X6 尺寸。
  *  X6 初始化时把宽高写成容器 inline style，所以必须取 .canvas-wrap 的新尺寸，
@@ -687,6 +713,8 @@ function patchEdge(patch: Partial<EdgeStyle>) {
 }
 
 // ---------------- 图形面板 ----------------
+// 左侧面板缩略图缩放比例：仅缩小预览，拖到画布后由 getDropNode 还原为原始尺寸
+const STENCIL_PREVIEW_SCALE = 0.7;
 function initStencil() {
   if (!stencilRef.value || !graph) return;
   stencil = new Stencil({
@@ -699,18 +727,33 @@ function initStencil() {
       return getCellText(cell).includes(keyword) || String(cell.shape).includes(keyword);
     },
     collapsable: true,
-    stencilGraphWidth: 200,
+    stencilGraphWidth: 168,
+    // 落板时还原尺寸：预览被缩小了，但画布上的节点需用原始大小
+    getDropNode: (draggingNode) => {
+      const node = draggingNode.clone();
+      const origin = node.getData<{ originWidth?: number; originHeight?: number }>();
+      if (origin?.originWidth && origin?.originHeight) {
+        node.resize(origin.originWidth, origin.originHeight);
+        node.setData({});
+      }
+      return node;
+    },
     groups: SHAPE_GROUPS.map((group) => ({
       name: group.name,
       title: group.title,
-      graphHeight: Math.ceil(group.items.length / 2) * 64 + 12,
+      graphHeight: Math.ceil(group.items.length / 2) * 46 + 10,
     })),
-    layoutOptions: { columns: 2, columnWidth: 96, rowHeight: 60 },
+    layoutOptions: { columns: 2, columnWidth: 78, rowHeight: 46 },
   });
   stencilRef.value.appendChild(stencil.container);
   SHAPE_GROUPS.forEach((group) => {
     stencil!.load(
-      group.items.map((item) => ({ shape: item.shape, width: item.width, height: item.height })),
+      group.items.map((item) => ({
+        shape: item.shape,
+        width: Math.round(item.width * STENCIL_PREVIEW_SCALE),
+        height: Math.round(item.height * STENCIL_PREVIEW_SCALE),
+        data: { originWidth: item.width, originHeight: item.height },
+      })),
       group.name,
     );
   });
@@ -852,8 +895,9 @@ function pasteClipboard(offset = 24) {
 
   const nodeIds = nodeJson.map((item) => String(item.id));
   const edgeIds = edgeJson.map((item) => String(item.id));
-  if (nodeJson.length) g.addNodes(nodeJson as unknown as Node.Metadata[]);
-  if (edgeJson.length) g.addEdges(edgeJson as unknown as Edge.Metadata[]);
+  // x6 v3：Node.Metadata / Edge.Metadata 命名空间类型改为顶层导出的 NodeMetadata / EdgeMetadata
+  if (nodeJson.length) g.addNodes(nodeJson as unknown as NodeMetadata[]);
+  if (edgeJson.length) g.addEdges(edgeJson as unknown as EdgeMetadata[]);
   const added = [...nodeIds, ...edgeIds]
     .map((id) => g.getCellById(id))
     .filter((cell): cell is Cell => Boolean(cell));
@@ -1185,8 +1229,9 @@ const handleExport = async ({ key }: { key: string }) => {
   }
   try {
     if (key === 'png') {
+      // 导出按文档语义背景（非运行时暗色适配值），保证导出结果与保存的文档一致
       await g.toPNG((dataUri: string) => triggerDownload(dataUri, `${name}.png`),
-        { padding: 20, backgroundColor: canvasOptions.backgroundColor === '#1d232e' ? '#1d232e' : '#ffffff', quality: 1 });
+        { padding: 20, backgroundColor: canvasOptions.backgroundColor, quality: 1 });
     } else {
       await g.toSVG((dataUri: string) => triggerDownload(dataUri, `${name}.svg`));
     }
@@ -1265,8 +1310,8 @@ function onKeyDown(e: KeyboardEvent) {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #f7f8fa;
-  color: #1d2129;
+  background: var(--ant-color-bg-layout);
+  color: var(--xc-text-main);
 }
 
 /* ---------- 顶部两层：文档栏 + 分组命令条 ---------- */
@@ -1274,7 +1319,7 @@ function onKeyDown(e: KeyboardEvent) {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--ant-color-bg-container);
   box-shadow: 0 1px 0 rgba(29, 33, 41, 0.06);
   z-index: 3;
 }
@@ -1300,20 +1345,20 @@ function onKeyDown(e: KeyboardEvent) {
 .toolbar-right { flex-shrink: 0; }
 
 .back-btn {
-  color: #4e5969 !important;
+  color: var(--xc-text-sub) !important;
   padding: 0 6px !important;
 }
 
 .top-divider {
   width: 1px;
   height: 18px;
-  background: #e5e6eb;
+  background: var(--xc-border);
   margin: 0 4px;
   flex-shrink: 0;
 }
 
 .doc-icon {
-  color: #1677ff;
+  color: var(--xc-primary);
   font-size: 16px;
   flex-shrink: 0;
 }
@@ -1331,7 +1376,7 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 .doc-name-input:hover,
-.doc-name-input:focus { border-bottom-color: #1677ff !important; }
+.doc-name-input:focus { border-bottom-color: var(--xc-primary) !important; }
 
 .dirty-tip {
   color: #fa8c16;
@@ -1340,7 +1385,7 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 .saved-tip {
-  color: #a6b0bf;
+  color: var(--xc-text-muted);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -1348,9 +1393,9 @@ function onKeyDown(e: KeyboardEvent) {
 .toolbar-center {
   height: 62px;
   padding: 3px 10px 2px;
-  background: #fafbfc;
-  border-top: 1px solid #f2f3f5;
-  border-bottom: 1px solid #e5e6eb;
+  background: var(--ant-color-bg-layout, #fafbfc);
+  border-top: 1px solid var(--ant-color-border-secondary, #f0f1f3);
+  border-bottom: 1px solid var(--xc-border);
   overflow-x: auto;
   overflow-y: hidden;
 }
@@ -1368,7 +1413,7 @@ function onKeyDown(e: KeyboardEvent) {
   align-items: center;
   justify-content: flex-start;
   padding: 0 10px;
-  border-right: 1px solid #e8eaee;
+  border-right: 1px solid var(--xc-border);
   flex-shrink: 0;
 }
 
@@ -1384,7 +1429,7 @@ function onKeyDown(e: KeyboardEvent) {
 
 .ribbon-label {
   font-size: 10px;
-  color: #a6b0bf;
+  color: var(--xc-text-muted);
   line-height: 12px;
   letter-spacing: 1px;
   padding-bottom: 2px;
@@ -1400,7 +1445,7 @@ function onKeyDown(e: KeyboardEvent) {
   min-width: 46px;
   padding: 0 7px;
   border-radius: 6px;
-  color: #4e5969;
+  color: var(--xc-text-sub);
   line-height: 1;
 }
 
@@ -1414,9 +1459,9 @@ function onKeyDown(e: KeyboardEvent) {
   line-height: 12px;
 }
 
-.ribbon-btn.ant-btn:hover { background: #eaf1ff; color: #1677ff; }
-.ribbon-btn.active { background: #e8f0ff; color: #1677ff; }
-.ribbon-btn.danger:hover { background: #fff1f0; color: #ff4d4f; }
+.ribbon-btn.ant-btn:hover { background: var(--xc-primary-bg); color: var(--xc-primary); }
+.ribbon-btn.active { background: var(--xc-primary-bg); color: var(--xc-primary); }
+.ribbon-btn.danger:hover { background: var(--ant-color-error-bg, #fff1f0); color: #ff4d4f; }
 
 .workspace {
   display: flex;
@@ -1430,8 +1475,8 @@ function onKeyDown(e: KeyboardEvent) {
   width: 210px;
   flex-shrink: 0;
   height: 100%;
-  border-right: 1px solid #e5e6eb;
-  background: #fff;
+  border-right: 1px solid var(--xc-border);
+  background: var(--ant-color-bg-container);
   overflow: hidden;
   transition: width 0.18s ease;
 }
@@ -1470,15 +1515,15 @@ function onKeyDown(e: KeyboardEvent) {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5e6eb;
+  border: 1px solid var(--xc-border);
   border-radius: 5px;
-  background: #fff;
-  color: #86909c;
+  background: var(--ant-color-bg-container);
+  color: var(--xc-text-muted);
   font-size: 11px;
   cursor: pointer;
 }
 
-.dock-toggle:hover { color: #1677ff; border-color: #1677ff; background: #f3f7ff; }
+.dock-toggle:hover { color: var(--xc-primary); border-color: var(--xc-primary); background: var(--xc-primary-bg); }
 
 .dock-rail-left {
   top: 50%;
@@ -1486,16 +1531,16 @@ function onKeyDown(e: KeyboardEvent) {
   transform: translateY(-50%);
   width: 18px;
   height: 44px;
-  border: 1px solid #e5e6eb;
+  border: 1px solid var(--xc-border);
   border-left: none;
   border-radius: 0 8px 8px 0;
-  background: #fff;
-  color: #86909c;
+  background: var(--ant-color-bg-container);
+  color: var(--xc-text-muted);
   font-size: 11px;
   box-shadow: 2px 2px 8px rgba(29, 33, 41, 0.07);
 }
 
-.dock-rail-left:hover { color: #1677ff; background: #f3f7ff; }
+.dock-rail-left:hover { color: var(--xc-primary); background: var(--xc-primary-bg); }
 
 .dock-rail-right {
   top: 14px;
@@ -1503,15 +1548,15 @@ function onKeyDown(e: KeyboardEvent) {
   height: 30px;
   gap: 5px;
   padding: 0 10px;
-  border: 1px solid #d9dde5;
+  border: 1px solid var(--xc-border);
   border-radius: 6px;
-  background: #fff;
-  color: #4e5969;
+  background: var(--ant-color-bg-container);
+  color: var(--xc-text-sub);
   font-size: 12px;
   box-shadow: 0 2px 8px rgba(29, 33, 41, 0.09);
 }
 
-.dock-rail-right:hover { color: #1677ff; border-color: #1677ff; }
+.dock-rail-right:hover { color: var(--xc-primary); border-color: var(--xc-primary); }
 
 .canvas-wrap {
   position: relative;
@@ -1531,8 +1576,8 @@ function onKeyDown(e: KeyboardEvent) {
   bottom: 16px;
   z-index: 6;
   width: 262px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid #e5e9f0;
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--xc-border);
   border-radius: 8px;
   box-shadow: 0 6px 20px rgba(29, 33, 41, 0.12);
   font-size: 12px;
@@ -1547,8 +1592,8 @@ function onKeyDown(e: KeyboardEvent) {
   gap: 5px;
   padding: 8px 10px;
   font-weight: 600;
-  color: #1d2129;
-  border-bottom: 1px solid #f0f1f3;
+  color: var(--xc-text-main);
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f1f3);
 }
 
 .tip-close {
@@ -1558,15 +1603,15 @@ function onKeyDown(e: KeyboardEvent) {
   cursor: pointer;
   font-size: 16px;
   line-height: 1;
-  color: #86909c;
+  color: var(--xc-text-muted);
   pointer-events: auto;
 }
 
-.tip-close:hover { color: #1677ff; }
+.tip-close:hover { color: var(--xc-primary); }
 
 .tip-body {
   padding: 8px 10px 10px;
-  color: #6b7280;
+  color: var(--xc-text-muted);
 }
 
 .tip-body p { margin: 0 0 4px; line-height: 1.5; }
@@ -1578,8 +1623,8 @@ function onKeyDown(e: KeyboardEvent) {
   top: 12px;
   z-index: 7;
   padding: 8px;
-  background: #fff;
-  border: 1px solid #d9dde5;
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--xc-border);
   border-radius: 6px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
 }
@@ -1601,7 +1646,7 @@ function onKeyDown(e: KeyboardEvent) {
 
 .search-count {
   font-size: 12px;
-  color: #86909c;
+  color: var(--xc-text-muted);
   min-width: 44px;
   text-align: center;
 }
@@ -1614,10 +1659,10 @@ function onKeyDown(e: KeyboardEvent) {
   height: 34px;
   flex-shrink: 0;
   padding: 0 12px;
-  background: #fff;
-  border-top: 1px solid #e5e6eb;
+  background: var(--ant-color-bg-container);
+  border-top: 1px solid var(--xc-border);
   font-size: 12px;
-  color: #6b7280;
+  color: var(--xc-text-muted);
 }
 
 .status-left,
@@ -1627,17 +1672,17 @@ function onKeyDown(e: KeyboardEvent) {
   gap: 8px;
 }
 
-.status-left b { color: #1d2129; font-weight: 600; }
+.status-left b { color: var(--xc-text-main); font-weight: 600; }
 
 .status-hint {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .zoom-group {
   display: flex;
   align-items: center;
   height: 22px;
-  border: 1px solid #e5e6eb;
+  border: 1px solid var(--xc-border);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -1646,23 +1691,23 @@ function onKeyDown(e: KeyboardEvent) {
   width: 24px;
   height: 22px;
   border: none;
-  background: #fff;
-  color: #4e5969;
+  background: var(--ant-color-bg-container);
+  color: var(--xc-text-sub);
   cursor: pointer;
   font-size: 13px;
   line-height: 1;
 }
 
-.zoom-group button:hover { background: #f0f5ff; color: #1677ff; }
+.zoom-group button:hover { background: var(--xc-primary-bg); color: var(--xc-primary); }
 
 .scale-text {
   min-width: 44px;
   text-align: center;
   font-size: 11px;
-  color: #4e5969;
+  color: var(--xc-text-sub);
   line-height: 22px;
-  border-left: 1px solid #f0f1f3;
-  border-right: 1px solid #f0f1f3;
+  border-left: 1px solid var(--ant-color-border-secondary, #f0f1f3);
+  border-right: 1px solid var(--ant-color-border-secondary, #f0f1f3);
 }
 
 .status-btn {
@@ -1671,15 +1716,15 @@ function onKeyDown(e: KeyboardEvent) {
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
-  color: #6b7280;
+  color: var(--xc-text-muted);
   font-size: 11px;
   cursor: pointer;
 }
 
-.status-btn:hover { background: #f3f7ff; color: #1677ff; }
-.status-btn.on { background: #e8f0ff; color: #1677ff; }
-.status-btn.icon-only { width: 22px; padding: 0; border-color: #e5e6eb; font-weight: 600; }
-.status-divider { width: 1px; height: 14px; background: #e5e6eb; }
+.status-btn:hover { background: var(--xc-primary-bg); color: var(--xc-primary); }
+.status-btn.on { background: var(--xc-primary-bg); color: var(--xc-primary); }
+.status-btn.icon-only { width: 22px; padding: 0; border-color: var(--xc-border); font-weight: 600; }
+.status-divider { width: 1px; height: 14px; background: var(--xc-border); }
 
 .hidden-file {
   display: none;
@@ -1698,7 +1743,7 @@ function onKeyDown(e: KeyboardEvent) {
 .shortcut-modal {
   width: 560px;
   max-width: 90vw;
-  background: #fff;
+  background: var(--ant-color-bg-container);
   border-radius: 8px;
   padding: 16px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
@@ -1724,13 +1769,13 @@ function onKeyDown(e: KeyboardEvent) {
   justify-content: space-between;
   gap: 12px;
   padding: 5px 0;
-  border-bottom: 1px dashed #f0f0f0;
+  border-bottom: 1px dashed var(--ant-color-border-secondary, #f0f1f3);
   font-size: 12px;
-  color: #4e5969;
+  color: var(--xc-text-sub);
 }
 
 .shortcut-item b {
-  color: #1d2129;
+  color: var(--xc-text-main);
   font-weight: 500;
 }
 </style>
@@ -1754,63 +1799,63 @@ function onKeyDown(e: KeyboardEvent) {
 
 /* stencil 面板样式：弱化灰底分组条，建立「搜索 → 标题 → 分组」的层级 */
 .x6-widget-stencil {
-  background: #fff;
-  color: #1d2129;
+  background: var(--ant-color-bg-container);
+  color: var(--xc-text-main);
   border: none;
 }
 
-.x6-widget-stencil-search { background: #fff; }
+.x6-widget-stencil-search { background: var(--ant-color-bg-container); }
 
 .x6-widget-stencil-search-text {
   height: 28px !important;
   max-height: 28px !important;
   line-height: 28px !important;
   margin: 7px 5% !important;
-  border: 1px solid #e5e6eb !important;
+  border: 1px solid var(--xc-border) !important;
   border-radius: 6px !important;
-  background: #f7f8fa !important;
-  color: #4e5969 !important;
+  background: var(--ant-color-fill-quaternary, #f7f8fa) !important;
+  color: var(--xc-text-sub) !important;
   font-size: 12px !important;
 }
 
-.x6-widget-stencil-search-text::placeholder { color: #a6b0bf; }
+.x6-widget-stencil-search-text::placeholder { color: var(--xc-text-muted); }
 .x6-widget-stencil-search-text:focus {
-  background: #fff !important;
-  border-color: #1677ff !important;
+  background: var(--ant-color-bg-container) !important;
+  border-color: var(--xc-primary) !important;
 }
 
 .x6-widget-stencil-title {
   height: 32px !important;
   line-height: 32px !important;
-  background: #fff !important;
-  color: #1d2129 !important;
+  background: var(--ant-color-bg-container) !important;
+  color: var(--xc-text-main) !important;
   font-size: 12px !important;
   font-weight: 600 !important;
-  border-bottom: 1px solid #eef0f3 !important;
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f1f3) !important;
   padding-left: 26px !important;
   box-sizing: border-box !important;
 }
 
 .x6-widget-stencil-group {
-  background: #fff;
+  background: var(--ant-color-bg-container);
   padding-bottom: 4px !important;
 }
 
 .x6-widget-stencil-group > .x6-widget-stencil-group-title {
   height: 28px !important;
   line-height: 28px !important;
-  background: #fff !important;
-  color: #6b7280 !important;
+  background: var(--ant-color-bg-container) !important;
+  color: var(--xc-text-muted) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   padding-left: 26px !important;
   margin: 2px 0 3px;
-  border-bottom: 1px solid #f2f3f5 !important;
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f1f3) !important;
   box-sizing: border-box !important;
 }
 
 .x6-widget-stencil-group.collapsed > .x6-widget-stencil-group-title { border-bottom: none !important; }
-.x6-widget-stencil-group:hover > .x6-widget-stencil-group-title { color: #1677ff !important; }
+.x6-widget-stencil-group:hover > .x6-widget-stencil-group-title { color: var(--xc-primary) !important; }
 .x6-widget-stencil-group.collapsed { max-height: 28px !important; }
 
 .x6-widget-stencil.collapsable > .x6-widget-stencil-title::before,
@@ -1823,7 +1868,7 @@ function onKeyDown(e: KeyboardEvent) {
   left: 8px !important;
   font-size: 12px !important;
   line-height: 14px !important;
-  color: #9aa3b2 !important;
+  color: var(--xc-text-muted) !important;
   opacity: 1 !important;
 }
 
@@ -1837,7 +1882,7 @@ function onKeyDown(e: KeyboardEvent) {
 
 /* 框选时的虚线框 */
 .x6-widget-selection-rubberband {
-  border: 1px dashed #1677ff;
-  background: rgba(22, 119, 255, 0.06);
+  border: 1px dashed var(--xc-primary);
+  background: var(--xc-primary-bg, rgba(22, 119, 255, 0.06));
 }
 </style>

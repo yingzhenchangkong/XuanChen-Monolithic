@@ -3,29 +3,6 @@
 -- 说明：主键为应用层雪花 ID（varchar(32)），不使用自增/序列；
 --       时间由应用层写入；json/长文本统一映射为长文本类型。
 
-CREATE TABLE ai_audit_log (
-  id varchar(32) NOT NULL,
-  username varchar(64) NULL DEFAULT NULL,
-  action varchar(32) NULL DEFAULT NULL,
-  module varchar(32) NULL DEFAULT NULL,
-  biz_id varchar(32) NULL DEFAULT NULL,
-  detail varchar(500) NULL DEFAULT NULL,
-  ip varchar(64) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE ai_audit_log IS 'AI操作审计日志';
-COMMENT ON COLUMN ai_audit_log.id IS '主键';
-COMMENT ON COLUMN ai_audit_log.username IS '操作人';
-COMMENT ON COLUMN ai_audit_log.action IS '动作：chat/doc_upload/doc_text/doc_import/doc_parse/doc_reparse/doc_delete/feedback';
-COMMENT ON COLUMN ai_audit_log.module IS '模块：ai-chat/ai-kb';
-COMMENT ON COLUMN ai_audit_log.biz_id IS '业务id：sessionId/docId';
-COMMENT ON COLUMN ai_audit_log.detail IS '详情（问题/文件名等，已截断）';
-COMMENT ON COLUMN ai_audit_log.ip IS '客户端IP';
-COMMENT ON COLUMN ai_audit_log.create_time IS '创建时间';
-CREATE INDEX idx_ai_audit_user ON ai_audit_log (username);
-CREATE INDEX idx_ai_audit_action ON ai_audit_log (action);
-
 CREATE TABLE ai_document (
   id varchar(32) NOT NULL,
   kb_id varchar(32) NOT NULL,
@@ -60,9 +37,9 @@ COMMENT ON COLUMN ai_document.create_by IS '创建人';
 COMMENT ON COLUMN ai_document.create_time IS '创建时间';
 COMMENT ON COLUMN ai_document.update_by IS '更新人';
 COMMENT ON COLUMN ai_document.update_time IS '更新时间';
-CREATE INDEX idx_ai_doc_kb ON ai_document (kb_id);
-CREATE INDEX idx_ai_doc_kb_md5 ON ai_document (kb_id, md5);
-CREATE INDEX idx_ai_doc_status ON ai_document (status);
+CREATE INDEX idx_ai_document_idx_ai_doc_kb ON ai_document (kb_id);
+CREATE INDEX idx_ai_document_idx_ai_doc_kb_md5 ON ai_document (kb_id, md5);
+CREATE INDEX idx_ai_document_idx_ai_doc_status ON ai_document (status);
 
 CREATE TABLE ai_kb (
   id varchar(32) NOT NULL,
@@ -92,7 +69,7 @@ COMMENT ON COLUMN ai_kb.create_by IS '创建人';
 COMMENT ON COLUMN ai_kb.create_time IS '创建时间';
 COMMENT ON COLUMN ai_kb.update_by IS '更新人';
 COMMENT ON COLUMN ai_kb.update_time IS '更新时间';
-CREATE INDEX idx_ai_kb_name ON ai_kb (kb_name);
+CREATE INDEX idx_ai_kb_idx_ai_kb_name ON ai_kb (kb_name);
 
 CREATE TABLE ai_message (
   id varchar(32) NOT NULL,
@@ -112,7 +89,7 @@ COMMENT ON COLUMN ai_message.content IS '消息内容（Markdown）';
 COMMENT ON COLUMN ai_message.refs IS '引用列表（命中的文档名/分块摘要/分块id）';
 COMMENT ON COLUMN ai_message.feedback IS '用户反馈：0无/1赞/-1踩';
 COMMENT ON COLUMN ai_message.create_time IS '创建时间';
-CREATE INDEX idx_ai_msg_session ON ai_message (session_id);
+CREATE INDEX idx_ai_message_idx_ai_msg_session ON ai_message (session_id);
 
 CREATE TABLE ai_quota (
   id varchar(32) NOT NULL,
@@ -132,7 +109,7 @@ COMMENT ON COLUMN ai_quota.used_count IS '当日已用对话次数';
 COMMENT ON COLUMN ai_quota.limit_count IS '当日上限（冗余存储）';
 COMMENT ON COLUMN ai_quota.create_time IS '创建时间';
 COMMENT ON COLUMN ai_quota.update_time IS '更新时间';
-CREATE UNIQUE INDEX uk_ai_quota_user_date ON ai_quota (username, quota_date);
+CREATE UNIQUE INDEX idx_ai_quota_uk_ai_quota_user_date ON ai_quota (username, quota_date);
 
 CREATE TABLE ai_session (
   id varchar(32) NOT NULL,
@@ -150,136 +127,7 @@ COMMENT ON COLUMN ai_session.title IS '会话标题（默认取首条提问截�
 COMMENT ON COLUMN ai_session.kb_ids IS '会话绑定的知识库id列表';
 COMMENT ON COLUMN ai_session.create_time IS '创建时间';
 COMMENT ON COLUMN ai_session.update_time IS '更新时间';
-CREATE INDEX idx_ai_session_user ON ai_session (user_name);
-
-CREATE TABLE api_info (
-  id varchar(32) NOT NULL,
-  api_code varchar(64) NOT NULL,
-  api_name varchar(100) NOT NULL,
-  api_key varchar(64) NULL DEFAULT NULL,
-  status smallint NOT NULL DEFAULT 0,
-  steps text NULL,
-  remark varchar(255) NULL DEFAULT NULL,
-  del_flag smallint NULL DEFAULT 0,
-  create_by varchar(32) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  update_by varchar(32) NULL DEFAULT NULL,
-  update_time timestamp NULL DEFAULT NULL,
-  cache_ttl integer NULL DEFAULT 0,
-  alert_users varchar(500) NULL DEFAULT NULL,
-  response_schema text NULL,
-  mask_fields varchar(500) NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE api_info IS '接口 接口定义';
-COMMENT ON COLUMN api_info.id IS '雪花ID';
-COMMENT ON COLUMN api_info.api_code IS '接口编码（访问路径 /open/api/{api_code}）';
-COMMENT ON COLUMN api_info.api_name IS '接口名称';
-COMMENT ON COLUMN api_info.api_key IS '访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）';
-COMMENT ON COLUMN api_info.status IS '状态（0草稿，1已发布，2已停用）';
-COMMENT ON COLUMN api_info.steps IS '步骤链配置JSON（数组：sql/http/map/save 四类步骤）';
-COMMENT ON COLUMN api_info.remark IS '备注';
-COMMENT ON COLUMN api_info.del_flag IS '删除状态（0正常，1已删除）';
-COMMENT ON COLUMN api_info.create_by IS '创建人';
-COMMENT ON COLUMN api_info.create_time IS '创建时间';
-COMMENT ON COLUMN api_info.update_by IS '更新人';
-COMMENT ON COLUMN api_info.update_time IS '更新时间';
-COMMENT ON COLUMN api_info.cache_ttl IS '结果缓存秒数（0=不缓存，仅对外分发路径生效）';
-COMMENT ON COLUMN api_info.alert_users IS '失败告警用户（登录名，逗号分隔，空=不推送）';
-COMMENT ON COLUMN api_info.response_schema IS '响应契约（JSON Schema 子集，非空则调用返回硬校验）';
-COMMENT ON COLUMN api_info.mask_fields IS '敏感字段脱敏路径（逗号分隔，支持点路径与数组穿透）';
-CREATE UNIQUE INDEX uk_api_code ON api_info (api_code);
-
-CREATE TABLE api_data (
-  id varchar(32) NOT NULL,
-  api_code varchar(64) NOT NULL,
-  data text NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE api_data IS '接口 采集数据';
-COMMENT ON COLUMN api_data.id IS '雪花ID';
-COMMENT ON COLUMN api_data.api_code IS '来源接口编码';
-COMMENT ON COLUMN api_data.data IS '采集数据JSON';
-COMMENT ON COLUMN api_data.create_time IS '采集时间';
-CREATE INDEX idx_open_data_code_time ON api_data (api_code, create_time);
-
-CREATE TABLE api_schedule (
-  id varchar(32) NOT NULL,
-  api_code varchar(64) NOT NULL,
-  cron varchar(50) NOT NULL,
-  enabled smallint NOT NULL DEFAULT 1,
-  last_run_time timestamp NULL DEFAULT NULL,
-  next_run_time timestamp NULL DEFAULT NULL,
-  remark varchar(255) NULL DEFAULT NULL,
-  del_flag smallint NULL DEFAULT 0,
-  create_by varchar(32) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  update_by varchar(32) NULL DEFAULT NULL,
-  update_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE api_schedule IS '接口 定时采集配置';
-COMMENT ON COLUMN api_schedule.id IS '雪花ID';
-COMMENT ON COLUMN api_schedule.api_code IS '接口编码';
-COMMENT ON COLUMN api_schedule.cron IS 'cron 表达式（Spring 6 位格式）';
-COMMENT ON COLUMN api_schedule.enabled IS '是否启用（0停用，1启用）';
-COMMENT ON COLUMN api_schedule.last_run_time IS '上次执行时间';
-COMMENT ON COLUMN api_schedule.next_run_time IS '下次执行时间（到点即被调度器扫描执行）';
-COMMENT ON COLUMN api_schedule.remark IS '备注';
-COMMENT ON COLUMN api_schedule.del_flag IS '删除状态（0正常，1已删除）';
-COMMENT ON COLUMN api_schedule.create_by IS '创建人';
-COMMENT ON COLUMN api_schedule.create_time IS '创建时间';
-COMMENT ON COLUMN api_schedule.update_by IS '更新人';
-COMMENT ON COLUMN api_schedule.update_time IS '更新时间';
-CREATE INDEX idx_open_sched_next ON api_schedule (enabled, next_run_time);
-CREATE INDEX idx_open_sched_code ON api_schedule (api_code);
-
-CREATE TABLE api_consumer (
-  id varchar(32) NOT NULL,
-  app_key varchar(64) NOT NULL,
-  app_secret varchar(128) NOT NULL,
-  app_name varchar(100) NOT NULL,
-  status smallint NOT NULL DEFAULT 1,
-  rate_limit integer NULL DEFAULT 60,
-  remark varchar(255) NULL DEFAULT NULL,
-  create_by varchar(32) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  update_by varchar(32) NULL DEFAULT NULL,
-  update_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE api_consumer IS '接口 开放接入方';
-COMMENT ON COLUMN api_consumer.id IS '雪花ID';
-COMMENT ON COLUMN api_consumer.app_key IS '应用Key（公开标识）';
-COMMENT ON COLUMN api_consumer.app_secret IS '应用密钥（用于 HMAC 签名，仅创建/重置时返回一次）';
-COMMENT ON COLUMN api_consumer.app_name IS '应用名称';
-COMMENT ON COLUMN api_consumer.status IS '状态（0停用，1启用）';
-COMMENT ON COLUMN api_consumer.rate_limit IS '每分钟最大调用次数（0=不限）';
-COMMENT ON COLUMN api_consumer.remark IS '备注';
-COMMENT ON COLUMN api_consumer.create_by IS '创建人';
-COMMENT ON COLUMN api_consumer.create_time IS '创建时间';
-COMMENT ON COLUMN api_consumer.update_by IS '更新人';
-COMMENT ON COLUMN api_consumer.update_time IS '更新时间';
-CREATE UNIQUE INDEX uk_consumer_app_key ON api_consumer (app_key);
-
-CREATE TABLE api_grant (
-  id varchar(32) NOT NULL,
-  app_key varchar(64) NOT NULL,
-  api_code varchar(64) NOT NULL,
-  expire_time timestamp NULL DEFAULT NULL,
-  create_by varchar(32) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE api_grant IS '接口 接入方授权';
-COMMENT ON COLUMN api_grant.id IS '雪花ID';
-COMMENT ON COLUMN api_grant.app_key IS '应用Key';
-COMMENT ON COLUMN api_grant.api_code IS '接口编码';
-COMMENT ON COLUMN api_grant.expire_time IS '过期时间（空=永久）';
-COMMENT ON COLUMN api_grant.create_by IS '创建人';
-COMMENT ON COLUMN api_grant.create_time IS '创建时间';
-CREATE UNIQUE INDEX uk_grant_key_code ON api_grant (app_key, api_code);
+CREATE INDEX idx_ai_session_idx_ai_session_user ON ai_session (user_name);
 
 CREATE TABLE api_collect (
   id varchar(32) NOT NULL,
@@ -337,8 +185,106 @@ COMMENT ON COLUMN api_collect.create_by IS '创建人';
 COMMENT ON COLUMN api_collect.create_time IS '创建时间';
 COMMENT ON COLUMN api_collect.update_by IS '更新人';
 COMMENT ON COLUMN api_collect.update_time IS '更新时间';
-CREATE INDEX idx_api_collect_next ON api_collect (enabled, next_run_time);
-CREATE INDEX idx_api_collect_code ON api_collect (api_code);
+CREATE INDEX idx_api_collect_idx_api_collect_next ON api_collect (enabled, next_run_time);
+CREATE INDEX idx_api_collect_idx_api_collect_code ON api_collect (api_code);
+
+CREATE TABLE api_consumer (
+  id varchar(32) NOT NULL,
+  app_key varchar(64) NOT NULL,
+  app_secret varchar(128) NOT NULL,
+  app_name varchar(100) NOT NULL,
+  status smallint NOT NULL DEFAULT 1,
+  rate_limit integer NULL DEFAULT 60,
+  remark varchar(255) NULL DEFAULT NULL,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  update_by varchar(32) NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE api_consumer IS '接口 开放接入方';
+COMMENT ON COLUMN api_consumer.id IS '雪花ID';
+COMMENT ON COLUMN api_consumer.app_key IS '应用Key（公开标识）';
+COMMENT ON COLUMN api_consumer.app_secret IS '应用密钥（用于 HMAC 签名，仅创建/重置时返回一次）';
+COMMENT ON COLUMN api_consumer.app_name IS '应用名称';
+COMMENT ON COLUMN api_consumer.status IS '状态（0停用，1启用）';
+COMMENT ON COLUMN api_consumer.rate_limit IS '每分钟最大调用次数（0=不限）';
+COMMENT ON COLUMN api_consumer.remark IS '备注';
+COMMENT ON COLUMN api_consumer.create_by IS '创建人';
+COMMENT ON COLUMN api_consumer.create_time IS '创建时间';
+COMMENT ON COLUMN api_consumer.update_by IS '更新人';
+COMMENT ON COLUMN api_consumer.update_time IS '更新时间';
+CREATE UNIQUE INDEX idx_api_consumer_uk_consumer_app_key ON api_consumer (app_key);
+
+CREATE TABLE api_data (
+  id varchar(32) NOT NULL,
+  api_code varchar(64) NOT NULL,
+  data text NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE api_data IS '接口 采集数据';
+COMMENT ON COLUMN api_data.id IS '雪花ID';
+COMMENT ON COLUMN api_data.api_code IS '来源接口编码';
+COMMENT ON COLUMN api_data.data IS '采集数据JSON';
+COMMENT ON COLUMN api_data.create_time IS '采集时间';
+CREATE INDEX idx_api_data_idx_open_data_code_time ON api_data (api_code, create_time);
+
+CREATE TABLE api_grant (
+  id varchar(32) NOT NULL,
+  app_key varchar(64) NOT NULL,
+  api_code varchar(64) NOT NULL,
+  expire_time timestamp NULL DEFAULT NULL,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE api_grant IS '接口 接入方授权';
+COMMENT ON COLUMN api_grant.id IS '雪花ID';
+COMMENT ON COLUMN api_grant.app_key IS '应用Key';
+COMMENT ON COLUMN api_grant.api_code IS '接口编码';
+COMMENT ON COLUMN api_grant.expire_time IS '过期时间（空=永久）';
+COMMENT ON COLUMN api_grant.create_by IS '创建人';
+COMMENT ON COLUMN api_grant.create_time IS '创建时间';
+CREATE UNIQUE INDEX idx_api_grant_uk_grant_key_code ON api_grant (app_key, api_code);
+
+CREATE TABLE api_info (
+  id varchar(32) NOT NULL,
+  api_code varchar(64) NOT NULL,
+  api_name varchar(100) NOT NULL,
+  api_key varchar(64) NULL DEFAULT NULL,
+  status smallint NOT NULL DEFAULT 0,
+  steps text NULL,
+  remark varchar(255) NULL DEFAULT NULL,
+  del_flag smallint NULL DEFAULT 0,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  update_by varchar(32) NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  cache_ttl integer NULL DEFAULT 0,
+  alert_users varchar(500) NULL DEFAULT NULL,
+  response_schema text NULL,
+  mask_fields varchar(500) NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE api_info IS '接口 接口定义';
+COMMENT ON COLUMN api_info.id IS '雪花ID';
+COMMENT ON COLUMN api_info.api_code IS '接口编码（访问路径 /open/api/{api_code}）';
+COMMENT ON COLUMN api_info.api_name IS '接口名称';
+COMMENT ON COLUMN api_info.api_key IS '访问密钥（空=免鉴权，非空则请求须带 X-Api-Key 头或 apiKey 参数）';
+COMMENT ON COLUMN api_info.status IS '状态（0草稿，1已发布，2已停用）';
+COMMENT ON COLUMN api_info.steps IS '步骤链配置JSON（数组：sql/http/map/save 四类步骤）';
+COMMENT ON COLUMN api_info.remark IS '备注';
+COMMENT ON COLUMN api_info.del_flag IS '删除状态（0正常，1已删除）';
+COMMENT ON COLUMN api_info.create_by IS '创建人';
+COMMENT ON COLUMN api_info.create_time IS '创建时间';
+COMMENT ON COLUMN api_info.update_by IS '更新人';
+COMMENT ON COLUMN api_info.update_time IS '更新时间';
+COMMENT ON COLUMN api_info.cache_ttl IS '结果缓存秒数（0=不缓存，仅对外分发路径生效）';
+COMMENT ON COLUMN api_info.alert_users IS '失败告警用户（登录名，逗号分隔，空=不推送）';
+COMMENT ON COLUMN api_info.response_schema IS '响应契约（JSON Schema 子集，非空则调用返回硬校验）';
+COMMENT ON COLUMN api_info.mask_fields IS '敏感字段脱敏路径（逗号分隔，支持点路径与数组穿透）';
+CREATE UNIQUE INDEX idx_api_info_uk_api_code ON api_info (api_code);
 
 CREATE TABLE api_point (
   id varchar(32) NOT NULL,
@@ -374,8 +320,39 @@ COMMENT ON COLUMN api_point.dead_zone IS '死区（与上次值偏差≤dead_zon
 COMMENT ON COLUMN api_point.unit IS '工程单位';
 COMMENT ON COLUMN api_point.enabled IS '是否启用';
 COMMENT ON COLUMN api_point.del_flag IS '删除状态';
-CREATE UNIQUE INDEX uk_point_task_code ON api_point (task_id, point_code);
-CREATE INDEX idx_point_task ON api_point (task_id);
+CREATE UNIQUE INDEX idx_api_point_uk_point_task_code ON api_point (task_id, point_code);
+CREATE INDEX idx_api_point_idx_point_task ON api_point (task_id);
+
+CREATE TABLE api_schedule (
+  id varchar(32) NOT NULL,
+  api_code varchar(64) NOT NULL,
+  cron varchar(50) NOT NULL,
+  enabled smallint NOT NULL DEFAULT 1,
+  last_run_time timestamp NULL DEFAULT NULL,
+  next_run_time timestamp NULL DEFAULT NULL,
+  remark varchar(255) NULL DEFAULT NULL,
+  del_flag smallint NULL DEFAULT 0,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  update_by varchar(32) NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE api_schedule IS '接口 定时采集配置';
+COMMENT ON COLUMN api_schedule.id IS '雪花ID';
+COMMENT ON COLUMN api_schedule.api_code IS '接口编码';
+COMMENT ON COLUMN api_schedule.cron IS 'cron 表达式（Spring 6 位格式）';
+COMMENT ON COLUMN api_schedule.enabled IS '是否启用（0停用，1启用）';
+COMMENT ON COLUMN api_schedule.last_run_time IS '上次执行时间';
+COMMENT ON COLUMN api_schedule.next_run_time IS '下次执行时间（到点即被调度器扫描执行）';
+COMMENT ON COLUMN api_schedule.remark IS '备注';
+COMMENT ON COLUMN api_schedule.del_flag IS '删除状态（0正常，1已删除）';
+COMMENT ON COLUMN api_schedule.create_by IS '创建人';
+COMMENT ON COLUMN api_schedule.create_time IS '创建时间';
+COMMENT ON COLUMN api_schedule.update_by IS '更新人';
+COMMENT ON COLUMN api_schedule.update_time IS '更新时间';
+CREATE INDEX idx_api_schedule_idx_open_sched_next ON api_schedule (enabled, next_run_time);
+CREATE INDEX idx_api_schedule_idx_open_sched_code ON api_schedule (api_code);
 
 CREATE TABLE api_version (
   id varchar(32) NOT NULL,
@@ -403,7 +380,7 @@ COMMENT ON COLUMN api_version.mask_fields IS '快照：脱敏字段';
 COMMENT ON COLUMN api_version.change_by IS '操作人';
 COMMENT ON COLUMN api_version.change_time IS '操作时间';
 COMMENT ON COLUMN api_version.remark IS '变更说明（保存前自动快照/回滚前自动快照）';
-CREATE INDEX idx_api_version ON api_version (api_id, version_no);
+CREATE INDEX idx_api_version_idx_api_version ON api_version (api_id, version_no);
 
 CREATE TABLE bpm_definition (
   id varchar(32) NOT NULL,
@@ -437,8 +414,8 @@ COMMENT ON COLUMN bpm_definition.create_by IS '创建者';
 COMMENT ON COLUMN bpm_definition.create_time IS '创建时间';
 COMMENT ON COLUMN bpm_definition.update_by IS '更新者';
 COMMENT ON COLUMN bpm_definition.update_time IS '更新时间';
-CREATE INDEX idx_bpm_def_code ON bpm_definition (code);
-CREATE INDEX idx_bpm_def_business ON bpm_definition (business_type);
+CREATE INDEX idx_bpm_definition_idx_bpm_def_code ON bpm_definition (code);
+CREATE INDEX idx_bpm_definition_idx_bpm_def_business ON bpm_definition (business_type);
 
 CREATE TABLE bpm_delegate (
   id varchar(32) NOT NULL,
@@ -462,7 +439,7 @@ COMMENT ON COLUMN bpm_delegate.status IS '状态（1启用 0停用）';
 COMMENT ON COLUMN bpm_delegate.remark IS '备注（如请假事由）';
 COMMENT ON COLUMN bpm_delegate.create_by IS '创建者';
 COMMENT ON COLUMN bpm_delegate.create_time IS '创建时间';
-CREATE INDEX idx_bpm_delegate_user ON bpm_delegate (user_name);
+CREATE INDEX idx_bpm_delegate_idx_bpm_delegate_user ON bpm_delegate (user_name);
 
 CREATE TABLE bpm_flow (
   id varchar(32) NOT NULL,
@@ -486,7 +463,7 @@ COMMENT ON COLUMN bpm_flow.flow_name IS '连线名称';
 COMMENT ON COLUMN bpm_flow.condition_expr IS '条件表达式（如 amount > 5000）';
 COMMENT ON COLUMN bpm_flow.is_default IS '是否默认流（网关兜底，1是 0否）';
 COMMENT ON COLUMN bpm_flow.sort_no IS '排序码';
-CREATE INDEX idx_bpm_flow_def ON bpm_flow (definition_id);
+CREATE INDEX idx_bpm_flow_idx_bpm_flow_def ON bpm_flow (definition_id);
 
 CREATE TABLE bpm_instance (
   id varchar(32) NOT NULL,
@@ -532,9 +509,9 @@ COMMENT ON COLUMN bpm_instance.create_by IS '创建者';
 COMMENT ON COLUMN bpm_instance.create_time IS '创建时间（=发起时间）';
 COMMENT ON COLUMN bpm_instance.update_by IS '更新者';
 COMMENT ON COLUMN bpm_instance.update_time IS '更新时间';
-CREATE INDEX idx_bpm_inst_business ON bpm_instance (business_type, business_id);
-CREATE INDEX idx_bpm_inst_apply ON bpm_instance (apply_user);
-CREATE INDEX idx_bpm_inst_status ON bpm_instance (status);
+CREATE INDEX idx_bpm_instance_idx_bpm_inst_business ON bpm_instance (business_type, business_id);
+CREATE INDEX idx_bpm_instance_idx_bpm_inst_apply ON bpm_instance (apply_user);
+CREATE INDEX idx_bpm_instance_idx_bpm_inst_status ON bpm_instance (status);
 
 CREATE TABLE bpm_node (
   id varchar(32) NOT NULL,
@@ -554,7 +531,7 @@ COMMENT ON COLUMN bpm_node.node_name IS '节点名称';
 COMMENT ON COLUMN bpm_node.node_type IS '节点类型（1用户任务 2开始 3结束 4排他网关 5抄送 6并行网关 7服务节点）';
 COMMENT ON COLUMN bpm_node.approval_mode IS '审批方式（1或签 2会签，仅用户任务）';
 COMMENT ON COLUMN bpm_node.sort_no IS '排序码';
-CREATE INDEX idx_bpm_node_def ON bpm_node (definition_id);
+CREATE INDEX idx_bpm_node_idx_bpm_node_def ON bpm_node (definition_id);
 
 CREATE TABLE bpm_node_rule (
   id varchar(32) NOT NULL,
@@ -572,7 +549,7 @@ COMMENT ON COLUMN bpm_node_rule.node_key IS '节点标识';
 COMMENT ON COLUMN bpm_node_rule.rule_type IS '规则类型（1指定用户 2指定角色 3发起人自选）';
 COMMENT ON COLUMN bpm_node_rule.rule_value IS '规则值（用户名逗号分隔/角色编码）';
 COMMENT ON COLUMN bpm_node_rule.sort_no IS '排序码';
-CREATE INDEX idx_bpm_rule_def ON bpm_node_rule (definition_id);
+CREATE INDEX idx_bpm_node_rule_idx_bpm_rule_def ON bpm_node_rule (definition_id);
 
 CREATE TABLE bpm_record (
   id varchar(32) NOT NULL,
@@ -594,7 +571,7 @@ COMMENT ON COLUMN bpm_record.operator IS '操作人（sys_account.user_name）';
 COMMENT ON COLUMN bpm_record.action IS '动作（1提交 2同意 3驳回 4撤回）';
 COMMENT ON COLUMN bpm_record.opinion IS '意见';
 COMMENT ON COLUMN bpm_record.create_time IS '操作时间';
-CREATE INDEX idx_bpm_record_inst ON bpm_record (instance_id);
+CREATE INDEX idx_bpm_record_idx_bpm_record_inst ON bpm_record (instance_id);
 
 CREATE TABLE bpm_task (
   id varchar(32) NOT NULL,
@@ -620,8 +597,8 @@ COMMENT ON COLUMN bpm_task.result IS '处理结果（1同意 2驳回）';
 COMMENT ON COLUMN bpm_task.opinion IS '审批意见';
 COMMENT ON COLUMN bpm_task.handle_time IS '处理时间';
 COMMENT ON COLUMN bpm_task.create_time IS '创建时间（=任务生成时间）';
-CREATE INDEX idx_bpm_task_inst ON bpm_task (instance_id);
-CREATE INDEX idx_bpm_task_assignee ON bpm_task (assignee, status);
+CREATE INDEX idx_bpm_task_idx_bpm_task_inst ON bpm_task (instance_id);
+CREATE INDEX idx_bpm_task_idx_bpm_task_assignee ON bpm_task (assignee, status);
 
 CREATE TABLE file_collaborator (
   id varchar(32) NOT NULL,
@@ -639,8 +616,8 @@ COMMENT ON COLUMN file_collaborator.username IS '协作者登录名';
 COMMENT ON COLUMN file_collaborator.permission IS '协作权限（1=可编辑，2=只读）';
 COMMENT ON COLUMN file_collaborator.create_by IS '创建者（文件属主）';
 COMMENT ON COLUMN file_collaborator.create_time IS '创建时间';
-CREATE UNIQUE INDEX uk_file_collab ON file_collaborator (file_id, username);
-CREATE INDEX idx_file_collab_user ON file_collaborator (username);
+CREATE UNIQUE INDEX idx_file_collaborator_uk_file_collab ON file_collaborator (file_id, username);
+CREATE INDEX idx_file_collaborator_idx_file_collab_user ON file_collaborator (username);
 
 CREATE TABLE file_folder (
   id varchar(32) NOT NULL,
@@ -664,7 +641,7 @@ COMMENT ON COLUMN file_folder.create_by IS '创建者';
 COMMENT ON COLUMN file_folder.create_time IS '创建时间';
 COMMENT ON COLUMN file_folder.update_by IS '更新者';
 COMMENT ON COLUMN file_folder.update_time IS '更新时间';
-CREATE INDEX idx_file_folder_user ON file_folder (username, parent_id);
+CREATE INDEX idx_file_folder_idx_file_folder_user ON file_folder (username, parent_id);
 
 CREATE TABLE file_info (
   id varchar(32) NOT NULL,
@@ -706,11 +683,11 @@ COMMENT ON COLUMN file_info.create_by IS '创建者';
 COMMENT ON COLUMN file_info.create_time IS '创建时间';
 COMMENT ON COLUMN file_info.update_by IS '更新者';
 COMMENT ON COLUMN file_info.update_time IS '更新时间';
-CREATE INDEX idx_file_info_user ON file_info (username, create_time);
-CREATE INDEX idx_file_info_biz ON file_info (biz_type);
-CREATE INDEX idx_file_info_md5 ON file_info (md5);
-CREATE INDEX idx_file_info_recycle ON file_info (username, delete_time);
-CREATE INDEX idx_file_info_folder ON file_info (username, folder_id);
+CREATE INDEX idx_file_info_idx_file_info_user ON file_info (username, create_time);
+CREATE INDEX idx_file_info_idx_file_info_biz ON file_info (biz_type);
+CREATE INDEX idx_file_info_idx_file_info_md5 ON file_info (md5);
+CREATE INDEX idx_file_info_idx_file_info_recycle ON file_info (username, delete_time);
+CREATE INDEX idx_file_info_idx_file_info_folder ON file_info (username, folder_id);
 
 CREATE TABLE file_quota (
   id varchar(32) NOT NULL,
@@ -730,7 +707,7 @@ COMMENT ON COLUMN file_quota.create_by IS '创建者';
 COMMENT ON COLUMN file_quota.create_time IS '创建时间';
 COMMENT ON COLUMN file_quota.update_by IS '更新者';
 COMMENT ON COLUMN file_quota.update_time IS '更新时间';
-CREATE UNIQUE INDEX uk_file_quota_username ON file_quota (username);
+CREATE UNIQUE INDEX idx_file_quota_uk_file_quota_username ON file_quota (username);
 
 CREATE TABLE file_share (
   id varchar(32) NOT NULL,
@@ -760,9 +737,9 @@ COMMENT ON COLUMN file_share.create_by IS '创建者';
 COMMENT ON COLUMN file_share.create_time IS '创建时间';
 COMMENT ON COLUMN file_share.update_by IS '更新者';
 COMMENT ON COLUMN file_share.update_time IS '更新时间';
-CREATE UNIQUE INDEX uk_file_share_no ON file_share (share_no);
-CREATE INDEX idx_file_share_user ON file_share (username, create_time);
-CREATE INDEX idx_file_share_file ON file_share (file_id);
+CREATE UNIQUE INDEX idx_file_share_uk_file_share_no ON file_share (share_no);
+CREATE INDEX idx_file_share_idx_file_share_user ON file_share (username, create_time);
+CREATE INDEX idx_file_share_idx_file_share_file ON file_share (file_id);
 
 CREATE TABLE gantt_link (
   id varchar(32) NOT NULL,
@@ -790,8 +767,8 @@ COMMENT ON COLUMN gantt_link.create_by IS '创建者';
 COMMENT ON COLUMN gantt_link.create_time IS '创建时间';
 COMMENT ON COLUMN gantt_link.update_by IS '更新者';
 COMMENT ON COLUMN gantt_link.update_time IS '更新时间';
-CREATE INDEX idx_gantt_link_project ON gantt_link (project_id, del_flag);
-CREATE INDEX idx_gantt_link_pair ON gantt_link (source_task_id, target_task_id);
+CREATE INDEX idx_gantt_link_idx_gantt_link_project ON gantt_link (project_id, del_flag);
+CREATE INDEX idx_gantt_link_idx_gantt_link_pair ON gantt_link (source_task_id, target_task_id);
 
 CREATE TABLE gantt_project (
   id varchar(32) NOT NULL,
@@ -823,8 +800,8 @@ COMMENT ON COLUMN gantt_project.create_by IS '创建者';
 COMMENT ON COLUMN gantt_project.create_time IS '创建时间';
 COMMENT ON COLUMN gantt_project.update_by IS '更新者';
 COMMENT ON COLUMN gantt_project.update_time IS '更新时间';
-CREATE UNIQUE INDEX uk_gantt_project_code ON gantt_project (project_code);
-CREATE INDEX idx_gantt_project_owner ON gantt_project (owner_user_name);
+CREATE UNIQUE INDEX idx_gantt_project_uk_gantt_project_code ON gantt_project (project_code);
+CREATE INDEX idx_gantt_project_idx_gantt_project_owner ON gantt_project (owner_user_name);
 
 CREATE TABLE gantt_task (
   id varchar(32) NOT NULL,
@@ -866,9 +843,9 @@ COMMENT ON COLUMN gantt_task.create_by IS '创建者';
 COMMENT ON COLUMN gantt_task.create_time IS '创建时间';
 COMMENT ON COLUMN gantt_task.update_by IS '更新者';
 COMMENT ON COLUMN gantt_task.update_time IS '更新时间';
-CREATE INDEX idx_gantt_task_project ON gantt_task (project_id, del_flag);
-CREATE INDEX idx_gantt_task_parent ON gantt_task (parent_id);
-CREATE INDEX idx_gantt_task_assignee ON gantt_task (assignee_user_name);
+CREATE INDEX idx_gantt_task_idx_gantt_task_project ON gantt_task (project_id, del_flag);
+CREATE INDEX idx_gantt_task_idx_gantt_task_parent ON gantt_task (parent_id);
+CREATE INDEX idx_gantt_task_idx_gantt_task_assignee ON gantt_task (assignee_user_name);
 
 CREATE TABLE gen_project_profile (
   id varchar(32) NOT NULL,
@@ -1039,7 +1016,30 @@ COMMENT ON COLUMN gen_table_sub.create_by IS '创建人';
 COMMENT ON COLUMN gen_table_sub.create_time IS '创建时间';
 COMMENT ON COLUMN gen_table_sub.update_by IS '更新人';
 COMMENT ON COLUMN gen_table_sub.update_time IS '更新时间';
-CREATE INDEX idx_table_id ON gen_table_sub (table_id);
+CREATE INDEX idx_gen_table_sub_idx_table_id ON gen_table_sub (table_id);
+
+CREATE TABLE log_ai (
+  id varchar(32) NOT NULL,
+  username varchar(64) NULL DEFAULT NULL,
+  action varchar(32) NULL DEFAULT NULL,
+  module varchar(32) NULL DEFAULT NULL,
+  biz_id varchar(32) NULL DEFAULT NULL,
+  detail varchar(500) NULL DEFAULT NULL,
+  ip varchar(64) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE log_ai IS '日志 AI';
+COMMENT ON COLUMN log_ai.id IS '主键';
+COMMENT ON COLUMN log_ai.username IS '操作人';
+COMMENT ON COLUMN log_ai.action IS '动作：chat/doc_upload/doc_text/doc_import/doc_parse/doc_reparse/doc_delete/feedback';
+COMMENT ON COLUMN log_ai.module IS '模块：ai-chat/ai-kb';
+COMMENT ON COLUMN log_ai.biz_id IS '业务id：sessionId/docId';
+COMMENT ON COLUMN log_ai.detail IS '详情（问题/文件名等，已截断）';
+COMMENT ON COLUMN log_ai.ip IS '客户端IP';
+COMMENT ON COLUMN log_ai.create_time IS '创建时间';
+CREATE INDEX idx_log_ai_idx_log_ai_user ON log_ai (username);
+CREATE INDEX idx_log_ai_idx_log_ai_action ON log_ai (action);
 
 CREATE TABLE log_api (
   id varchar(32) NOT NULL,
@@ -1061,8 +1061,8 @@ COMMENT ON COLUMN log_api.success IS '是否成功（0失败，1成功）';
 COMMENT ON COLUMN log_api.cost_ms IS '耗时（毫秒）';
 COMMENT ON COLUMN log_api.error_msg IS '失败原因';
 COMMENT ON COLUMN log_api.create_time IS '调用时间';
-CREATE INDEX idx_open_log_code_time ON log_api (api_code, create_time);
-CREATE INDEX idx_log_api_time ON log_api (create_time);
+CREATE INDEX idx_log_api_idx_open_log_code_time ON log_api (api_code, create_time);
+CREATE INDEX idx_log_api_idx_log_api_time ON log_api (create_time);
 
 CREATE TABLE log_bpm_node (
   id varchar(32) NOT NULL,
@@ -1083,7 +1083,7 @@ CREATE TABLE log_bpm_node (
   update_time timestamp NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
-COMMENT ON TABLE log_bpm_node IS '流程节点后端处理器执行日志';
+COMMENT ON TABLE log_bpm_node IS '日志 流程节点处理器执行';
 COMMENT ON COLUMN log_bpm_node.id IS '主键';
 COMMENT ON COLUMN log_bpm_node.instance_id IS '流程实例ID';
 COMMENT ON COLUMN log_bpm_node.node_key IS '节点标识（BPMN id）';
@@ -1100,8 +1100,8 @@ COMMENT ON COLUMN log_bpm_node.retry_count IS '重试次数';
 COMMENT ON COLUMN log_bpm_node.create_by IS '创建者（操作人）';
 COMMENT ON COLUMN log_bpm_node.create_time IS '创建时间';
 COMMENT ON COLUMN log_bpm_node.update_time IS '更新时间';
-CREATE UNIQUE INDEX uk_log_bpm_node ON log_bpm_node (instance_id, node_key, handler_code, phase, enter_round);
-CREATE INDEX idx_log_bpm_node_status ON log_bpm_node (status);
+CREATE UNIQUE INDEX idx_log_bpm_node_uk_log_bpm_node ON log_bpm_node (instance_id, node_key, handler_code, phase, enter_round);
+CREATE INDEX idx_log_bpm_node_idx_log_bpm_node_status ON log_bpm_node (status);
 
 CREATE TABLE log_generator (
   id varchar(32) NOT NULL,
@@ -1135,7 +1135,30 @@ COMMENT ON COLUMN log_generator.success IS '是否成功（1成功，0失败）'
 COMMENT ON COLUMN log_generator.message IS '结果说明/失败原因';
 COMMENT ON COLUMN log_generator.create_by IS '操作人';
 COMMENT ON COLUMN log_generator.create_time IS '生成时间';
-CREATE INDEX idx_table_id ON log_generator (table_id);
+CREATE INDEX idx_log_generator_idx_table_id ON log_generator (table_id);
+
+CREATE TABLE log_job (
+  id varchar(32) NOT NULL,
+  job_id varchar(32) NOT NULL,
+  job_code varchar(64) NOT NULL,
+  instance_id varchar(64) NOT NULL,
+  trigger_type smallint NOT NULL,
+  retry_times integer NOT NULL DEFAULT 0,
+  start_time timestamp NOT NULL,
+  end_time timestamp NULL DEFAULT NULL,
+  duration_ms bigint NULL DEFAULT NULL,
+  status smallint NOT NULL,
+  error_msg text NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE log_job IS '日志 统一任务调度';
+COMMENT ON COLUMN log_job.instance_id IS '执行实例标识（IP:port:uuid）';
+COMMENT ON COLUMN log_job.trigger_type IS '1定时 2手动 3重试';
+COMMENT ON COLUMN log_job.status IS '0运行中 1成功 2失败 3超时 4跳过(未抢到锁)';
+COMMENT ON COLUMN log_job.error_msg IS '错误摘要 + 堆栈（截断 2000 字）';
+CREATE INDEX idx_log_job_idx_log_job_time ON log_job (job_code, start_time);
+CREATE INDEX idx_log_job_idx_log_job_status ON log_job (status, start_time);
 
 CREATE TABLE log_login (
   id varchar(32) NOT NULL,
@@ -1336,7 +1359,7 @@ COMMENT ON COLUMN online_diagram.create_by IS '创建人';
 COMMENT ON COLUMN online_diagram.create_time IS '创建时间';
 COMMENT ON COLUMN online_diagram.update_by IS '更新人';
 COMMENT ON COLUMN online_diagram.update_time IS '更新时间';
-CREATE INDEX idx_online_dg_user ON online_diagram (create_by, update_time);
+CREATE INDEX idx_online_diagram_idx_online_dg_user ON online_diagram (create_by, update_time);
 
 CREATE TABLE online_form (
   id varchar(32) NOT NULL,
@@ -1360,7 +1383,7 @@ COMMENT ON COLUMN online_form.create_by IS '创建人';
 COMMENT ON COLUMN online_form.create_time IS '创建时间';
 COMMENT ON COLUMN online_form.update_by IS '更新人';
 COMMENT ON COLUMN online_form.update_time IS '更新时间';
-CREATE INDEX idx_online_form_user ON online_form (create_by, update_time);
+CREATE INDEX idx_online_form_idx_online_form_user ON online_form (create_by, update_time);
 
 CREATE TABLE online_mindmap (
   id varchar(32) NOT NULL,
@@ -1382,7 +1405,7 @@ COMMENT ON COLUMN online_mindmap.create_by IS '创建人';
 COMMENT ON COLUMN online_mindmap.create_time IS '创建时间';
 COMMENT ON COLUMN online_mindmap.update_by IS '更新人';
 COMMENT ON COLUMN online_mindmap.update_time IS '更新时间';
-CREATE INDEX idx_online_mm_user ON online_mindmap (create_by, update_time);
+CREATE INDEX idx_online_mindmap_idx_online_mm_user ON online_mindmap (create_by, update_time);
 
 CREATE TABLE rpt_dataset (
   id varchar(32) NOT NULL,
@@ -1412,7 +1435,7 @@ COMMENT ON COLUMN rpt_dataset.create_by IS '创建者';
 COMMENT ON COLUMN rpt_dataset.create_time IS '创建时间';
 COMMENT ON COLUMN rpt_dataset.update_by IS '更新者';
 COMMENT ON COLUMN rpt_dataset.update_time IS '更新时间';
-CREATE INDEX idx_rpt_dataset_template ON rpt_dataset (template_id);
+CREATE INDEX idx_rpt_dataset_idx_rpt_dataset_template ON rpt_dataset (template_id);
 
 CREATE TABLE rpt_report (
   id varchar(32) NOT NULL,
@@ -1446,8 +1469,8 @@ COMMENT ON COLUMN rpt_report.create_by IS '创建者';
 COMMENT ON COLUMN rpt_report.create_time IS '创建时间';
 COMMENT ON COLUMN rpt_report.update_by IS '更新者';
 COMMENT ON COLUMN rpt_report.update_time IS '更新时间';
-CREATE INDEX idx_rpt_report_code ON rpt_report (report_code);
-CREATE INDEX idx_rpt_report_template ON rpt_report (template_id);
+CREATE INDEX idx_rpt_report_idx_rpt_report_code ON rpt_report (report_code);
+CREATE INDEX idx_rpt_report_idx_rpt_report_template ON rpt_report (template_id);
 
 CREATE TABLE rpt_template (
   id varchar(32) NOT NULL,
@@ -1477,7 +1500,7 @@ COMMENT ON COLUMN rpt_template.create_by IS '创建者';
 COMMENT ON COLUMN rpt_template.create_time IS '创建时间';
 COMMENT ON COLUMN rpt_template.update_by IS '更新者';
 COMMENT ON COLUMN rpt_template.update_time IS '更新时间';
-CREATE UNIQUE INDEX uk_rpt_template_code ON rpt_template (template_code);
+CREATE UNIQUE INDEX idx_rpt_template_uk_rpt_template_code ON rpt_template (template_code);
 
 CREATE TABLE sys_account (
   id varchar(32) NOT NULL,
@@ -1490,13 +1513,13 @@ CREATE TABLE sys_account (
   password varchar(128) NOT NULL,
   pwd_reset_required smallint NOT NULL DEFAULT 0,
   status smallint NULL DEFAULT NULL,
-  salt varchar(8) NULL DEFAULT NULL,
   order_no integer NULL DEFAULT NULL,
   del_flag smallint NULL DEFAULT 0,
   create_by varchar(32) NULL DEFAULT NULL,
   create_time timestamp NULL DEFAULT NULL,
   update_by varchar(32) NULL DEFAULT NULL,
   update_time timestamp NULL DEFAULT NULL,
+  theme varchar(32) NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
 COMMENT ON TABLE sys_account IS '用户账号表';
@@ -1510,13 +1533,13 @@ COMMENT ON COLUMN sys_account.email IS '邮箱（找回密码/通知）';
 COMMENT ON COLUMN sys_account.password IS '密码';
 COMMENT ON COLUMN sys_account.pwd_reset_required IS '是否要求下次登录修改密码（1是0否）';
 COMMENT ON COLUMN sys_account.status IS '账号状态（1正常2冻结）';
-COMMENT ON COLUMN sys_account.salt IS '盐值（sb3用）';
 COMMENT ON COLUMN sys_account.order_no IS '排序码';
 COMMENT ON COLUMN sys_account.del_flag IS '删除状态（0正常，1已删除）';
 COMMENT ON COLUMN sys_account.create_by IS '创建人';
 COMMENT ON COLUMN sys_account.create_time IS '创建时间';
 COMMENT ON COLUMN sys_account.update_by IS '更新人';
 COMMENT ON COLUMN sys_account.update_time IS '更新时间';
+COMMENT ON COLUMN sys_account.theme IS '界面主题偏好（classic/ink/inkDark/tech，空值按 classic 处理）';
 
 CREATE TABLE sys_account_role (
   id varchar(32) NOT NULL,
@@ -1641,6 +1664,64 @@ COMMENT ON COLUMN sys_dict_item.create_time IS '创建时间';
 COMMENT ON COLUMN sys_dict_item.update_by IS '更新人';
 COMMENT ON COLUMN sys_dict_item.update_time IS '更新时间';
 
+CREATE TABLE sys_job (
+  id varchar(32) NOT NULL,
+  job_code varchar(64) NOT NULL,
+  job_name varchar(100) NOT NULL,
+  job_group varchar(32) NOT NULL DEFAULT 'system',
+  job_type smallint NOT NULL DEFAULT 1,
+  handler varchar(128) NOT NULL,
+  params varchar(1000) NULL DEFAULT NULL,
+  cron varchar(50) NULL DEFAULT NULL,
+  fixed_delay_ms bigint NULL DEFAULT NULL,
+  enabled smallint NOT NULL DEFAULT 1,
+  allow_concurrent smallint NOT NULL DEFAULT 0,
+  lock_ttl_seconds integer NOT NULL DEFAULT 300,
+  timeout_seconds integer NOT NULL DEFAULT 300,
+  retry_max integer NOT NULL DEFAULT 3,
+  retry_backoff_seconds integer NOT NULL DEFAULT 60,
+  misfire_policy smallint NOT NULL DEFAULT 1,
+  next_run_time timestamp NULL DEFAULT NULL,
+  last_run_time timestamp NULL DEFAULT NULL,
+  last_status smallint NULL DEFAULT NULL,
+  last_duration_ms bigint NULL DEFAULT NULL,
+  last_error varchar(500) NULL DEFAULT NULL,
+  fail_count integer NOT NULL DEFAULT 0,
+  dead_flag smallint NOT NULL DEFAULT 0,
+  dead_time timestamp NULL DEFAULT NULL,
+  owner varchar(64) NULL DEFAULT NULL,
+  remark varchar(255) NULL DEFAULT NULL,
+  del_flag smallint NULL DEFAULT 0,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  update_by varchar(32) NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE sys_job IS '统一任务调度';
+COMMENT ON COLUMN sys_job.id IS '雪花ID';
+COMMENT ON COLUMN sys_job.job_code IS '任务编码（唯一，如 fileClean / noticePublish）';
+COMMENT ON COLUMN sys_job.job_name IS '任务名称';
+COMMENT ON COLUMN sys_job.job_group IS '分组：system/business/file/api/cache';
+COMMENT ON COLUMN sys_job.job_type IS '1系统运维任务 2业务配置任务';
+COMMENT ON COLUMN sys_job.handler IS 'JobHandler SPI code，或 Spring bean 名';
+COMMENT ON COLUMN sys_job.params IS '任务参数 JSON（如 {\"taskId\":\"...\"}）';
+COMMENT ON COLUMN sys_job.cron IS 'Spring 6 位 cron；与 fixed_delay_ms 二选一';
+COMMENT ON COLUMN sys_job.fixed_delay_ms IS '固定间隔（毫秒）；cron 为空时生效';
+COMMENT ON COLUMN sys_job.enabled IS '0停用 1启用';
+COMMENT ON COLUMN sys_job.allow_concurrent IS '是否允许同任务并发（默认否）';
+COMMENT ON COLUMN sys_job.lock_ttl_seconds IS '分布式锁 TTL';
+COMMENT ON COLUMN sys_job.timeout_seconds IS '单次执行超时';
+COMMENT ON COLUMN sys_job.retry_max IS '连续失败重试上限';
+COMMENT ON COLUMN sys_job.retry_backoff_seconds IS '退避基数（指数，上限 1h）';
+COMMENT ON COLUMN sys_job.misfire_policy IS '1立即补跑 2跳过本次 3按最后时间顺延';
+COMMENT ON COLUMN sys_job.next_run_time IS '下次执行时间（NULL=尽快）';
+COMMENT ON COLUMN sys_job.last_status IS '1成功 2失败 3超时 4跳过';
+COMMENT ON COLUMN sys_job.dead_flag IS '1死信（调度跳过，需手动恢复）';
+COMMENT ON COLUMN sys_job.owner IS '负责人（告警接收人）';
+CREATE UNIQUE INDEX idx_sys_job_uk_sys_job_code ON sys_job (job_code);
+CREATE INDEX idx_sys_job_idx_sys_job_next ON sys_job (enabled, dead_flag, next_run_time);
+
 CREATE TABLE sys_menu (
   id varchar(32) NOT NULL,
   parent_id varchar(32) NULL DEFAULT NULL,
@@ -1710,7 +1791,7 @@ COMMENT ON COLUMN sys_notice.create_by IS '创建人';
 COMMENT ON COLUMN sys_notice.create_time IS '创建时间';
 COMMENT ON COLUMN sys_notice.update_by IS '更新人';
 COMMENT ON COLUMN sys_notice.update_time IS '更新时间';
-CREATE INDEX idx_notice_schedule ON sys_notice (status, publish_time);
+CREATE INDEX idx_sys_notice_idx_notice_schedule ON sys_notice (status, publish_time);
 
 CREATE TABLE sys_notice_status (
   id varchar(32) NOT NULL,
@@ -1726,8 +1807,8 @@ COMMENT ON COLUMN sys_notice_status.notice_id IS '通知编码';
 COMMENT ON COLUMN sys_notice_status.user_id IS '用户';
 COMMENT ON COLUMN sys_notice_status.read_status IS '是否已读(0未读1已读)';
 COMMENT ON COLUMN sys_notice_status.read_time IS '阅读时间';
-CREATE INDEX idx_notice_status_notice ON sys_notice_status (notice_id);
-CREATE INDEX idx_notice_status_user ON sys_notice_status (user_id, read_status);
+CREATE INDEX idx_sys_notice_status_idx_notice_status_notice ON sys_notice_status (notice_id);
+CREATE INDEX idx_sys_notice_status_idx_notice_status_user ON sys_notice_status (user_id, read_status);
 
 CREATE TABLE sys_notice_target (
   id varchar(32) NOT NULL,
@@ -1743,7 +1824,7 @@ COMMENT ON COLUMN sys_notice_target.notice_id IS '通知ID';
 COMMENT ON COLUMN sys_notice_target.target_type IS '范围类型(1全部人员 2部门 3角色 4人员)';
 COMMENT ON COLUMN sys_notice_target.target_id IS '部门编码 / 角色ID / 登录名；全部人员为 NULL';
 COMMENT ON COLUMN sys_notice_target.target_name IS '范围显示名（发布时快照）';
-CREATE INDEX idx_notice_target_notice ON sys_notice_target (notice_id);
+CREATE INDEX idx_sys_notice_target_idx_notice_target_notice ON sys_notice_target (notice_id);
 
 CREATE TABLE sys_role (
   id varchar(32) NOT NULL,
@@ -1811,9 +1892,9 @@ COMMENT ON COLUMN sys_todo.create_by IS '创建者';
 COMMENT ON COLUMN sys_todo.create_time IS '创建时间';
 COMMENT ON COLUMN sys_todo.update_by IS '更新者';
 COMMENT ON COLUMN sys_todo.update_time IS '更新时间';
-CREATE INDEX idx_sys_todo_user_status ON sys_todo (user_name, status);
-CREATE INDEX idx_sys_todo_user_type ON sys_todo (user_name, todo_type);
-CREATE INDEX idx_sys_todo_due_date ON sys_todo (due_date);
+CREATE INDEX idx_sys_todo_idx_sys_todo_user_status ON sys_todo (user_name, status);
+CREATE INDEX idx_sys_todo_idx_sys_todo_user_type ON sys_todo (user_name, todo_type);
+CREATE INDEX idx_sys_todo_idx_sys_todo_due_date ON sys_todo (due_date);
 
 CREATE TABLE sys_user_shortcut (
   id varchar(32) NOT NULL,
@@ -1835,8 +1916,8 @@ COMMENT ON COLUMN sys_user_shortcut.create_by IS '创建者';
 COMMENT ON COLUMN sys_user_shortcut.create_time IS '创建时间';
 COMMENT ON COLUMN sys_user_shortcut.update_by IS '更新者';
 COMMENT ON COLUMN sys_user_shortcut.update_time IS '更新时间';
-CREATE UNIQUE INDEX uk_sys_user_shortcut_user_menu ON sys_user_shortcut (user_name, menu_id);
-CREATE INDEX idx_sys_user_shortcut_user_sort ON sys_user_shortcut (user_name, sort_no);
+CREATE UNIQUE INDEX idx_sys_user_shortcut_uk_sys_user_shortcut_user_menu ON sys_user_shortcut (user_name, menu_id);
+CREATE INDEX idx_sys_user_shortcut_idx_sys_user_shortcut_user_sort ON sys_user_shortcut (user_name, sort_no);
 
 CREATE TABLE vis_dataset (
   id varchar(32) NOT NULL,
@@ -1866,8 +1947,8 @@ COMMENT ON COLUMN vis_dataset.create_by IS '创建者';
 COMMENT ON COLUMN vis_dataset.create_time IS '创建时间';
 COMMENT ON COLUMN vis_dataset.update_by IS '更新者';
 COMMENT ON COLUMN vis_dataset.update_time IS '更新时间';
-CREATE INDEX idx_vis_dataset_screen ON vis_dataset (screen_id);
-CREATE INDEX idx_vis_dataset_key ON vis_dataset (screen_id, dataset_key);
+CREATE INDEX idx_vis_dataset_idx_vis_dataset_screen ON vis_dataset (screen_id);
+CREATE INDEX idx_vis_dataset_idx_vis_dataset_key ON vis_dataset (screen_id, dataset_key);
 
 CREATE TABLE vis_screen (
   id varchar(32) NOT NULL,
@@ -1903,86 +1984,5 @@ COMMENT ON COLUMN vis_screen.create_time IS '创建时间';
 COMMENT ON COLUMN vis_screen.update_by IS '更新者';
 COMMENT ON COLUMN vis_screen.update_time IS '更新时间';
 COMMENT ON COLUMN vis_screen.screen_type IS '大屏类型（0二维 1三维 2混合；由 config_json 的 mode 派生）';
-CREATE INDEX idx_vis_screen_code ON vis_screen (screen_code);
-CREATE INDEX idx_vis_screen_status ON vis_screen (status);
-
-CREATE TABLE sys_job (
-  id varchar(32) NOT NULL,
-  job_code varchar(64) NOT NULL,
-  job_name varchar(100) NOT NULL,
-  job_group varchar(32) NOT NULL DEFAULT 'system',
-  job_type smallint NOT NULL DEFAULT 1,
-  handler varchar(128) NOT NULL,
-  params varchar(1000) NULL DEFAULT NULL,
-  cron varchar(50) NULL DEFAULT NULL,
-  fixed_delay_ms bigint NULL DEFAULT NULL,
-  enabled smallint NOT NULL DEFAULT 1,
-  allow_concurrent smallint NOT NULL DEFAULT 0,
-  lock_ttl_seconds integer NOT NULL DEFAULT 300,
-  timeout_seconds integer NOT NULL DEFAULT 300,
-  retry_max integer NOT NULL DEFAULT 3,
-  retry_backoff_seconds integer NOT NULL DEFAULT 60,
-  misfire_policy smallint NOT NULL DEFAULT 1,
-  next_run_time timestamp NULL DEFAULT NULL,
-  last_run_time timestamp NULL DEFAULT NULL,
-  last_status smallint NULL DEFAULT NULL,
-  last_duration_ms bigint NULL DEFAULT NULL,
-  last_error varchar(500) NULL DEFAULT NULL,
-  fail_count integer NOT NULL DEFAULT 0,
-  dead_flag smallint NOT NULL DEFAULT 0,
-  dead_time timestamp NULL DEFAULT NULL,
-  owner varchar(64) NULL DEFAULT NULL,
-  remark varchar(255) NULL DEFAULT NULL,
-  del_flag smallint NULL DEFAULT 0,
-  create_by varchar(32) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  update_by varchar(32) NULL DEFAULT NULL,
-  update_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE sys_job IS '统一任务调度定义';
-COMMENT ON COLUMN sys_job.id IS '雪花ID';
-COMMENT ON COLUMN sys_job.job_code IS '任务编码（唯一，如 fileClean / noticePublish）';
-COMMENT ON COLUMN sys_job.job_name IS '任务名称';
-COMMENT ON COLUMN sys_job.job_group IS '分组：system/business/file/api/cache';
-COMMENT ON COLUMN sys_job.job_type IS '1系统运维任务 2业务配置任务';
-COMMENT ON COLUMN sys_job.handler IS 'JobHandler SPI code，或 Spring bean 名';
-COMMENT ON COLUMN sys_job.params IS '任务参数 JSON（如 {"taskId":"..."}）';
-COMMENT ON COLUMN sys_job.cron IS 'Spring 6 位 cron；与 fixed_delay_ms 二选一';
-COMMENT ON COLUMN sys_job.fixed_delay_ms IS '固定间隔（毫秒）；cron 为空时生效';
-COMMENT ON COLUMN sys_job.enabled IS '0停用 1启用';
-COMMENT ON COLUMN sys_job.allow_concurrent IS '是否允许同任务并发（默认否）';
-COMMENT ON COLUMN sys_job.lock_ttl_seconds IS '分布式锁 TTL';
-COMMENT ON COLUMN sys_job.timeout_seconds IS '单次执行超时';
-COMMENT ON COLUMN sys_job.retry_max IS '连续失败重试上限';
-COMMENT ON COLUMN sys_job.retry_backoff_seconds IS '退避基数（指数，上限 1h）';
-COMMENT ON COLUMN sys_job.misfire_policy IS '1立即补跑 2跳过本次 3按最后时间顺延';
-COMMENT ON COLUMN sys_job.next_run_time IS '下次执行时间（NULL=尽快）';
-COMMENT ON COLUMN sys_job.last_status IS '1成功 2失败 3超时 4跳过';
-COMMENT ON COLUMN sys_job.dead_flag IS '1死信（调度跳过，需手动恢复）';
-COMMENT ON COLUMN sys_job.owner IS '负责人（告警接收人）';
-CREATE UNIQUE INDEX uk_sys_job_code ON sys_job (job_code);
-CREATE INDEX idx_sys_job_next ON sys_job (enabled, dead_flag, next_run_time);
-
-CREATE TABLE sys_job_log (
-  id varchar(32) NOT NULL,
-  job_id varchar(32) NOT NULL,
-  job_code varchar(64) NOT NULL,
-  instance_id varchar(64) NOT NULL,
-  trigger_type smallint NOT NULL,
-  retry_times integer NOT NULL DEFAULT 0,
-  start_time timestamp NOT NULL,
-  end_time timestamp NULL DEFAULT NULL,
-  duration_ms bigint NULL DEFAULT NULL,
-  status smallint NOT NULL,
-  error_msg text NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE sys_job_log IS '统一任务执行日志';
-COMMENT ON COLUMN sys_job_log.instance_id IS '执行实例标识（IP:port:uuid）';
-COMMENT ON COLUMN sys_job_log.trigger_type IS '1定时 2手动 3重试';
-COMMENT ON COLUMN sys_job_log.status IS '0运行中 1成功 2失败 3超时 4跳过(未抢到锁)';
-COMMENT ON COLUMN sys_job_log.error_msg IS '错误摘要 + 堆栈（截断 2000 字）';
-CREATE INDEX idx_sys_job_log_time ON sys_job_log (job_code, start_time);
-CREATE INDEX idx_sys_job_log_status ON sys_job_log (status, start_time);
+CREATE INDEX idx_vis_screen_idx_vis_screen_code ON vis_screen (screen_code);
+CREATE INDEX idx_vis_screen_idx_vis_screen_status ON vis_screen (status);

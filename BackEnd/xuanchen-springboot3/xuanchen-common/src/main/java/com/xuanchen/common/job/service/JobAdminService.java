@@ -9,8 +9,8 @@ import com.xuanchen.common.job.core.JobExecutionContext;
 import com.xuanchen.common.job.core.JobNextTime;
 import com.xuanchen.common.job.core.JobRunner;
 import com.xuanchen.common.job.entity.SysJob;
-import com.xuanchen.common.job.entity.SysJobLog;
-import com.xuanchen.common.job.mapper.SysJobLogMapper;
+import com.xuanchen.common.job.entity.LogJob;
+import com.xuanchen.common.job.mapper.LogJobMapper;
 import com.xuanchen.common.job.mapper.SysJobMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -33,12 +33,12 @@ import java.util.Map;
 public class JobAdminService {
 
     private final SysJobMapper jobMapper;
-    private final SysJobLogMapper logMapper;
+    private final LogJobMapper logMapper;
     private final JobProperties props;
     private final JobRunner jobRunner;
     private final TaskExecutor dispatchExecutor;
 
-    public JobAdminService(SysJobMapper jobMapper, SysJobLogMapper logMapper, JobProperties props,
+    public JobAdminService(SysJobMapper jobMapper, LogJobMapper logMapper, JobProperties props,
                            JobRunner jobRunner,
                            @Qualifier("xcJobDispatchExecutor") TaskExecutor dispatchExecutor) {
         this.jobMapper = jobMapper;
@@ -71,8 +71,8 @@ public class JobAdminService {
         return jobMapper.selectPage(new Page<>(pageNo, pageSize), qw);
     }
 
-    public IPage<SysJobLog> logPage(String jobCode, Integer status, long pageNo, long pageSize) {
-        QueryWrapper<SysJobLog> qw = new QueryWrapper<>();
+    public IPage<LogJob> logPage(String jobCode, Integer status, long pageNo, long pageSize) {
+        QueryWrapper<LogJob> qw = new QueryWrapper<>();
         if (jobCode != null && !jobCode.isBlank()) {
             qw.eq("job_code", jobCode);
         }
@@ -139,11 +139,39 @@ public class JobAdminService {
         return n > 0;
     }
 
+    /**
+     * 启用 / 停用：只改 enabled 与下次执行时间，不触碰失败计数与死信标记。
+     * 启用时按 cron/间隔重算 next_run_time（避免停用期间累积的过期时间导致启用瞬间补跑）；
+     * 停用时不改时间，Dispatcher 查询条件带 enabled=1，下轮起不再捞取。
+     * 已提交到 worker 的执行不中断（不打断本次运行）；死信任务启用后仍需 /resume 才会执行。
+     */
+    public boolean toggle(String jobCode, Integer enabled) {
+        if (jobCode == null || jobCode.isBlank() || enabled == null || (enabled != 0 && enabled != 1)) {
+            return false;
+        }
+        SysJob job = jobMapper.selectOne(new QueryWrapper<SysJob>().eq("job_code", jobCode));
+        if (job == null) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        UpdateWrapper<SysJob> uw = new UpdateWrapper<SysJob>()
+                .eq("job_code", jobCode)
+                .set("enabled", enabled)
+                .set("update_time", now);
+        if (enabled == 1) {
+            job.setEnabled(1);
+            uw.set("next_run_time", JobNextTime.computeNext(job, now, props.getZone()));
+        }
+        int n = jobMapper.update(null, uw);
+        log.info("[JOB] {} jobCode={}", enabled == 1 ? "启用" : "停用", jobCode);
+        return n > 0;
+    }
+
     /** 清理执行日志（按保留天数，可选 jobCode） */
     public int cleanLog(String jobCode, Integer days) {
         int d = (days == null || days <= 0) ? props.getLogRetentionDays() : days;
         LocalDateTime threshold = LocalDateTime.now().minusDays(d);
-        QueryWrapper<SysJobLog> qw = new QueryWrapper<SysJobLog>().lt("create_time", threshold);
+        QueryWrapper<LogJob> qw = new QueryWrapper<LogJob>().lt("create_time", threshold);
         if (jobCode != null && !jobCode.isBlank()) {
             qw.eq("job_code", jobCode);
         }

@@ -146,7 +146,8 @@
 
         <!-- v-show 而非 v-if：甘特容器不销毁，避免单例重新初始化与布局尺寸丢失 -->
         <div v-show="activeView === 'gantt' && !!projectId" ref="canvasHost" class="gantt-host">
-          <XCGantt ref="ganttRef" :readonly="readonly" :height="ganttHeight" @task-move="handleTaskMove"
+          <XCGantt ref="ganttRef" :readonly="readonly" :height="ganttHeight" :theme="ganttTheme"
+            @task-move="handleTaskMove"
             @task-dblclick="handleTaskDblClick" @task-select="handleTaskSelect" @link-add="handleLinkAdd"
             @link-delete="handleLinkDelete" />
         </div>
@@ -256,6 +257,8 @@ import {
   SettingOutlined,
 } from '@ant-design/icons-vue';
 import XCGantt from '@/components/xuanchen/XCGantt.vue';
+import { useSettingsStore } from '@/stores';
+import { getThemeByKey } from '@/themes';
 import TaskDrawer from './components/TaskDrawer.vue';
 import GanttInspector from './components/GanttInspector.vue';
 import {
@@ -291,6 +294,11 @@ const ganttRef = ref();
 const drawerRef = ref();
 const canvasHost = ref<HTMLElement | null>(null);
 let resizeObserver: ResizeObserver | null = null;
+
+/** 甘特本体跟随应用主题明暗（dhtmlx 官方 dark 皮肤 + antd 桥接变量贴合，见 XCGantt） */
+const settingsStore = useSettingsStore();
+const ganttTheme = computed<'light' | 'dark'>(() =>
+  getThemeByKey(settingsStore.themeKey).dark ? 'dark' : 'light');
 
 const TIPS_KEY = 'xc-gantt-tips-dismissed';
 const tipsVisible = ref(!localStorage.getItem(TIPS_KEY));
@@ -705,7 +713,7 @@ onBeforeUnmount(() => {
 .toolbar-right { flex-shrink: 0; }
 .back-btn { color: var(--ant-color-text-secondary, #4e5969) !important; padding: 0 6px !important; }
 .top-divider { width: 1px; height: 18px; background: var(--ant-color-border, #e5e6eb); margin: 0 4px; flex-shrink: 0; }
-.doc-icon { color: #1677ff; font-size: 16px; flex-shrink: 0; }
+.doc-icon { color: var(--xc-primary); font-size: 16px; flex-shrink: 0; }
 .doc-name-input {
   width: 260px;
   border: none !important;
@@ -717,7 +725,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   padding: 2px 4px;
 }
-.doc-name-input:hover, .doc-name-input:focus { border-bottom-color: #1677ff !important; }
+.doc-name-input:hover, .doc-name-input:focus { border-bottom-color: var(--xc-primary) !important; }
 .dirty-tip { color: #fa8c16; font-size: 12px; white-space: nowrap; }
 .saved-tip { color: var(--ant-color-text-tertiary, #a6b0bf); font-size: 12px; white-space: nowrap; }
 .toolbar-center {
@@ -761,7 +769,7 @@ onBeforeUnmount(() => {
   color: var(--ant-color-text-secondary, #4e5969);
 }
 .ribbon-btn.ant-btn span { font-size: 11px; line-height: 1; }
-.ribbon-btn.ant-btn:hover, .ribbon-btn.ant-btn.active { color: #1677ff; background: var(--ant-color-primary-bg, #e8f0ff); }
+.ribbon-btn.ant-btn:hover, .ribbon-btn.ant-btn.active { color: var(--xc-primary); background: var(--xc-primary-bg, #e8f0ff); }
 .ribbon-btn.danger:hover { color: #ff4d4f; background: var(--ant-color-error-bg, #fff1f0); }
 
 /* ---------- 工作区 ---------- */
@@ -808,7 +816,7 @@ onBeforeUnmount(() => {
   writing-mode: vertical-rl;
   font-size: 12px;
 }
-.dock-rail-right:hover { color: #1677ff; border-color: #1677ff; }
+.dock-rail-right:hover { color: var(--xc-primary); border-color: var(--xc-primary); }
 
 /* 浮层 */
 .search-panel {
@@ -841,7 +849,7 @@ onBeforeUnmount(() => {
   color: var(--ant-color-text, #1d2129);
   border-radius: 3px;
 }
-.search-results button:hover { background: var(--ant-color-primary-bg, #e8f0ff); }
+.search-results button:hover { background: var(--xc-primary-bg, #e8f0ff); }
 .search-results small { color: var(--ant-color-text-tertiary, #a6b0bf); white-space: nowrap; }
 .hotkey-tip {
   position: absolute;
@@ -884,7 +892,7 @@ onBeforeUnmount(() => {
 }
 .status-left, .status-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .status-left b { color: var(--ant-color-text, #1d2129); font-weight: 600; }
-.status-hint { color: #1677ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-hint { color: var(--xc-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zoom-group { display: flex; align-items: center; border: 1px solid var(--ant-color-border, #e5e6eb); border-radius: 3px; }
 .zoom-group button {
   border: none;
@@ -894,7 +902,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   color: var(--ant-color-text-secondary, #4e5969);
 }
-.zoom-group button.on { background: var(--ant-color-primary-bg, #e8f0ff); color: #1677ff; }
+.zoom-group button.on { background: var(--xc-primary-bg, #e8f0ff); color: var(--xc-primary); }
 .status-btn {
   border: 1px solid transparent;
   background: transparent;
@@ -905,8 +913,8 @@ onBeforeUnmount(() => {
   cursor: pointer;
   white-space: nowrap;
 }
-.status-btn:hover { background: var(--ant-color-primary-bg, #f3f7ff); color: #1677ff; }
-.status-btn.on { background: var(--ant-color-primary-bg, #e8f0ff); color: #1677ff; }
+.status-btn:hover { background: var(--xc-primary-bg, #f3f7ff); color: var(--xc-primary); }
+.status-btn.on { background: var(--xc-primary-bg, #e8f0ff); color: var(--xc-primary); }
 .status-btn.icon-only { width: 22px; padding: 0; border-color: var(--ant-color-border, #e5e6eb); font-weight: 600; }
 .status-divider { width: 1px; height: 14px; background: var(--ant-color-border, #e5e6eb); }
 </style>
@@ -925,7 +933,7 @@ onBeforeUnmount(() => {
 .shortcut-modal {
   width: 460px;
   max-width: 92vw;
-  background: #fff;
+  background: var(--ant-color-bg-container, #fff);
   border-radius: 6px;
   padding: 14px 18px 18px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, .18);
@@ -941,6 +949,6 @@ onBeforeUnmount(() => {
 }
 .shortcut-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
 .shortcut-item { display: flex; justify-content: space-between; font-size: 12px; color: #4e5969; }
-.shortcut-item b { color: #1677ff; font-weight: 600; }
+.shortcut-item b { color: var(--xc-primary); font-weight: 600; }
 .shortcut-foot { margin-top: 14px; font-size: 11px; color: #86909c; line-height: 1.6; }
 </style>

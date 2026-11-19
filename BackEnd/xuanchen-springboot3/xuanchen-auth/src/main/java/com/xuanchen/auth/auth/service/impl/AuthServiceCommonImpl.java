@@ -59,7 +59,7 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
         if (sysUser == null) {
             return false;
         }
-        return passwordCodec.matches(rawPassword, sysUser.getPassword(), sysUser.getSalt());
+        return passwordCodec.matches(rawPassword, sysUser.getPassword());
     }
 
     @Override

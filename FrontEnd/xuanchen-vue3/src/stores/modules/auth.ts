@@ -2,6 +2,7 @@ import { computed, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import type { UserInfo } from '@/types/api';
 import { useTabsStore } from './tabs';
+import { useSettingsStore } from './settings';
 
 /** 从 sessionStorage 读取用户信息，损坏数据按未登录处理 */
 const readStoredUserInfo = (): UserInfo | null => {
@@ -37,6 +38,11 @@ export const useAuthStore = defineStore('auth', () => {
   const setUserInfo = (info: UserInfo) => {
     userInfo.value = info;
     sessionStorage.setItem('userInfo', JSON.stringify(info));
+    // 账号维度主题：登录/刷新令牌/改密返回的用户信息携带 theme 时，以服务端为准同步本地。
+    // 增量更新（如只改头像/改密标志）不带 theme，applyRemoteTheme 会忽略，不会重置主题。
+    if (info?.theme) {
+      useSettingsStore().applyRemoteTheme(info.theme);
+    }
   };
   const removeUserInfo = () => {
     userInfo.value = null;

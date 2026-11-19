@@ -427,7 +427,7 @@ onMounted(loadData);
   flex: 0 0 auto;
   font-size: 14px;
   line-height: 1;
-  color: #1677ff;
+  color: var(--xc-primary);
   cursor: default;
 }
 

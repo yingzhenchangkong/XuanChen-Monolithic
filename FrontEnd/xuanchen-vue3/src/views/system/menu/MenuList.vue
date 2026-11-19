@@ -14,7 +14,7 @@
             <UndoOutlined />
           </template>取消选择
         </a-button>
-        <a-tag color="processing" style="float: right;">
+        <a-tag class="xc-selected-tag" style="float: right;">
           <template #icon>
             <CheckSquareOutlined />
           </template>

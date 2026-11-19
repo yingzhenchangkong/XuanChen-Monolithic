@@ -10,3 +10,14 @@
   margin: 10px;
   width: 100%;
 }
+
+/*
+ * 列表工具栏「已选择 N 条」标签（XCListPage / XCRecycleBin / MenuList 共用）。
+ * 不用 a-tag color="processing"：那是 antd 固定蓝，暖夜/绛紫等非蓝主色主题下突兀；
+ * 这里跟随主题主色变量（--xc-primary 配 --xc-primary-bg），明暗主题都由注册表推导。
+ */
+.xc-selected-tag {
+  color: var(--xc-primary);
+  background: var(--xc-primary-bg);
+  border-color: var(--xc-border);
+}

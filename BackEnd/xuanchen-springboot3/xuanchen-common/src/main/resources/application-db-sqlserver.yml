@@ -1,0 +1,23 @@
+# ============================================================
+# 主库：SQL Server（2012+，推荐 2017+ 以支持 STRING_AGG）
+# 激活：XC_DB_PROFILE=sqlserver（boot application.yml 的 include 自动拼成 db-sqlserver），并同时设置
+#   SPRING_DATASOURCE_URL=jdbc:sqlserver://host:1433;databaseName=xuanchen;encrypt=true;trustServerCertificate=true
+#   SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
+# 交付包用 -Pdb-sqlserver 打 mssql-jdbc；版本由 Spring Boot BOM 管理，本地无 jar 时加 -o 离线编译不会解析未激活 profile。
+# 首次安装执行 Documents/db/sqlserver/V1__init.sql 与 Documents/db/sqlserver/V1__seed.sql。
+# ============================================================
+xuanchen:
+  db:
+    vendor: sqlserver
+    strict: ${XC_DB_STRICT:false}
+    auto-detect-pagination: ${XC_DB_AUTO_DETECT_PAGINATION:true}
+
+spring:
+  datasource:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:com.microsoft.sqlserver.jdbc.SQLServerDriver}
+    druid:
+      validation-query: SELECT 1
+      # wall 防火墙按 MySQL 语法解析，SQL Server 下会误伤 MERGE/OFFSET
+      filters: stat
+      # SQL Server JDBC 自带 prepared statement 缓存，Druid PSCache 关闭避免叠加
+      pool-prepared-statements: false

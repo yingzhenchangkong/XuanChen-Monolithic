@@ -207,14 +207,14 @@ onMounted(() => {
     background-color: rgba(22, 119, 255, 0.06);
 
     .entry-icon {
-      color: #1677ff;
+      color: var(--xc-primary);
     }
   }
 }
 
 .entry-icon {
   font-size: 24px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
   transition: color 0.2s;
 }
 
@@ -232,7 +232,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
   font-size: 12px;
 
   .count-limit {
@@ -264,8 +264,8 @@ onMounted(() => {
   flex-shrink: 0;
   width: 96px;
   padding: 3px 0 3px 8px;
-  border-left: 3px solid #1677ff;
-  color: rgba(0, 0, 0, 0.65);
+  border-left: 3px solid var(--xc-primary);
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
   font-size: 13px;
   font-weight: 500;
   line-height: 22px;

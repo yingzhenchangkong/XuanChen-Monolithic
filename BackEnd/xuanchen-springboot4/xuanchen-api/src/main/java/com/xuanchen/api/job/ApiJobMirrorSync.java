@@ -31,10 +31,13 @@ import java.util.Map;
  *
  * <p>灰度切换（xuanchen.job.business-mirror，启动时 reconcile）：
  * <ul>
- *   <li>true：全量业务行 upsert 镜像（cron/启停以业务表为准）+ 孤儿镜像清理 + 扫描器行禁用；
- *       代码层扫描器 execute() 亦有互斥检查，双保险防双跑；</li>
+ *   <li>true：全量业务行 upsert 镜像（cron/启停以业务表为准）+ 孤儿镜像清理；
+ *       扫描器行由 JobDispatcher 按 mirror-scan-codes 在派发阶段跳过，代码层 execute() 亦有互斥检查，双保险防双跑；</li>
  *   <li>false：全部镜像行置 enabled=0（保留行便于回看历史日志），扫描器驱动（P1 行为）。</li>
  * </ul>
+ *
+ * <p>🔴 启动校准不改动系统任务与扫描器行的 enabled：启停状态以运维在页面的操作为准，
+ * 若每次重启都被校准确认一遍，就会出现「停用全部任务后重启、部分任务又被启用」的假象。
  *
  * @author XuanChen
  * @date 2026-11-15
@@ -47,9 +50,7 @@ public class ApiJobMirrorSync implements ApplicationRunner {
     public static final String SCHEDULE_PREFIX = "apiSchedule:";
     public static final String COLLECT_PREFIX = "apiCollect:";
 
-    /** 扫描器 jobCode（镜像模式下禁用其 sys_job 行） */
-    private static final String SCAN_SCHEDULE = "apiScheduleScan";
-    private static final String SCAN_COLLECT = "apiCollectScan";
+    /** 扫描器 jobCode 常量已移交 JobProperties.mirrorScanCodes（Dispatcher 派发阶段跳过） */
 
     private final SysJobMapper jobMapper;
     private final JobProperties props;
@@ -144,30 +145,19 @@ public class ApiJobMirrorSync implements ApplicationRunner {
         }
         deleteOrphans(SCHEDULE_PREFIX, schedules.stream().map(ApiSchedule::getId).toList());
         deleteOrphans(COLLECT_PREFIX, collects.stream().map(ApiCollect::getId).toList());
-        // 扫描器行禁用（镜像模式由镜像行直驱；扫描器 execute() 亦有互斥检查）
-        int disabled = jobMapper.update(null, new UpdateWrapper<SysJob>()
-                .in("job_code", SCAN_SCHEDULE, SCAN_COLLECT)
-                .set("enabled", 0).set("update_time", LocalDateTime.now()));
-        if (disabled < 2) {
-            log.warn("[JOB] 镜像模式仅禁用 {} 条扫描器行（预期 2），请检查 sys_job 是否已初始化扫描器行", disabled);
-        }
-        log.info("[JOB] 镜像模式校准完成：schedule={} collect={} 扫描器行禁用 {} 条",
-                schedules.size(), collects.size(), disabled);
+        // 不再改动扫描器行的 enabled：镜像模式下由 Dispatcher 按 mirror-scan-codes 派发阶段跳过，
+        // 用户手动停用/启用的状态在重启后保持不变。
+        log.info("[JOB] 镜像模式校准完成：schedule={} collect={}（扫描器行由 Dispatcher 跳过）",
+                schedules.size(), collects.size());
     }
 
     private void mirrorOff() {
-        // 全部镜像行置停用（保留行便于回看历史日志）
+        // 镜像行置停用（保留行便于回看历史日志）；扫描器行不动——其 enabled 由用户在页面控制，
+        // 重启不再强制恢复，避免「停用全部任务后重启又被启用」。
         int off = jobMapper.update(null, new UpdateWrapper<SysJob>()
                 .and(w -> w.likeRight("job_code", SCHEDULE_PREFIX).or().likeRight("job_code", COLLECT_PREFIX))
                 .set("enabled", 0));
-        // 🔴 回退必须显式恢复扫描器行：mirrorOn 曾把它们置 enabled=0，而 JobRegistry 仅补插不覆盖，
-        //    若此处不恢复，从 true 切回 false 后两条 5s 业务任务将永久停跑。
-        LocalDateTime now = LocalDateTime.now();
-        int on = jobMapper.update(null, new UpdateWrapper<SysJob>()
-                .in("job_code", SCAN_SCHEDULE, SCAN_COLLECT)
-                .set("enabled", 1).set("dead_flag", 0).set("fail_count", 0)
-                .set("next_run_time", now).set("update_time", now));
-        log.info("[JOB] 扫描器模式校准完成：镜像行停用 {} 条，扫描器行恢复 {} 条", off, on);
+        log.info("[JOB] 扫描器模式校准完成：镜像行停用 {} 条", off);
     }
 
     // ---------------- 内部工具 ----------------

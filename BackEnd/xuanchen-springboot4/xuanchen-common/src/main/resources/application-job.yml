@@ -15,6 +15,10 @@ xuanchen:
     log-retention-days: 30
     # P2 业务任务镜像模式：true 时 api_schedule/api_collect 每行业务任务在 sys_job 建镜像行直驱
     # （job_code=apiSchedule:<id>/apiCollect:<id>，扫描器自动退出）；false 时扫描器驱动（P1 行为）。
-    # 切换后重启生效，ApiJobMirrorSync 启动时自动 reconcile。
+    # 切换后重启生效，ApiJobMirrorSync 启动时自动 reconcile（只校准镜像行，不改任何系统任务的启停）。
     business-mirror: ${XUANCHEN_JOB_BUSINESS_MIRROR:false}
+    # 镜像模式下 Dispatcher 派发阶段跳过的扫描器 jobCode（防双跑，不依赖改 enabled）
+    mirror-scan-codes:
+      - apiScheduleScan
+      - apiCollectScan
     zone: Asia/Shanghai

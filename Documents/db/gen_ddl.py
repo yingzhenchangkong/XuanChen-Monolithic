@@ -6,8 +6,8 @@ XuanChen 多数据库 DDL 生成器（schema 单一真源）
 输入：Documents/xuanchen-monolithic.sql（Navicat MySQL 8 全库导出，唯一的人工维护源）
 输出：
   Documents/db/schema.json                 结构化 schema（可人工修订的第二真源）
-  Documents/db/{mysql,postgresql,dm}/V1__init.sql   三库建表脚本
-  Documents/db/{mysql,postgresql,dm}/V1__seed.sql   带列名的初始化数据脚本
+  Documents/db/{mysql,mariadb,postgresql,dm,sqlserver,oracle,kingbase,h2}/V1__init.sql   八库建表脚本
+  Documents/db/{mysql,mariadb,postgresql,dm,sqlserver,oracle,kingbase,h2}/V1__seed.sql   带列名的初始化数据脚本
 
 用法（在本脚本所在目录或仓库根目录执行）：
   python Documents/db/gen_ddl.py            # 从主 dump 重新解析并覆盖 schema.json
@@ -22,8 +22,14 @@ XuanChen 多数据库 DDL 生成器（schema 单一真源）
      业务层自行解析 JSON，用 text/CLOB 可避开 jsonb 的 JDBC 绑定差异；
   5. tinyint(1) 统一映射为 PG smallint / DM NUMBER(1)，保持 0/1 语义，
      不用 boolean，避免与 WHERE del_flag = 0 及 sb3(Integer)/sb4(Boolean) 冲突；
-  6. 达梦未加引号的标识符折叠为大写，因此 DM 脚本统一大写裸标识符；
-     PG 用小写裸标识符；MySQL 用反引号小写标识符。
+  6. 达梦/Oracle 未加引号的标识符折叠为大写，因此 DM/Oracle 脚本统一大写裸标识符；
+     PG/Kingbase/H2 用小写裸标识符；MySQL/MariaDB 用反引号小写标识符；SQL Server 用方括号。
+  7. Oracle 11g/12c 标识符上限 30 字符，索引名超长时按表名截断并保证唯一；
+     seed 里 datetime 字面量必须用 TO_TIMESTAMP('...', 'YYYY-MM-DD HH24:MI:SS')，
+     否则 Oracle 按默认 NLS 格式解析会报错。
+  8. MariaDB 与 MySQL 语法/类型兼容，沿用反引号与 InnoDB 选项；
+     H2 使用 MODE=MySQL 兼容模式，但 DDL 采用 H2 原生类型（clob/blob/timestamp），
+     标识符用双引号，索引名同样加表名前缀（H2 索引名为 schema 作用域）。
 """
 from __future__ import annotations
 
@@ -36,7 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DUMP = ROOT / "Documents" / "xuanchen-monolithic.sql"
 OUT = ROOT / "Documents" / "db"
-VENDORS = ("mysql", "postgresql", "dm")
+VENDORS = ("mysql", "mariadb", "postgresql", "dm", "sqlserver", "oracle", "kingbase", "h2")
 
 # 需要加引号的列名：项目里已确认与 PG / 达梦关键字或函数名冲突
 SPECIAL_COLUMNS = {"offset", "scale", "lag", "date", "type", "level", "user", "order", "key", "value", "desc"}
@@ -86,6 +92,31 @@ def decode_mysql_string(body: str) -> str:
 def sql_string(text: str) -> str:
     """标准 SQL 字符串字面量：只转义单引号，换行等字符原样保留"""
     return "'" + text.replace("'", "''") + "'"
+
+
+def n_string(text: str) -> str:
+    """SQL Server Unicode 字符串字面量：N'...'，单引号翻倍"""
+    return "N'" + text.replace("'", "''") + "'"
+
+
+DATETIME_LITERAL_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
+DATE_LITERAL_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def oracle_literal(sql: str, col_type: str) -> str:
+    """
+    Oracle 的 TIMESTAMP/DATE 不能直接用 'YYYY-MM-DD HH24:MI:SS' 字符串隐式转换
+    （依赖 NLS_DATE_FORMAT，默认格式不同会 ORA-01861），必须显式 TO_TIMESTAMP/TO_DATE。
+    sql 为已由 normalize_value 生成的标准 SQL 字面量（形如 '2026-11-01 22:24:30'）。
+    """
+    if not sql.startswith("'"):
+        return sql
+    inner = sql[1:-1]
+    if col_type in ("datetime", "timestamp") and DATETIME_LITERAL_RE.match(inner):
+        return "TO_TIMESTAMP(" + sql + ", 'YYYY-MM-DD HH24:MI:SS')"
+    if col_type == "date" and DATE_LITERAL_RE.match(inner):
+        return "TO_DATE(" + sql + ", 'YYYY-MM-DD')"
+    return sql
 
 
 def split_values(raw: str):
@@ -247,45 +278,91 @@ def map_type(mysql_type: str, vendor: str) -> str:
     base, params = m.group(1), (m.group(2) or "").replace(" ", "")
     if base == "varchar":
         n = params or "255"
-        return {"mysql": f"varchar({n})", "postgresql": f"varchar({n})", "dm": f"VARCHAR2({n})"}[vendor]
+        # SQL Server 用 nvarchar 才能正确存中文（varchar 受排序规则/codepage 限制会乱码）
+        return {"mysql": f"varchar({n})", "mariadb": f"varchar({n})", "postgresql": f"varchar({n})",
+                "dm": f"VARCHAR2({n})", "sqlserver": f"nvarchar({n})",
+                "oracle": f"VARCHAR2({n})", "kingbase": f"varchar({n})",
+                "h2": f"varchar({n})"}[vendor]
     if base == "char":
-        return {"mysql": f"char({params or 1})", "postgresql": f"char({params or 1})", "dm": f"CHAR({params or 1})"}[vendor]
+        return {"mysql": f"char({params or 1})", "mariadb": f"char({params or 1})",
+                "postgresql": f"char({params or 1})",
+                "dm": f"CHAR({params or 1})", "sqlserver": f"nchar({params or 1})",
+                "oracle": f"CHAR({params or 1})", "kingbase": f"char({params or 1})",
+                "h2": f"char({params or 1})"}[vendor]
     if base in ("tinyint", "smallint", "mediumint"):
         return {"mysql": "tinyint(1)" if base == "tinyint" else base,
-                "postgresql": "smallint", "dm": "NUMBER(1)" if base == "tinyint" else "INT"}[vendor]
+                "mariadb": "tinyint(1)" if base == "tinyint" else base,
+                "postgresql": "smallint", "dm": "NUMBER(1)" if base == "tinyint" else "INT",
+                # 项目里 tinyint 都是 0/1 标志（del_flag/status），SQL Server 的 bit 就是位类型；
+                # 但 MyBatis 绑定的是 Integer/Boolean，bit 在 JDBC 下映射为 Boolean，
+                # 与 sb3 的 Integer 实体冲突，故统一用 tinyint 保持数值语义。
+                "sqlserver": "tinyint",
+                "oracle": "NUMBER(1)" if base == "tinyint" else "NUMBER(5)",
+                "kingbase": "smallint",
+                "h2": "tinyint" if base == "tinyint" else "smallint"}[vendor]
     if base in ("int", "integer"):
-        return {"mysql": "int", "postgresql": "integer", "dm": "INT"}[vendor]
+        return {"mysql": "int", "mariadb": "int", "postgresql": "integer", "dm": "INT", "sqlserver": "int",
+                "oracle": "NUMBER(10)", "kingbase": "integer", "h2": "integer"}[vendor]
     if base == "bigint":
-        return {"mysql": "bigint", "postgresql": "bigint", "dm": "BIGINT"}[vendor]
+        return {"mysql": "bigint", "mariadb": "bigint", "postgresql": "bigint", "dm": "BIGINT",
+                "sqlserver": "bigint", "oracle": "NUMBER(19)", "kingbase": "bigint", "h2": "bigint"}[vendor]
     if base in ("decimal", "numeric"):
-        return {"mysql": f"decimal({params})", "postgresql": f"numeric({params})", "dm": f"NUMBER({params})"}[vendor]
+        return {"mysql": f"decimal({params})", "mariadb": f"decimal({params})", "postgresql": f"numeric({params})",
+                "dm": f"NUMBER({params})", "sqlserver": f"decimal({params})",
+                "oracle": f"NUMBER({params})", "kingbase": f"numeric({params})",
+                "h2": f"decimal({params})"}[vendor]
     if base == "float":
-        return {"mysql": "float", "postgresql": "real", "dm": "FLOAT"}[vendor]
+        return {"mysql": "float", "mariadb": "float", "postgresql": "real", "dm": "FLOAT", "sqlserver": "float",
+                "oracle": "FLOAT", "kingbase": "real", "h2": "real"}[vendor]
     if base == "double":
-        return {"mysql": "double", "postgresql": "double precision", "dm": "DOUBLE"}[vendor]
+        return {"mysql": "double", "mariadb": "double", "postgresql": "double precision", "dm": "DOUBLE",
+                "sqlserver": "float", "oracle": "FLOAT", "kingbase": "double precision",
+                "h2": "double precision"}[vendor]
     if base in ("text", "mediumtext", "longtext"):
-        return {"mysql": "longtext", "postgresql": "text", "dm": "CLOB"}[vendor]
+        return {"mysql": "longtext", "mariadb": "longtext", "postgresql": "text", "dm": "CLOB",
+                "sqlserver": "nvarchar(max)", "oracle": "CLOB", "kingbase": "text", "h2": "clob"}[vendor]
     if base == "json":
         # 实体侧是 String、业务层解析 JSON；统一长文本，避开 jsonb 绑定差异
-        return {"mysql": "longtext", "postgresql": "text", "dm": "CLOB"}[vendor]
+        return {"mysql": "longtext", "mariadb": "longtext", "postgresql": "text", "dm": "CLOB",
+                "sqlserver": "nvarchar(max)", "oracle": "CLOB", "kingbase": "text", "h2": "clob"}[vendor]
     if base in ("blob", "mediumblob", "longblob", "binary", "varbinary"):
-        return {"mysql": "longblob", "postgresql": "bytea", "dm": "BLOB"}[vendor]
+        return {"mysql": "longblob", "mariadb": "longblob", "postgresql": "bytea", "dm": "BLOB",
+                "sqlserver": "varbinary(max)", "oracle": "BLOB", "kingbase": "bytea", "h2": "blob"}[vendor]
     if base in ("datetime", "timestamp"):
-        return {"mysql": "datetime", "postgresql": "timestamp", "dm": "TIMESTAMP"}[vendor]
+        return {"mysql": "datetime", "mariadb": "datetime", "postgresql": "timestamp", "dm": "TIMESTAMP",
+                # datetime2(0) 精度到秒，避免 datetime 的 3.33ms 舍入导致边界比较异常
+                "sqlserver": "datetime2(0)", "oracle": "TIMESTAMP", "kingbase": "timestamp",
+                "h2": "timestamp"}[vendor]
     if base == "date":
-        return {"mysql": "date", "postgresql": "date", "dm": "DATE"}[vendor]
+        return {"mysql": "date", "mariadb": "date", "postgresql": "date", "dm": "DATE", "sqlserver": "date",
+                "oracle": "DATE", "kingbase": "date", "h2": "date"}[vendor]
     if base == "time":
-        return {"mysql": "time", "postgresql": "time", "dm": "TIME"}[vendor]
+        return {"mysql": "time", "mariadb": "time", "postgresql": "time", "dm": "TIME", "sqlserver": "time",
+                "oracle": "TIMESTAMP", "kingbase": "time", "h2": "time"}[vendor]
     return mysql_type
 
 
 def identifier(name: str, vendor: str) -> str:
-    if vendor == "mysql":
+    if vendor in ("mysql", "mariadb"):
         return "`" + name + "`"
     if vendor == "postgresql":
         return '"' + name + '"' if name in SPECIAL_COLUMNS else name
     if vendor == "dm":
         return '"' + name + '"' if name in SPECIAL_COLUMNS else name.upper()
+    if vendor == "sqlserver":
+        # SQL Server 保留字多（offset/scale/key/user...），一律用方括号包裹；
+        # 方括号还能兼容大小写不敏感的默认排序规则，与 seed 里的列名严格一致。
+        return "[" + name.replace("]", "]]") + "]"
+    if vendor == "oracle":
+        # Oracle 未加引号标识符折叠大写，与 DDL/seed 的大写裸标识符一致
+        return name.upper()
+    if vendor == "kingbase":
+        # KingbaseES（PG 内核）未加引号标识符折叠小写，保留字用双引号
+        return '"' + name + '"' if name in SPECIAL_COLUMNS else name
+    if vendor == "h2":
+        # H2 未加引号标识符折叠大写，但 MODE=MySQL + DATABASE_TO_LOWER=TRUE 下折叠小写；
+        # 与 seed/init 的小写裸标识符保持一致，保留字用双引号
+        return '"' + name + '"' if name in SPECIAL_COLUMNS else name
     raise ValueError(vendor)
 
 
@@ -300,7 +377,13 @@ def default_expr(default, vendor: str):
         return " DEFAULT CURRENT_TIMESTAMP"
     if value.startswith("'"):
         body = value[1:value.rfind("'")]
-        return " DEFAULT " + sql_string(decode_mysql_string(body))
+        literal = decode_mysql_string(body)
+        if vendor == "sqlserver":
+            return " DEFAULT " + n_string(literal)
+        if vendor == "oracle" and literal == "":
+            # Oracle 中空串即 NULL，显式写出避免 DEFAULT '' 的语义歧义
+            return " DEFAULT NULL"
+        return " DEFAULT " + sql_string(literal)
     return " DEFAULT " + value
 
 
@@ -310,8 +393,29 @@ def emit_init(tables, vendor: str) -> str:
         f"-- 目标数据库：{vendor}  |  表数量：{len(tables)}",
         "-- 说明：主键为应用层雪花 ID（varchar(32)），不使用自增/序列；",
         "--       时间由应用层写入；json/长文本统一映射为长文本类型。",
-        "",
     ]
+    if vendor == "sqlserver":
+        lines += [
+            "-- SQL Server 注意：默认排序规则建议 Chinese_PRC_CI_AS；nvarchar 存中文；",
+            "--   本脚本未使用 IF NOT EXISTS，重复执行前请先清空目标库。",
+        ]
+    elif vendor == "oracle":
+        lines += [
+            "-- Oracle 注意：11g/12c 标识符上限 30 字符（超长索引名已截断加哈希后缀）；",
+            "--   字符集请用 AL32UTF8；时间戳列用 TIMESTAMP，seed 用 TO_TIMESTAMP 显式转换；",
+            "--   本脚本未使用 IF NOT EXISTS，重复执行前请先清空目标 schema。",
+        ]
+    elif vendor == "h2":
+        lines += [
+            "-- H2 注意：仅供本地开发/测试使用；建库连接串必须带 MODE=MySQL（见 application-db-h2.yml）；",
+            "--   本脚本用 H2 原生类型与小写裸标识符，索引名已加表名前缀（schema 作用域唯一）；",
+            "--   重复执行前请先清空目标库。",
+        ]
+    lines.append("")
+    if vendor == "sqlserver":
+        lines.append("USE [xuanchen];")
+        lines.append("GO")
+        lines.append("")
     for table in tables:
         t = identifier(table["name"], vendor)
         defs = []
@@ -320,29 +424,57 @@ def emit_init(tables, vendor: str) -> str:
             expr = c + " " + map_type(col["type"], vendor)
             expr += " NULL" if col["nullable"] else " NOT NULL"
             expr += default_expr(col["default"], vendor)
-            if vendor == "mysql" and col["comment"]:
+            if vendor in ("mysql", "mariadb") and col["comment"]:
                 expr += " COMMENT " + sql_string(col["comment"])
             defs.append(expr)
         if table["primaryKey"]:
             defs.append("PRIMARY KEY (" + ", ".join(identifier(c, vendor) for c in table["primaryKey"]) + ")")
         lines.append("CREATE TABLE " + t + " (")
         lines.append("  " + ",\n  ".join(defs))
-        if vendor == "mysql":
+        if vendor in ("mysql", "mariadb"):
             lines.append(") ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = " + sql_string(table["comment"]) + ";")
         else:
             lines.append(");")
-        if vendor != "mysql":
+        if vendor in ("postgresql", "dm", "oracle", "kingbase", "h2"):
             if table["comment"]:
                 lines.append("COMMENT ON TABLE " + t + " IS " + sql_string(table["comment"]) + ";")
             for col in table["columns"]:
                 if col["comment"]:
                     lines.append("COMMENT ON COLUMN " + t + "." + identifier(col["name"], vendor)
                                  + " IS " + sql_string(col["comment"]) + ";")
+        if vendor == "sqlserver":
+            # SQL Server 无列内 COMMENT，用扩展属性；注释里的单引号按 T-SQL 规则翻倍
+            if table["comment"]:
+                lines.append("EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value="
+                             + n_string(table["comment"])
+                             + ", @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name="
+                             + n_string(table["name"]) + ";")
+            for col in table["columns"]:
+                if col["comment"]:
+                    lines.append("EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value="
+                                 + n_string(col["comment"])
+                                 + ", @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name="
+                                 + n_string(table["name"])
+                                 + ", @level2type=N'COLUMN', @level2name=" + n_string(col["name"]) + ";")
         for idx in table["indexes"]:
-            name = idx["name"] if vendor != "dm" else idx["name"].upper()
+            if vendor in ("mysql", "mariadb"):
+                name = idx["name"]
+            else:
+                # 索引名在 schema 内唯一（PG/DM/Oracle/SQL Server/Kingbase 皆然），
+                # 主 dump 有重复的 idx_table_id，统一加表名前缀规避冲突
+                name = "idx_" + table["name"] + "_" + idx["name"]
+                if vendor in ("dm", "oracle"):
+                    name = name.upper()
+                if vendor == "oracle" and len(name) > 30:
+                    # Oracle 11g/12c 标识符上限 30；用表名缩写 + 稳定哈希后缀保证唯一且可重现
+                    import hashlib
+                    suffix = hashlib.md5(name.encode("utf-8")).hexdigest()[:8].upper()
+                    name = name[:21] + "_" + suffix
             cols = ", ".join(identifier(c, vendor) for c in idx["columns"])
+            # MySQL 索引名是表作用域，沿用裸名避免生成脚本无谓变化；其余库 schema 作用域用 identifier 包裹
+            name_sql = name if vendor in ("mysql", "mariadb") else identifier(name, vendor)
             lines.append(("CREATE UNIQUE INDEX " if idx["unique"] else "CREATE INDEX ")
-                         + name + " ON " + t + " (" + cols + ");")
+                         + name_sql + " ON " + t + " (" + cols + ");")
         lines.append("")
     return "\n".join(lines)
 
@@ -353,8 +485,15 @@ def emit_seed(tables, inserts, vendor: str):
         "-- XuanChen 初始化数据（由 Documents/db/gen_ddl.py 生成，请勿手工修改）",
         f"-- 目标数据库：{vendor}  |  INSERT 条数：{len(inserts)}",
         "-- 所有 INSERT 均显式列出列名；MySQL 反斜杠转义已转换为标准 SQL 字面量。",
-        "",
     ]
+    if vendor == "sqlserver":
+        lines += ["-- 字符串一律 N'...' 前缀，确保中文写入 nvarchar 不乱码。", "",
+                  "USE [xuanchen];", "GO", ""]
+    elif vendor == "oracle":
+        lines += ["-- datetime 字面量已改写为 TO_TIMESTAMP('...', 'YYYY-MM-DD HH24:MI:SS')，规避 NLS 格式依赖。",
+                  "SET DEFINE OFF;", ""]
+    else:
+        lines.append("")
     converted = 0
     skipped = []
     fixes = []
@@ -390,10 +529,18 @@ def emit_seed(tables, inserts, vendor: str):
                     values.append("NULL" if not fallback or fallback.upper() == "NULL" else fallback)
                 fixes.append(f"{name}: 补足尾部 {len(cols) - original} 个新增列的默认值"
                              f"（主 dump INSERT 为 {original} 值，表为 {len(cols)} 列）")
+        # 列名 -> 类型，用于 Oracle 的日期字面量改写
+        col_type_map = {c["name"]: c["type"] for c in table["columns"]}
         normalized = []
-        for value in values:
+        for idx, value in enumerate(values):
             sql, changed = normalize_value(value)
             converted += 1 if changed else 0
+            # SQL Server 的 nvarchar/ntext 列必须显式 N'...'，否则中文按 codepage 解释会乱码
+            if vendor == "sqlserver" and sql.startswith("'"):
+                sql = "N" + sql
+            if vendor == "oracle":
+                col_name = col_names[idx] if idx < len(col_names) else ""
+                sql = oracle_literal(sql, col_type_map.get(col_name, ""))
             normalized.append(sql)
         col_sql = ", ".join(identifier(c, vendor) for c in col_names)
         lines.append("INSERT INTO " + identifier(name, vendor) + " (" + col_sql + ") VALUES ("
@@ -402,7 +549,7 @@ def emit_seed(tables, inserts, vendor: str):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="生成 MySQL / PostgreSQL / 达梦三套初始化脚本")
+    parser = argparse.ArgumentParser(description="生成 MySQL / MariaDB / PostgreSQL / 达梦 / SQL Server / Oracle / Kingbase / H2 八套初始化脚本")
     parser.add_argument("--from-schema", action="store_true", help="只按已有 schema.json 重新生成 SQL")
     args = parser.parse_args()
 

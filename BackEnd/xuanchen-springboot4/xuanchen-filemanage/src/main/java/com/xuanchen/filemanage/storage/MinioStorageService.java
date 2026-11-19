@@ -9,7 +9,7 @@ import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
 import io.minio.StatObjectArgs;
 import io.minio.StatObjectResponse;
-import io.minio.http.Method;
+import io.minio.Http;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -79,7 +79,7 @@ public class MinioStorageService implements StorageService {
             minioClient.putObject(PutObjectArgs.builder()
                     .bucket(bucket)
                     .object(objectKey)
-                    .stream(in, size, -1)
+                    .stream(in, size, -1L)
                     .contentType(contentType == null || contentType.isBlank()
                             ? "application/octet-stream" : contentType)
                     .build());
@@ -113,7 +113,7 @@ public class MinioStorageService implements StorageService {
             }
             int expiry = Math.max(1, properties.getMinio().getPresetExpiryMinutes());
             return minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
-                    .method(Method.GET)
+                    .method(Http.Method.GET)
                     .bucket(bucket)
                     .object(objectKey)
                     .expiry(expiry, TimeUnit.MINUTES)

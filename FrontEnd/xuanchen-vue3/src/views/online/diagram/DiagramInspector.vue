@@ -465,7 +465,7 @@ defineExpose({ syncFromSelection });
   height: 100%;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid #e5e6eb;
+  border-left: 1px solid var(--xc-border);
   background: var(--ant-color-bg-container, #fff);
   font-size: 12px;
 }
@@ -478,8 +478,8 @@ defineExpose({ syncFromSelection });
   padding: 0 12px;
   font-weight: 600;
   font-size: 13px;
-  color: #1d2129;
-  border-bottom: 1px solid #f0f1f3;
+  color: var(--xc-text-main);
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f1f3);
 }
 
 .panel-head-title {
@@ -488,7 +488,7 @@ defineExpose({ syncFromSelection });
   gap: 6px;
 }
 
-.panel-head-title .anticon { color: #1677ff; }
+.panel-head-title .anticon { color: var(--xc-primary); }
 
 .panel-tabs {
   display: flex;
@@ -496,8 +496,8 @@ defineExpose({ syncFromSelection });
   height: 34px;
   flex-shrink: 0;
   padding: 0 8px;
-  border-bottom: 1px solid #e5e6eb;
-  background: #fafbfc;
+  border-bottom: 1px solid var(--xc-border);
+  background: var(--ant-color-bg-layout, #fafbfc);
 }
 
 .panel-tabs button {
@@ -505,13 +505,13 @@ defineExpose({ syncFromSelection });
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #6b7280;
+  color: var(--xc-text-muted);
   font-size: 12px;
   cursor: pointer;
 }
 
-.panel-tabs button:hover { color: #1677ff; }
-.panel-tabs button.active { color: #1677ff; border-bottom-color: #1677ff; font-weight: 600; }
+.panel-tabs button:hover { color: var(--xc-primary); }
+.panel-tabs button.active { color: var(--xc-primary); border-bottom-color: var(--xc-primary); font-weight: 600; }
 
 .panel-scroll {
   flex: 1;
@@ -523,7 +523,7 @@ defineExpose({ syncFromSelection });
 
 .panel-section {
   padding: 12px;
-  border-bottom: 1px solid #f2f3f5;
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f1f3);
 }
 
 .panel-section-title {
@@ -531,27 +531,27 @@ defineExpose({ syncFromSelection });
   align-items: baseline;
   gap: 6px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--xc-text-main);
   margin-bottom: 10px;
   padding-left: 8px;
-  border-left: 3px solid #1677ff;
+  border-left: 3px solid var(--xc-primary);
   line-height: 1.4;
 }
 
 .panel-hint {
   font-weight: 400;
-  color: #86909c;
+  color: var(--xc-text-muted);
   font-size: 11px;
 }
 
 .selection-info {
-  color: #4e5969;
-  background: #f7f8fa;
+  color: var(--xc-text-sub);
+  background: var(--ant-color-fill-quaternary, #f7f8fa);
   padding: 10px 12px;
 }
 
 .selection-info b {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .panel-empty {
@@ -560,7 +560,7 @@ defineExpose({ syncFromSelection });
   align-items: center;
   text-align: center;
   padding: 26px 20px 28px;
-  color: #86909c;
+  color: var(--xc-text-muted);
 }
 
 .empty-icon {
@@ -570,26 +570,26 @@ defineExpose({ syncFromSelection });
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: #f0f5ff;
-  color: #1677ff;
+  background: var(--xc-primary-bg);
+  color: var(--xc-primary);
   font-size: 20px;
   margin-bottom: 12px;
 }
 
-.empty-title { font-size: 13px; font-weight: 600; color: #4e5969; margin-bottom: 6px; }
+.empty-title { font-size: 13px; font-weight: 600; color: var(--xc-text-sub); margin-bottom: 6px; }
 .empty-desc { font-size: 11px; line-height: 1.6; margin-bottom: 14px; }
 
 .tip-list {
   list-style: none;
   padding: 0;
   margin: 0;
-  color: #6b7280;
+  color: var(--xc-text-muted);
   font-size: 11px;
   line-height: 1.8;
 }
 
 .tip-list li { padding-left: 12px; position: relative; }
-.tip-list li::before { content: '·'; position: absolute; left: 2px; color: #1677ff; font-weight: 700; }
+.tip-list li::before { content: '·'; position: absolute; left: 2px; color: var(--xc-primary); font-weight: 700; }
 
 .field-row {
   display: flex;
@@ -602,7 +602,7 @@ defineExpose({ syncFromSelection });
 .field-row > label {
   width: 74px;
   flex-shrink: 0;
-  color: #4e5969;
+  color: var(--xc-text-sub);
 }
 
 .field-col {
@@ -625,7 +625,7 @@ defineExpose({ syncFromSelection });
   width: 46px;
   height: 24px;
   padding: 0;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--xc-border);
   border-radius: 4px;
   background: none;
   cursor: pointer;
@@ -655,7 +655,7 @@ defineExpose({ syncFromSelection });
 }
 
 .theme-chip.active {
-  outline: 2px solid #1677ff;
+  outline: 2px solid var(--xc-primary);
   outline-offset: 1px;
 }
 
@@ -677,11 +677,11 @@ defineExpose({ syncFromSelection });
   justify-content: space-between;
   gap: 8px;
   padding: 3px 0;
-  color: #4e5969;
+  color: var(--xc-text-sub);
 }
 
 .shortcut-list b {
-  color: #1d2129;
+  color: var(--xc-text-main);
   font-weight: 500;
   text-align: right;
 }

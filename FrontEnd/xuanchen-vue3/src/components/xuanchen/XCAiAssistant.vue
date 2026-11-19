@@ -377,7 +377,7 @@ async function scrollBottom() {
   flex: 1;
   overflow-y: auto;
   padding: 16px;
-  background: #f5f7fa;
+  background: var(--ant-color-bg-layout, #f5f7fa);
 }
 
 .xc-ai-empty {
@@ -420,8 +420,8 @@ async function scrollBottom() {
 }
 
 .xc-ai-bubble.assistant {
-  background: #fff;
-  border: 1px solid #e8eaee;
+  background: var(--xc-bg-container, #fff);
+  border: 1px solid var(--xc-border, #e8eaee);
 }
 
 .xc-ai-thinking {
@@ -448,7 +448,7 @@ async function scrollBottom() {
 .xc-ai-refs {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px dashed #e8eaee;
+  border-top: 1px dashed var(--xc-border, #e8eaee);
 }
 
 .xc-ai-refs-title {
@@ -512,8 +512,8 @@ async function scrollBottom() {
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border-top: 1px solid #e8eaee;
-  background: #fff;
+  border-top: 1px solid var(--xc-border, #e8eaee);
+  background: var(--xc-bg-container, #fff);
 }
 
 /* 模型 / 知识库选择条 */
@@ -549,7 +549,7 @@ async function scrollBottom() {
 }
 
 .xc-ai-md :deep(pre) {
-  background: #f0f2f5;
+  background: var(--ant-color-fill-quaternary, #f0f2f5);
   padding: 10px;
   border-radius: 6px;
   overflow-x: auto;
@@ -557,7 +557,7 @@ async function scrollBottom() {
 }
 
 .xc-ai-md :deep(code) {
-  background: #f0f2f5;
+  background: var(--ant-color-fill-quaternary, #f0f2f5);
   padding: 1px 5px;
   border-radius: 4px;
   font-size: 13px;

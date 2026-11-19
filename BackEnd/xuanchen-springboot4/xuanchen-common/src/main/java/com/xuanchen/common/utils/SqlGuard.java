@@ -31,7 +31,7 @@ public final class SqlGuard {
 
     /** 允许的 JDBC 连接串协议前缀（与 sys_datasource 支持的数据源类型对齐） */
     private static final Pattern JDBC_URL_PATTERN =
-            Pattern.compile("^(jdbc:(mysql|mariadb|postgresql|oracle|sqlserver|dm|kingbase|h2)://|jdbc:oracle:thin:@|jdbc:dm://|jdbc:kingbase8://|jdbc:sqlserver://).*",
+            Pattern.compile("^(jdbc:(mysql|mariadb|postgresql|oracle|sqlserver|dm|kingbase|h2)://|jdbc:oracle:thin:@|jdbc:dm://|jdbc:kingbase8://|jdbc:sqlserver://|jdbc:h2:(mem|file|tcp):).*",
                     Pattern.CASE_INSENSITIVE);
 
     /** 行注释 / 块注释剥离 */
@@ -64,6 +64,15 @@ public final class SqlGuard {
     /** LIMIT 100 或 LIMIT 10,100（MySQL 分页写法） */
     private static final Pattern LIMIT_CLAUSE =
             Pattern.compile("\\blimit\\s+(\\d+)\\s*(?:,\\s*(\\d+)\\s*)?", Pattern.CASE_INSENSITIVE);
+
+    /** SQL Server 末尾 LIMIT 子句（改写为 OFFSET/FETCH，其前必须有 ORDER BY） */
+    private static final Pattern SQLSERVER_LIMIT_TAIL =
+            Pattern.compile("(?is)^(.*?)\\s+limit\\s+(\\d+)\\s*(?:,\\s*(\\d+)\\s*)?$");
+    private static final Pattern SQLSERVER_ORDER_BY = Pattern.compile("(?i)\\border\\s+by\\b");
+
+    /** Oracle 末尾 LIMIT 子句（12c 改 FETCH FIRST / OFFSET FETCH；11g 由 MP 拦截器 ROWNUM 包裹） */
+    private static final Pattern ORACLE_LIMIT_TAIL =
+            Pattern.compile("(?is)^(.*?)\\s+limit\\s+(\\d+)\\s*(?:,\\s*(\\d+)\\s*)?$");
 
     /** MySQL 专有写法：切到 PG / 达梦后必须改写，不能隐式翻译 */
     private static final Pattern MYSQL_ONLY_SYNTAX = Pattern.compile(
@@ -115,16 +124,24 @@ public final class SqlGuard {
      *   <li>{@code LIMIT offset,n}（MySQL）改写为 {@code LIMIT n OFFSET offset}（PG / 达梦兼容模式）；</li>
      *   <li>出现 MySQL 专有函数或反引号时直接给出改写提示，不做隐式翻译（语义差异太大）。</li>
      * </ul>
-     * 主库为 MySQL / MariaDB 时原样返回，保持既有行为。
+     * 主库为 MySQL / MariaDB 时原样返回，保持既有行为；H2 的 profile 固定以 MODE=MySQL 启动，
+     * 其 SQL 能力与 MySQL 对齐（DATE_FORMAT / GROUP_CONCAT / LIMIT 均可用），同样原样返回。
      */
     public static String adaptToVendor(String sql, DbVendor vendor) {
-        if (sql == null || vendor == null || vendor.mysqlLike()) {
+        if (sql == null || vendor == null || vendor.mysqlLike() || vendor == DbVendor.H2) {
             return sql;
         }
         if (MYSQL_ONLY_SYNTAX.matcher(sql).find()) {
             throw new BusinessException(400, "该 SQL 含 MySQL 专有写法，目标数据库 " + vendor.key()
                     + " 不支持；请改用 COALESCE / CASE WHEN / TO_CHAR / STRING_AGG / 标准分页后再试！");
         }
+        if (vendor == DbVendor.SQLSERVER) {
+            return adaptLimitToSqlServer(sql);
+        }
+        if (vendor == DbVendor.ORACLE) {
+            return adaptLimitToOracle(sql);
+        }
+        // Kingbase / PG / DM：LIMIT n OFFSET o 原生支持，走通用归一化
         Matcher matcher = LIMIT_CLAUSE.matcher(sql);
         StringBuffer sb = new StringBuffer();
         while (matcher.find()) {
@@ -136,6 +153,62 @@ public final class SqlGuard {
             matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
         }
         matcher.appendTail(sb);
+        return sb.toString();
+    }
+
+    /**
+     * SQL Server 不支持 LIMIT：把末尾 LIMIT n / LIMIT offset,n 改写为
+     * OFFSET offset ROWS FETCH NEXT size ROWS ONLY；没有 ORDER BY 时补中性排序。
+     * 子查询里的 LIMIT 无法安全改写（OFFSET/FETCH 不能用于子查询），直接给出提示。
+     */
+    private static String adaptLimitToSqlServer(String sql) {
+        Matcher tail = SQLSERVER_LIMIT_TAIL.matcher(sql);
+        if (!tail.find()) {
+            if (LIMIT_CLAUSE.matcher(sql).find()) {
+                throw new BusinessException(400, "SQL Server 不支持 LIMIT；仅末尾 LIMIT 可自动改写为 "
+                        + "OFFSET/FETCH，子查询中的 LIMIT 请手工改写为 TOP 或 OFFSET/FETCH");
+            }
+            return sql;
+        }
+        String head = tail.group(1).stripTrailing();
+        String first = tail.group(2);
+        String second = tail.group(3);
+        String offset = second == null ? "0" : first;
+        String size = second == null ? first : second;
+        StringBuilder sb = new StringBuilder(head);
+        if (!SQLSERVER_ORDER_BY.matcher(head).find()) {
+            sb.append(" ORDER BY (SELECT NULL)");
+        }
+        sb.append(" OFFSET ").append(offset).append(" ROWS FETCH NEXT ").append(size).append(" ROWS ONLY");
+        sb.append(sql.substring(tail.end()));
+        return sb.toString();
+    }
+
+    /**
+     * Oracle 不支持 LIMIT：末尾 LIMIT n 改写为 FETCH FIRST n ROWS ONLY，
+     * LIMIT o,n 改写为 OFFSET o ROWS FETCH NEXT n ROWS ONLY（Oracle 12c+；11g 不支持 OFFSET/FETCH，
+     * 数据集场景请改用标准分页或去掉 LIMIT，由 JDBC setMaxRows 控制上限）。
+     * 子查询里的 LIMIT 无法安全改写，直接给出提示。
+     */
+    private static String adaptLimitToOracle(String sql) {
+        Matcher tail = ORACLE_LIMIT_TAIL.matcher(sql);
+        if (!tail.find()) {
+            if (LIMIT_CLAUSE.matcher(sql).find()) {
+                throw new BusinessException(400, "Oracle 不支持 LIMIT；仅末尾 LIMIT 可自动改写为 "
+                        + "FETCH FIRST / OFFSET FETCH（12c+），子查询中的 LIMIT 请手工改写；11g 请改用标准分页");
+            }
+            return sql;
+        }
+        String head = tail.group(1).stripTrailing();
+        String first = tail.group(2);
+        String second = tail.group(3);
+        StringBuilder sb = new StringBuilder(head);
+        if (second == null) {
+            sb.append(" FETCH FIRST ").append(first).append(" ROWS ONLY");
+        } else {
+            sb.append(" OFFSET ").append(first).append(" ROWS FETCH NEXT ").append(second).append(" ROWS ONLY");
+        }
+        sb.append(sql.substring(tail.end()));
         return sb.toString();
     }
 
@@ -176,7 +249,8 @@ public final class SqlGuard {
 
     /**
      * 校验 dsType 与 JDBC 连接串协议是否一致（避免出现「选 mysql 却连 postgresql」）。
-     * mariadb 按 mysql 处理，postgres/pg 归一到 postgresql，kingbase8 归一到 kingbase。
+     * mariadb 按 mysql 处理，postgres/pg 归一到 postgresql，kingbase8 归一到 kingbase，
+     * h2 覆盖 mem/file/tcp 三种连接串形式。
      */
     public static void validateTypeMatchesUrl(String dsType, String jdbcUrl) {
         if (jdbcUrl == null || jdbcUrl.isBlank()) {
@@ -212,7 +286,7 @@ public final class SqlGuard {
         if (lower.startsWith("jdbc:sqlserver://")) return "sqlserver";
         if (lower.startsWith("jdbc:dm://")) return "dm";
         if (lower.startsWith("jdbc:kingbase8://") || lower.startsWith("jdbc:kingbase://")) return "kingbase";
-        if (lower.startsWith("jdbc:h2://")) return "h2";
+        if (lower.startsWith("jdbc:h2:")) return "h2";
         return null;
     }
 

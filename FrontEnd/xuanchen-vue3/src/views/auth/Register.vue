@@ -1,4 +1,5 @@
 <template>
+  <!-- 水墨主题由 App.vue 根 Provider 按认证路由统一提供（AUTH_THEME），本页不再嵌套 ConfigProvider -->
   <div class="loginContainer">
     <div class="registerBox">
       <a-typography-title :level="3" class="registerTitle">账号注册</a-typography-title>
@@ -152,7 +153,7 @@ const goLogin = () => {
   align-items: center;
   justify-content: center;
   height: 100vh;
-  background-image: url("@/assets/images/bg.png");
+  background-image: url("@/assets/images/bg.webp");
   background-size: 100% 100%;
   background-repeat: no-repeat;
   background-position: center;
@@ -173,5 +174,20 @@ const goLogin = () => {
   text-align: center;
   font-size: 14px;
   color: #666;
+}
+
+/* 裸 <a> 吃不到 colorLink token，显式取认证页强调色，与登录页一致 */
+.loginEntry a {
+  color: var(--xc-auth-accent);
+  transition: color 0.2s;
+}
+
+.loginEntry a:hover {
+  color: var(--xc-auth-accent-hover);
+  text-decoration: underline;
+}
+
+.loginEntry a:active {
+  color: var(--xc-auth-accent-active);
 }
 </style>

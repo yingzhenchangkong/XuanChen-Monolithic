@@ -18,7 +18,7 @@ public interface IAuthServiceCommon {
     String encryptPassword(String rawPassword);
 
     /**
-     * 校验指定用户的明文口令是否正确（双栈：BCrypt 与历史 SHA-512+盐）
+     * 校验指定用户的明文口令是否正确（BCrypt，常量时间比较）
      *
      * @param userName    用户名
      * @param rawPassword 明文口令

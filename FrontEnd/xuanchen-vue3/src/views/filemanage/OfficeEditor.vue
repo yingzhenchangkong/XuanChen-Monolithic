@@ -34,6 +34,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons-vue';
 import { getOfficeConfigApi } from './filemanage.api';
+import { useSettingsStore } from '@/stores';
 
 /** ONLYOFFICE DocsAPI 最小类型声明（api.js 运行时挂 window.DocsAPI） */
 interface DocsApiEditor {
@@ -96,7 +97,8 @@ async function boot() {
   booting.value = true;
   loadError.value = '';
   try {
-    const res = await getOfficeConfigApi(currentFileId);
+    // 把当前 UI 主题带给后端，ONLYOFFICE 编辑器界面随系统主题切换（墨夜 → theme-dark）
+    const res = await getOfficeConfigApi(currentFileId, 'edit', useSettingsStore().themeKey);
     if (res.code !== 200 || !res.data) {
       message.error(res.msg || '获取编辑配置失败');
       loadError.value = res.msg || '获取编辑配置失败';

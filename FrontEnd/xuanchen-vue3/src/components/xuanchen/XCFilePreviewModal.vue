@@ -1,5 +1,5 @@
 <template>
-  <!-- 原文件预览弹窗：图片 / PDF / 文本 / Markdown / CAD / Office（原格式），带水印罩层 -->
+  <!-- 原文件预览弹窗：图片 / PDF / 文本 / Markdown / CAD / Office（原格式）/ 视频 / 音频，带水印罩层 -->
   <XCModal v-model:open="visible" :title="fileName" :width="960" hide-footer destroy-on-close
     default-fullscreen wrap-class-name="xc-fp-modal">
     <div class="preview-body">
@@ -36,6 +36,9 @@
         </div>
         <XCCadViewer v-else-if="previewKind === 'cad'" :url="previewSrc" class="preview-cad" />
         <XCOfficeViewer v-else-if="previewKind === 'office'" :file-id="fileId" class="preview-office" />
+        <XCVideoPlayer v-else-if="previewKind === 'video'" :src="previewSrc" class="preview-video" />
+        <audio v-else-if="previewKind === 'audio'" :src="previewSrc" class="preview-audio" controls
+          controlslist="nodownload" preload="metadata"></audio>
         <iframe v-else :src="previewSrc" class="preview-frame"></iframe>
         <XCWatermark :text="watermarkText" />
       </template>
@@ -48,7 +51,7 @@
  * 文件原格式预览弹窗（共享组件）。
  * <p>预览逻辑提取自 views/filemanage/my/MyFileList.vue（行为保持一致）：
  * 图片/预签名内联（PDF）、服务端解码文本（可切编码）、Markdown 渲染、CAD 前端解析、
- * Office 原格式（ONLYOFFICE DS 只读），并叠加用户水印。</p>
+ * Office 原格式（ONLYOFFICE DS 只读）、视频/音频（浏览器原生播放），并叠加用户水印。</p>
  * <p>取数函数可注入：默认走文件中心 /fileinfo/url 与 /fileinfo/text；
  * 知识库等共享预览场景传入业务侧端点（如 /ai/kb/doc/viewUrl、/ai/kb/doc/text）。</p>
  */
@@ -58,8 +61,9 @@ import XCModal from './XCModal.vue';
 import XCWatermark from './XCWatermark.vue';
 import XCCadViewer from './XCCadViewer.vue';
 import XCOfficeViewer from './XCOfficeViewer.vue';
+import XCVideoPlayer from './XCVideoPlayer.vue';
 import { getFileTextApi, getFileUrlApi } from '@/views/filemanage/filemanage.api';
-import { isImageExt, isOfficeExt, isTextExt } from '@/views/filemanage/filemanage.data';
+import { isAudioExt, isImageExt, isOfficeExt, isTextExt, isVideoExt } from '@/views/filemanage/filemanage.data';
 import { useAuthStore } from '@/stores';
 
 /** 取文本内容返回结构（对应后端 fileinfo/text 与 ai/kb/doc/text） */
@@ -89,7 +93,7 @@ const visible = open;
 
 const previewLoading = ref(false);
 const previewSrc = ref('');
-const previewKind = ref<'image' | 'frame' | 'text' | 'markdown' | 'cad' | 'office'>('frame');
+const previewKind = ref<'image' | 'frame' | 'text' | 'markdown' | 'cad' | 'office' | 'video' | 'audio'>('frame');
 
 /** 文本预览：内容由后端解码后返回，编码可手动切换（自动识别失败时兜底） */
 const previewText = ref('');
@@ -225,7 +229,9 @@ const load = async () => {
   const cad = CAD_EXTS.includes(ext);
   const text = isTextExt(ext);
   const image = isImageExt(ext) || SVG_EXTS.includes(ext);
-  if (!office && !cad && !text && !image && ext !== 'pdf') {
+  const video = isVideoExt(ext);
+  const audio = isAudioExt(ext);
+  if (!office && !cad && !text && !image && !video && !audio && ext !== 'pdf') {
     message.info('该类型不支持在线预览，请下载后查看');
     visible.value = false;
     return;
@@ -277,6 +283,24 @@ const load = async () => {
     previewLoading.value = false;
     return;
   }
+  if (video || audio) {
+    //媒体文件：浏览器原生 video/audio 播放，只需一个带有效期的 inline 预签名地址
+    previewKind.value = video ? 'video' : 'audio';
+    try {
+      const res = await fetcher(props.fileId, true);
+      if (res.code === 200 && res.data) {
+        previewSrc.value = res.data;
+      } else {
+        visible.value = false;
+        message.error(res.msg || '获取预览地址失败');
+      }
+    } catch {
+      visible.value = false;
+    } finally {
+      previewLoading.value = false;
+    }
+    return;
+  }
   previewKind.value = image ? 'image' : 'frame';
   try {
     const res = await fetcher(props.fileId, true);
@@ -300,13 +324,17 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
 </script>
 
 <style scoped>
+/* 🔴 颜色一律走 --xc-* / --ant-* 桥接变量（App.vue 按主题写入 :root）：
+   此前硬编码浅色系，暗色主题下预览区残留大片白底。唯一豁免是代码高亮块的"纸面"底色
+   （见 pre.hljs 注释）。 */
 .preview-body {
   position: relative;
   height: 70vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f5f5;
+  background: var(--ant-color-bg-layout);
+  overflow: hidden;
 }
 
 .preview-spin {
@@ -323,6 +351,17 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
   width: 100%;
   height: 100%;
   border: none;
+}
+
+/* 视频播放器：占满预览区，内部自适应缩放无滚动条 */
+.preview-video {
+  width: 100%;
+  height: 100%;
+}
+
+/* 音频：固定宽度居中（原生控件只有一条控制栏） */
+.preview-audio {
+  width: min(560px, 90%);
 }
 
 .preview-office {
@@ -342,7 +381,7 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background: #fff;
+  background: var(--xc-bg-container);
 }
 
 .preview-text-bar {
@@ -350,11 +389,11 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--xc-border);
 }
 
 .preview-text-label {
-  color: #666;
+  color: var(--xc-text-sub);
   font-size: 13px;
 }
 
@@ -366,7 +405,7 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
 }
 
 .preview-text-meta {
-  color: #999;
+  color: var(--xc-text-muted);
   font-size: 12px;
 }
 
@@ -376,7 +415,7 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
   margin: 0;
   padding: 12px 16px;
   overflow: auto;
-  color: #333;
+  color: var(--xc-text-main);
   font-family: Consolas, Monaco, 'Courier New', monospace;
   font-size: 13px;
   line-height: 1.6;
@@ -391,7 +430,7 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
   min-height: 0;
   padding: 16px 28px 32px;
   overflow: auto;
-  color: #333;
+  color: var(--xc-text-main);
   font-size: 14px;
   line-height: 1.75;
   word-break: break-word;
@@ -409,13 +448,13 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
 .preview-markdown :deep(h1) {
   font-size: 1.7em;
   padding-bottom: 0.3em;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--xc-border);
 }
 
 .preview-markdown :deep(h2) {
   font-size: 1.4em;
   padding-bottom: 0.3em;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--xc-border);
 }
 
 .preview-markdown :deep(h3) {
@@ -427,7 +466,7 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
 }
 
 .preview-markdown :deep(a) {
-  color: #1677ff;
+  color: var(--xc-primary);
   text-decoration: none;
 }
 
@@ -444,15 +483,18 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
 .preview-markdown :deep(blockquote) {
   margin: 0.8em 0;
   padding: 4px 16px;
-  color: #666;
-  border-left: 4px solid #d9d9d9;
-  background: #fafafa;
+  color: var(--xc-text-sub);
+  border-left: 4px solid var(--xc-border);
+  background: var(--ant-color-fill-quaternary);
 }
 
+/* 代码块"纸面"豁免：highlight.js 用的是 github 亮色语法配色（token 色固定），
+   底色若随主题变暗，语法色会糊进背景。故代码块保持亮色纸面、深色文字，明暗主题都可靠可读。 */
 .preview-markdown :deep(code) {
   padding: 2px 5px;
   border-radius: 4px;
   background: #f2f2f3;
+  color: #24292f;
   font-family: Consolas, Monaco, 'Courier New', monospace;
   font-size: 0.9em;
 }
@@ -484,10 +526,10 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
 .preview-markdown :deep(th),
 .preview-markdown :deep(td) {
   padding: 6px 14px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--xc-border);
 }
 
 .preview-markdown :deep(th) {
-  background: #fafafa;
+  background: var(--ant-color-fill-quaternary);
 }
 </style>

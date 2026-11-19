@@ -52,6 +52,6 @@ const openScreen = () => {
 }
 
 .screen-entry:hover .icon {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 </style>

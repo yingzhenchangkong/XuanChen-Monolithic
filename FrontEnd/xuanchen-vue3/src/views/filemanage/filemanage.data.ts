@@ -10,7 +10,10 @@ export const formatFileSize = (size?: number): string => {
 };
 
 /** 可内联预览的扩展名（与后端 FileInfoController#isInline 保持一致） */
-export const INLINE_EXTS = ['jpg', 'png', 'gif', 'webp', 'bmp', 'pdf', 'txt', 'md', 'csv', 'json'];
+export const INLINE_EXTS = [
+  'jpg', 'png', 'gif', 'webp', 'bmp', 'pdf', 'txt', 'md', 'csv', 'json',
+  'mp4', 'mov', 'webm', 'ogg', 'mp3', 'wav', 'flac', 'm4a',
+];
 
 export const isInlineExt = (ext?: string): boolean => !!ext && INLINE_EXTS.includes(ext);
 
@@ -23,6 +26,20 @@ export const isOfficeExt = (ext?: string): boolean => !!ext && OFFICE_EXTS.inclu
 export const IMAGE_EXTS = ['jpg', 'png', 'gif', 'webp', 'bmp'];
 
 export const isImageExt = (ext?: string): boolean => !!ext && IMAGE_EXTS.includes(ext);
+
+/**
+ * 视频扩展名：预览弹窗用 video 渲染（取 inline 预签名地址）。
+ * 仅收录浏览器原生可播的容器格式；wmv/avi/rmvb 等浏览器不认的格式不进白名单，提示下载。
+ * 与后端 FileMagicUtil#GENERAL_ALLOW 及 FileManageController 媒体 Content-Type 保持一致。
+ */
+export const VIDEO_EXTS = ['mp4', 'mov', 'webm', 'ogg'];
+
+export const isVideoExt = (ext?: string): boolean => !!ext && VIDEO_EXTS.includes(ext);
+
+/** 音频扩展名：预览弹窗用 audio 渲染（mp3/wav/flac/m4a/ogg 浏览器原生可播） */
+export const AUDIO_EXTS = ['mp3', 'wav', 'flac', 'm4a'];
+
+export const isAudioExt = (ext?: string): boolean => !!ext && AUDIO_EXTS.includes(ext);
 
 /**
  * 文本扩展名：走 /fileinfo/text 取解码后的内容、用 pre 渲染。

@@ -4,9 +4,13 @@ spring:
   profiles:
     # 默认本地开发；生产部署通过环境变量 SPRING_PROFILES_ACTIVE=prod 切换。
     # common=公共配置；ai=xuanchen-ai 模块自带配置（application-ai.yml，配置归属跟随模块）
-    # db-* = 主库方言配置（application-db-{mysql,pg,dm}.yml，配置归属跟随 common）。
-    # 默认 db-mysql；切库只改 XC_DB_PROFILE=pg|dm，并同时设置
-    #   SPRING_DATASOURCE_URL / USERNAME / PASSWORD（达梦交付包还需 -Pdb-dm 打驱动）。
+    # db-* = 主库方言配置（application-db-{mysql,mariadb,pg,dm,sqlserver,oracle,kingbase,h2}.yml，归属跟随 common）。
+    # 默认 db-mysql；切库只改 XC_DB_PROFILE=mysql|mariadb|pg|dm|sqlserver|oracle|kingbase|h2，并同时设置
+    #   SPRING_DATASOURCE_URL / USERNAME / PASSWORD；
+    #   Oracle 兼容版本由 XC_DB_ORACLE_MODE=11g|12c 切换，Kingbase 由 XC_DB_KINGBASE_MODE=oracle|pg 切换；
+    #   H2 连接串必须带 MODE=MySQL（本地/测试库，非生产主库）；
+    #   达梦/金仓需 -Pdb-dm / -Pdb-kingbase 打驱动；MariaDB/H2 用 -Pdb-mariadb / -Pdb-h2；
+    #   SQL Server/Oracle/MariaDB/H2 驱动由 Boot BOM 管理。
     # 🔴 不要再往 SPRING_PROFILES_ACTIVE 里追加 db-*，否则会与 include 里的
     #    db-${XC_DB_PROFILE} 同时激活两份方言配置，优先级由顺序决定、行为不确定。
     active: ${SPRING_PROFILES_ACTIVE:dev}
@@ -52,6 +56,8 @@ xuanchen:
   fileinfo:
     #文件中心通用上传大小上限——独立于头像的 xuanchen.upload.max-size
     max-size: ${XUANCHEN_FILEINFO_MAX_SIZE:50MB}
+    #媒体类（视频/音频：mp4/mov/webm/ogg/mp3/wav/flac/m4a）单文件上限，走分片上传
+    media-max-size: ${XUANCHEN_FILEINFO_MEDIA_MAX_SIZE:1GB}
     #回收站保留天数：超期由每日定时任务（fileinfo.clean-cron）彻底删除并清理存储对象
     recycle-keep-days: ${XUANCHEN_RECYCLE_KEEP_DAYS:30}
     #清理任务执行时间（cron）

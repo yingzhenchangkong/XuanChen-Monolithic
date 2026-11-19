@@ -33,8 +33,8 @@ export interface SysJob {
   updateTime?: string;
 }
 
-/** 统一调度执行日志（对应后端 SysJobLog） */
-export interface SysJobLog {
+/** 统一调度执行日志（对应后端 LogJob） */
+export interface LogJob {
   id: string;
   jobId?: string;
   jobCode: string;

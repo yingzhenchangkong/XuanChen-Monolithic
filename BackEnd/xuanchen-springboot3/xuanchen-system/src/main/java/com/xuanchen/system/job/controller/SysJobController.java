@@ -3,7 +3,7 @@ package com.xuanchen.system.job.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.job.entity.SysJob;
-import com.xuanchen.common.job.entity.SysJobLog;
+import com.xuanchen.common.job.entity.LogJob;
 import com.xuanchen.common.job.service.JobAdminService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.shiro.authz.annotation.RequiresRoles;
@@ -33,7 +33,7 @@ public class SysJobController {
     }
 
     @GetMapping("/log")
-    public Result<IPage<SysJobLog>> log(@RequestParam(name = "jobCode", required = false) String jobCode,
+    public Result<IPage<LogJob>> log(@RequestParam(name = "jobCode", required = false) String jobCode,
                                         @RequestParam(name = "status", required = false) Integer status,
                                         @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                                         @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {
@@ -53,6 +53,18 @@ public class SysJobController {
     @PostMapping("/resume")
     public Result<String> resume(@RequestParam("jobCode") String jobCode) {
         return jobAdminService.resume(jobCode) ? Result.success("已恢复") : Result.error("任务不存在");
+    }
+
+    /** 启用 / 停用：enabled=1 启用（按 cron 重算下次时间），0 停用 */
+    @PostMapping("/toggle")
+    public Result<String> toggle(@RequestParam("jobCode") String jobCode,
+                                 @RequestParam("enabled") Integer enabled) {
+        if (enabled == null || (enabled != 0 && enabled != 1)) {
+            return Result.error("状态值只能为 0 或 1");
+        }
+        return jobAdminService.toggle(jobCode, enabled)
+                ? Result.success(enabled == 1 ? "已启用" : "已停用")
+                : Result.error("操作失败，任务不存在");
     }
 
     @PostMapping("/log/clean")

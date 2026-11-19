@@ -37,6 +37,8 @@ export interface UserInfo {
   email?: string;
   /** 1 = 必须先修改密码（对应后端 pwdResetRequired） */
   pwdResetRequired?: number;
+  /** 界面主题偏好（classic/ink/inkDark/tech；跟随账号跨设备生效） */
+  theme?: string;
 }
 
 /** 登录 / 改密成功响应 data：会话用户信息 + 新 token */

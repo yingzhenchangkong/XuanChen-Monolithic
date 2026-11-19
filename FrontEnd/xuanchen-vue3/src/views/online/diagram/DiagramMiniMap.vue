@@ -2,11 +2,12 @@
   <div ref="rootRef" class="diagram-minimap" @mousedown="onDown" @mousemove="onMove"
     @mouseup="onUp" @mouseleave="onUp">
     <svg :width="W" :height="H" :viewBox="`0 0 ${W} ${H}`" class="mini-svg">
-      <rect :x="0" :y="0" :width="W" :height="H" fill="#fff" />
+      <!-- SVG 属性不支持 CSS 变量，底色/连线色用 style 绑定随主题切换 -->
+      <rect :x="0" :y="0" :width="W" :height="H" class="mini-bg" />
       <line v-for="(e, i) in model.edges" :key="`e${i}`" :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2"
-        stroke="#c9cdd4" :stroke-width="1" />
+        :style="{ stroke: 'var(--xc-border)' }" :stroke-width="1" />
       <rect v-for="(n, i) in model.nodes" :key="`n${i}`" :x="n.x" :y="n.y" :width="n.w" :height="n.h"
-        :rx="2" :fill="n.fill" stroke="#8a94a6" :stroke-width="0.8" />
+        :rx="2" :fill="n.fill" :style="{ stroke: 'var(--xc-border)' }" :stroke-width="0.8" />
       <rect v-if="model.view" class="mini-view" :x="model.view.x" :y="model.view.y"
         :width="model.view.w" :height="model.view.h" />
     </svg>
@@ -74,7 +75,7 @@ const model = computed<MiniModel>(() => {
       return {
         x: tx(box.x), y: ty(box.y),
         w: Math.max(2, box.width * scale), h: Math.max(2, box.height * scale),
-        fill: typeof fill === 'string' && fill !== 'transparent' ? fill : '#e8f0ff',
+        fill: typeof fill === 'string' && fill !== 'transparent' ? fill : 'var(--xc-primary-bg)',
       };
     });
     const edges: MiniEdge[] = [];
@@ -157,13 +158,18 @@ function onUp() {
   bottom: 16px;
   width: 196px;
   height: 134px;
-  border: 1px solid #e3e7ee;
+  border: 1px solid var(--xc-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--ant-color-bg-container);
   box-shadow: 0 6px 20px rgba(29, 33, 41, 0.14);
   cursor: crosshair;
   overflow: hidden;
   z-index: 6;
+}
+
+/* SVG 呈现属性读不到 CSS 变量，底色/描边必须走 style 或 CSS 类 */
+.mini-bg {
+  fill: var(--ant-color-bg-container);
 }
 
 .mini-svg {
@@ -171,8 +177,8 @@ function onUp() {
 }
 
 .mini-view {
-  fill: rgba(22, 119, 255, 0.08);
-  stroke: #1677ff;
+  fill: var(--xc-primary-bg);
+  stroke: var(--xc-primary);
   stroke-width: 1.5;
 }
 
@@ -183,10 +189,10 @@ function onUp() {
   top: 0;
   font-size: 11px;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--xc-text-muted);
   pointer-events: none;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--ant-color-bg-container);
   padding: 4px 8px;
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f1f3);
 }
 </style>

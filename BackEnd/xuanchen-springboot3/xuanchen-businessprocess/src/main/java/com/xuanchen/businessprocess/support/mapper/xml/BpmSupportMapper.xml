@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.businessprocess.support.mapper.BpmSupportMapper">
+    <!-- 按角色编码查启用账号的登录名 -->
+    <select id="listUserNamesByRoleCode" resultType="java.lang.String">
+        SELECT DISTINCT a.user_name
+        FROM sys_account a
+        JOIN sys_account_role ar ON ar.account_id = a.id
+        JOIN sys_role r ON r.id = ar.role_id
+        WHERE r.role_code = #{roleCode} AND a.del_flag = 0 AND a.status = 1
+    </select>
+
+    <!-- 按登录名集合查 映射 userName -> nickName -->
+    <select id="mapNickNames" resultType="java.util.Map">
+        SELECT user_name AS userName, nick_name AS nickName
+        FROM sys_account
+        WHERE del_flag = 0 AND user_name IN
+        <foreach collection="userNames" item="u" open="(" separator="," close=")">#{u}</foreach>
+    </select>
+
+    <!-- 启用账号下拉（userName + nickName，发起人自选审批人用，登录级） -->
+    <select id="listEnabledAccounts" resultType="java.util.Map">
+        SELECT user_name AS userName, nick_name AS nickName
+        FROM sys_account
+        WHERE del_flag = 0 AND status = 1
+        ORDER BY user_name
+    </select>
+
+    <!-- 校验账号存在且启用（转办/委托目标校验用） -->
+    <select id="countEnabledAccount" resultType="int">
+        SELECT COUNT(*) FROM sys_account
+        WHERE del_flag = 0 AND status = 1 AND user_name = #{userName}
+    </select>
+
+    <!-- 查部门负责人（md_dept.leader_user，存登录名） -->
+    <select id="findDeptLeaderUser" resultType="java.lang.String">
+        SELECT leader_user FROM md_dept
+        WHERE dept_code = #{deptCode} AND del_flag = 0
+        LIMIT 1
+    </select>
+
+    <!-- 全量启用部门（dept_code / parent_dept_code / leader_user） -->
+    <select id="listAllDepts" resultType="java.util.Map">
+        SELECT dept_code AS deptCode,
+               parent_dept_code AS parentDeptCode,
+               leader_user AS leaderUser
+        FROM md_dept
+        WHERE del_flag = 0
+    </select>
+
+    <!-- 登录账号（经绑定人员）所属部门编码集合 -->
+    <select id="listPersonDeptCodes" resultType="java.lang.String">
+        SELECT pd.dept_id
+        FROM sys_account a
+        JOIN md_person_dept pd ON pd.person_id = a.person_id
+        WHERE a.user_name = #{userName} AND a.del_flag = 0
+    </select>
+</mapper>

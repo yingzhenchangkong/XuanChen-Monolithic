@@ -234,7 +234,7 @@ defineExpose({
   font-size: 16px;
 
   &:hover {
-    color: #1677ff;
+    color: var(--xc-primary);
   }
 }
 
@@ -244,7 +244,7 @@ defineExpose({
 }
 
 .row-op-active {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 /* 取消底部横向滚动条：table-layout fixed 下输入框不会撑破列宽，

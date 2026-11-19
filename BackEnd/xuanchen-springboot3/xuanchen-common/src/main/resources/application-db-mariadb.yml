@@ -1,0 +1,20 @@
+# ============================================================
+# 主库：MariaDB（MySQL 兼容分支，复用 MySqlDbDialect）
+# 激活：XC_DB_PROFILE=mariadb（boot application.yml 的 include 自动拼成 db-mariadb）
+# 连接地址 / 账号 / 口令仍由 dev、prod profile 或环境变量提供，
+# SPRING_DATASOURCE_URL=jdbc:mariadb://host:3306/xuanchen
+# 🔴 勿再往 SPRING_PROFILES_ACTIVE 追加 db-*，否则会与 include 同时激活两份方言配置
+# ============================================================
+xuanchen:
+  db:
+    vendor: mariadb
+    strict: ${XC_DB_STRICT:false}
+    auto-detect-pagination: ${XC_DB_AUTO_DETECT_PAGINATION:true}
+
+spring:
+  datasource:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.mariadb.jdbc.Driver}
+    druid:
+      validation-query: SELECT 1
+      filters: stat,wall
+      pool-prepared-statements: true

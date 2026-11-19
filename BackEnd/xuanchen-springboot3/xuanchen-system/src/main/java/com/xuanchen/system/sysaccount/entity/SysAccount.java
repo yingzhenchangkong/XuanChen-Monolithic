@@ -3,7 +3,6 @@ package com.xuanchen.system.sysaccount.entity;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
@@ -62,11 +61,6 @@ public class SysAccount implements Serializable {
      * 账号状态（1正常，2冻结）
      */
     private Integer status;
-    /**
-     * 盐值
-     */
-    @JsonIgnore
-    private String salt;
     /**
      * 排序码
      */

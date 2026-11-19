@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.api.mapper.ApiCollectMapper">
+    <!-- 任务概览：总数/启用数/连续失败中/死信数 -->
+    <select id="taskSummary" resultType="java.util.Map">
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END), 0) AS enabledCnt,
+               COALESCE(SUM(CASE WHEN enabled = 1 AND fail_count &gt; 0 AND dead_flag = 0 THEN 1 ELSE 0 END), 0) AS failing,
+               COALESCE(SUM(CASE WHEN dead_flag = 1 THEN 1 ELSE 0 END), 0) AS dead
+        FROM api_collect
+        WHERE del_flag = 0
+    </select>
+</mapper>

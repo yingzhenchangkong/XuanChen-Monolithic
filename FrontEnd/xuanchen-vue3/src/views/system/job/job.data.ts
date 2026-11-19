@@ -100,14 +100,16 @@ export const queryFormItems = reactive([
   },
 ]);
 
-/** 任务列表列定义（scheduleDesc 为展示列，由 bodyCell 渲染） */
+/** 任务列表列定义（scheduleDesc 为展示列，由 bodyCell 渲染）
+ *  左侧 # / 任务编码 / 任务名称 连续 fixed:'left'，右侧操作列 fixed:'right'；
+ *  XCListPage 按列宽合计生成 scroll.x，横向滚动时两侧保持不动。 */
 export const columnsIndex = [
   {
-    title: '#', dataIndex: '', key: 'rowIndex', align: 'center', width: 60,
+    title: '#', dataIndex: '', key: 'rowIndex', align: 'center', width: 60, fixed: 'left' as const,
     customRender: ({ index }: { index: number }) => index + 1,
   },
-  { title: '任务编码', dataIndex: 'jobCode', align: 'left', width: 150 },
-  { title: '任务名称', dataIndex: 'jobName', align: 'left', width: 170 },
+  { title: '任务编码', dataIndex: 'jobCode', align: 'left', width: 150, fixed: 'left' as const },
+  { title: '任务名称', dataIndex: 'jobName', align: 'left', width: 170, fixed: 'left' as const },
   { title: '分组', dataIndex: 'jobGroup', align: 'center', width: 90 },
   { title: '调度周期', dataIndex: 'scheduleDesc', align: 'left', width: 180 },
   { title: '状态', dataIndex: 'enabled', align: 'center', width: 80 },
@@ -116,7 +118,7 @@ export const columnsIndex = [
   { title: '最近状态', dataIndex: 'lastStatus', align: 'center', width: 90 },
   { title: '失败次数', dataIndex: 'failCount', align: 'center', width: 90 },
   { title: '死信', dataIndex: 'deadFlag', align: 'center', width: 70 },
-  { title: '操作', dataIndex: 'operation', align: 'center', width: 230 },
+  { title: '操作', dataIndex: 'operation', align: 'center', width: 330, fixed: 'right' as const },
 ];
 
 /** 日志查询参数 */

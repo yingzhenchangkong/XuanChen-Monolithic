@@ -286,7 +286,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import {
@@ -323,12 +323,44 @@ import {
   type BaseStyleConfig,
 } from './mindmap.presets';
 import { installMindMapPlugins, toggleDynamicPlugin, type DynamicPluginKey } from './mindmap.plugins';
+import { useSettingsStore } from '@/stores';
+import { getThemeByKey } from '@/themes';
 
 // 精简入口不注册任何插件，导出/拖拽/框选/搜索/小地图等能力全部依赖这里装配
 installMindMapPlugins();
 
 const route = useRoute();
 const router = useRouter();
+const settingsStore = useSettingsStore();
+
+/**
+ * 画布底色的暗色适配（2026-11-19）：simple-mind-map 的主题配置是显式色值且随文档保存，
+ * 亮色外观预设（经典青绿 #fafafa 等）在暗色应用主题下会残留一大块浅色画布。
+ * 这里在「外观预设」与「用户基础样式」之间插入一层运行时的暗色画布底（不写入快照）：
+ * 取 :root 上桥接的 --ant-color-bg-layout 实际色值（SVG 读不到 CSS 变量，只能取字面值）；
+ * 用户在基础样式面板显式改过画布背景时以用户为准。
+ */
+const appThemeDark = computed(() => getThemeByKey(settingsStore.themeKey).dark);
+
+const resolveDarkCanvasBase = (): Record<string, unknown> => {
+  if (!appThemeDark.value) return {};
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--ant-color-bg-layout').trim();
+  return value ? { backgroundColor: value } : {};
+};
+
+/** 有效主题配置 = 外观预设 + 暗色画布适配（运行时） + 用户基础样式（持久化，优先级最高） */
+const effectiveThemeConfig = (): Record<string, unknown> =>
+  mergeStyleConfig(mergeStyleConfig(getStyleConfig(currentStyle.value), resolveDarkCanvasBase()), customBase.value);
+
+// 应用主题切换（含从亮色切回）时同步画布，不标记文档脏
+watch(
+  () => settingsStore.themeKey,
+  () => {
+    if (!mindMap) return;
+    mindMap.setThemeConfig(effectiveThemeConfig());
+    refreshBaseStyleDisplay();
+  },
+);
 
 const docId = route.params.id as string;
 const docName = ref('');
@@ -495,9 +527,9 @@ const scheduleMiniMap = () => {
   miniMapTimer = window.setTimeout(refreshMiniMap, 160);
 };
 
-/** 从「外观预设 + 用户基础样式」回显右侧基础样式表单 */
+/** 从「外观预设 + 暗色适配 + 用户基础样式」回显右侧基础样式表单 */
 const refreshBaseStyleDisplay = () => {
-  const merged = mergeStyleConfig(getStyleConfig(currentStyle.value), customBase.value);
+  const merged = effectiveThemeConfig();
   baseStyle.backgroundColor = (merged.backgroundColor as string) ?? '#fafafa';
   baseStyle.lineColor = (merged.lineColor as string) ?? '#549688';
   baseStyle.lineWidth = (merged.lineWidth as number) ?? 1;
@@ -549,7 +581,10 @@ onMounted(async () => {
   customBase.value = snapshot.base ?? {};
   refreshBaseStyleDisplay();
   const preset = getStyleConfig(snapshot.style) ?? {};
-  const themeConfig = mergeStyleConfig({ ...preset, ...(snapshot.themeConfig ?? {}) }, customBase.value);
+  const themeConfig = mergeStyleConfig(
+    mergeStyleConfig({ ...preset, ...(snapshot.themeConfig ?? {}) }, resolveDarkCanvasBase()),
+    customBase.value,
+  );
 
   mindMap = new MindMapClass({
     el: canvasRef.value,
@@ -704,7 +739,7 @@ const onNodeBoldChange = (e: Event) => {
 // ---------- 基础样式面板 ----------
 const applyBaseStyle = (prop: keyof BaseStyleConfig, value: string | number) => {
   customBase.value = { ...customBase.value, [prop]: value };
-  mindMap?.setThemeConfig(mergeStyleConfig(getStyleConfig(currentStyle.value), customBase.value));
+  mindMap?.setThemeConfig(effectiveThemeConfig());
   scheduleMiniMap();
   dirty.value = true;
 };
@@ -760,11 +795,11 @@ const applyLayout = (value: string) => {
   dirty.value = true;
 };
 
-/** 切换外观：预设差异 + 用户基础样式一起下发给库 */
+/** 切换外观：预设差异 + 暗色画布适配 + 用户基础样式一起下发给库 */
 const applyStyle = (value: string) => {
   const config = getStyleConfig(value);
   if (!mindMap || config === undefined) return;
-  mindMap.setThemeConfig(mergeStyleConfig(config, customBase.value));
+  mindMap.setThemeConfig(effectiveThemeConfig());
   refreshBaseStyleDisplay();
   dirty.value = true;
 };
@@ -1023,8 +1058,8 @@ const handleBack = () => {
   height: 28px;
   flex-shrink: 0;
   border-radius: 7px;
-  color: #1677ff;
-  background: rgba(22, 119, 255, 0.1);
+  color: var(--xc-primary);
+  background: var(--xc-primary-bg);
   font-size: 15px;
 }
 
@@ -1191,7 +1226,7 @@ const handleBack = () => {
 }
 
 .panel-head-title > svg {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .panel-subhead {
@@ -1228,8 +1263,8 @@ const handleBack = () => {
   border-radius: 4px;
   font-size: 10px;
   letter-spacing: 0.5px;
-  color: #1677ff;
-  background: rgba(22, 119, 255, 0.1);
+  color: var(--xc-primary);
+  background: var(--xc-primary-bg);
 }
 
 .section-name {
@@ -1336,7 +1371,7 @@ const handleBack = () => {
   padding: 3px 9px;
   border: 1px solid var(--ant-color-border-secondary, #eaeaea);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--ant-color-bg-container, #fff);
   font-size: 11px;
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
@@ -1419,7 +1454,7 @@ const handleBack = () => {
   justify-content: space-between;
   height: 26px;
   padding: 0 4px 0 9px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--ant-color-bg-container, #fff);
   border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
   font-size: 11px;
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));

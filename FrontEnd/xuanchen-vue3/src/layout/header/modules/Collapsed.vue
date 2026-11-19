@@ -23,6 +23,6 @@ const collapseClick = () => {
 }
 
 .trigger:hover {
-    color: #1890ff;
+    color: var(--xc-primary);
 }
 </style>

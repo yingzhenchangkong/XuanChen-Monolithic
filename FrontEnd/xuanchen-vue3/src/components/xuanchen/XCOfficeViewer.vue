@@ -21,6 +21,7 @@
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { getOfficeConfigApi } from '@/views/filemanage/filemanage.api';
+import { useSettingsStore } from '@/stores';
 
 const props = defineProps<{ fileId: string }>();
 
@@ -71,7 +72,7 @@ async function boot() {
   editorInstance?.destroyEditor();
   editorInstance = null;
   try {
-    const res = await getOfficeConfigApi(props.fileId, 'view');
+    const res = await getOfficeConfigApi(props.fileId, 'view', useSettingsStore().themeKey);
     if (res.code !== 200 || !res.data) {
       throw new Error(res.msg || '获取预览配置失败');
     }

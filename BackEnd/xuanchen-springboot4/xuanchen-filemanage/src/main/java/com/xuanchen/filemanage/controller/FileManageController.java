@@ -67,17 +67,33 @@ public class FileManageController {
     private String maxSize;
 
     /**
-     * 图片扩展名 -> Content-Type 兜底映射（部分环境 Files.probeContentType 返回 null）
+     * 扩展名 -> Content-Type 兜底映射（部分环境 Files.probeContentType 返回 null）。
+     * 图片之外补齐媒体类（视频/音频）与 pdf：本地存储静态端点内联预览需要正确的 MIME，
+     * 否则浏览器对 video/audio/pdf 按 octet-stream 处理会触发下载而不是播放/渲染。
      */
-    private static final Map<String, String> IMAGE_CONTENT_TYPES = new HashMap<>();
+    private static final Map<String, String> INLINE_CONTENT_TYPES = new HashMap<>();
 
     static {
-        IMAGE_CONTENT_TYPES.put("jpg", "image/jpeg");
-        IMAGE_CONTENT_TYPES.put("jpeg", "image/jpeg");
-        IMAGE_CONTENT_TYPES.put("png", "image/png");
-        IMAGE_CONTENT_TYPES.put("gif", "image/gif");
-        IMAGE_CONTENT_TYPES.put("webp", "image/webp");
-        IMAGE_CONTENT_TYPES.put("bmp", "image/bmp");
+        INLINE_CONTENT_TYPES.put("jpg", "image/jpeg");
+        INLINE_CONTENT_TYPES.put("jpeg", "image/jpeg");
+        INLINE_CONTENT_TYPES.put("png", "image/png");
+        INLINE_CONTENT_TYPES.put("gif", "image/gif");
+        INLINE_CONTENT_TYPES.put("webp", "image/webp");
+        INLINE_CONTENT_TYPES.put("bmp", "image/bmp");
+        INLINE_CONTENT_TYPES.put("svg", "image/svg+xml");
+        INLINE_CONTENT_TYPES.put("pdf", "application/pdf");
+        INLINE_CONTENT_TYPES.put("txt", "text/plain;charset=UTF-8");
+        INLINE_CONTENT_TYPES.put("md", "text/plain;charset=UTF-8");
+        INLINE_CONTENT_TYPES.put("csv", "text/plain;charset=UTF-8");
+        INLINE_CONTENT_TYPES.put("json", "application/json;charset=UTF-8");
+        INLINE_CONTENT_TYPES.put("mp4", "video/mp4");
+        INLINE_CONTENT_TYPES.put("mov", "video/quicktime");
+        INLINE_CONTENT_TYPES.put("webm", "video/webm");
+        INLINE_CONTENT_TYPES.put("ogg", "audio/ogg");
+        INLINE_CONTENT_TYPES.put("mp3", "audio/mpeg");
+        INLINE_CONTENT_TYPES.put("wav", "audio/wav");
+        INLINE_CONTENT_TYPES.put("flac", "audio/flac");
+        INLINE_CONTENT_TYPES.put("m4a", "audio/mp4");
     }
 
     /**
@@ -174,9 +190,9 @@ public class FileManageController {
     }
 
     /**
-     * 预览图片 / 下载文件
+     * 预览图片 / 媒体 / 下载文件
      * 安全约束：相对路径经规范化后必须仍位于上传根目录内（拒绝“..”、绝对路径、编码穿越、符号链接逃逸）；
-     * 图片以 inline 方式预览，其余文件以 attachment 下载。
+     * 图片/媒体/pdf/文本按 inline 参数内联预览（无参数时图片等白名单类型默认 inline），其余以 attachment 下载。
      *
      * @param request
      * @param response
@@ -225,8 +241,13 @@ public class FileManageController {
         } catch (IllegalArgumentException e) {
             ext = "";
         }
-        String contentType = IMAGE_CONTENT_TYPES.getOrDefault(ext, "application/octet-stream");
-        boolean inline = IMAGE_CONTENT_TYPES.containsKey(ext);
+        String contentType = INLINE_CONTENT_TYPES.getOrDefault(ext, "application/octet-stream");
+        //LocalStorageService#previewUrl 生成的地址带 inline 参数：true=内联预览（图片/媒体/pdf/文本），
+        //false=强制下载；历史链接无参数时保持旧行为（按扩展名映射内联）
+        String inlineParam = request.getParameter("inline");
+        boolean inline = inlineParam != null
+                ? Boolean.parseBoolean(inlineParam)
+                : INLINE_CONTENT_TYPES.containsKey(ext);
         String encodedName = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
 
         response.setContentType(contentType);

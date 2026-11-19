@@ -1,17 +1,21 @@
 package com.xuanchen.filemanage.service.impl;
 
 import com.xuanchen.common.utils.JsonUtils;
+import com.xuanchen.common.utils.FileSecurityUtil;
 import com.xuanchen.common.utils.RedisUtil;
 import com.xuanchen.filemanage.entity.FileInfo;
 import com.xuanchen.filemanage.service.IFileChunkService;
 import com.xuanchen.filemanage.service.IFileInfoService;
+import com.xuanchen.filemanage.util.FileMagicUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -73,6 +77,15 @@ public class FileChunkServiceImpl implements IFileChunkService {
     @Autowired
     private IFileInfoService fileInfoService;
 
+    /**
+     * 总大小上限（与 FileInfoServiceImpl 的校验保持一致）：普通文件 max-size、媒体类 media-max-size
+     */
+    @Value("${xuanchen.fileinfo.max-size:50MB}")
+    private String maxSize;
+
+    @Value("${xuanchen.fileinfo.media-max-size:1GB}")
+    private String mediaMaxSize;
+
     @Override
     public Map<String, Object> init(String fileName, long fileSize, String md5, String bizType,
                                     String folderId, int totalChunks, long chunkSize, String username) {
@@ -82,6 +95,17 @@ public class FileChunkServiceImpl implements IFileChunkService {
         }
         if (fileSize <= 0) {
             throw new IllegalArgumentException("文件大小非法！");
+        }
+        //总大小上限（媒体类 1GB / 其余 50MB），堵住分片通道绕过直传大小校验的口子
+        boolean media;
+        try {
+            media = FileMagicUtil.isMediaExt(FileSecurityUtil.extensionOf(fileName));
+        } catch (IllegalArgumentException e) {
+            media = false;
+        }
+        long maxBytes = DataSize.parse(media ? mediaMaxSize : maxSize).toBytes();
+        if (fileSize > maxBytes) {
+            throw new IllegalArgumentException("文件大小超出限制（最大 " + (media ? mediaMaxSize : maxSize) + "）！");
         }
         if (md5 == null || !MD5_PATTERN.matcher(md5).matches()) {
             throw new IllegalArgumentException("MD5 格式非法！");
@@ -181,32 +205,46 @@ public class FileChunkServiceImpl implements IFileChunkService {
                 throw new IllegalArgumentException("分片不完整（缺少第 " + i + " 片），请续传后重试！");
             }
         }
-        //2、合并
-        byte[] bytes;
-        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+        //2、流式合并到任务目录临时文件（边合并边算 MD5，避免大文件整体进内存撑爆堆）
+        Path merged = taskDir.resolve("merged.tmp");
+        long actualSize = 0;
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("MD5");
+        } catch (Exception e) {
+            throw new RuntimeException("MD5 计算失败", e);
+        }
+        try (OutputStream out = Files.newOutputStream(merged)) {
+            byte[] buf = new byte[8192];
             for (int i = 0; i < total; i++) {
-                out.write(Files.readAllBytes(taskDir.resolve(String.valueOf(i))));
+                try (InputStream in = Files.newInputStream(taskDir.resolve(String.valueOf(i)))) {
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        digest.update(buf, 0, n);
+                        actualSize += n;
+                    }
+                }
             }
-            bytes = out.toByteArray();
         } catch (Exception e) {
             throw new RuntimeException("分片合并失败", e);
         }
         long expected = ((Number) meta.get("fileSize")).longValue();
-        if (bytes.length != expected) {
+        if (actualSize != expected) {
             cleanup(uploadId, meta);
             throw new IllegalArgumentException("合并后大小与声明不一致，请重新上传！");
         }
         //3、服务端 MD5 复核（客户端 MD5 仅作秒传提示）
-        String actualMd5 = md5Hex(bytes);
+        String actualMd5 = HexFormat.of().formatHex(digest.digest());
         String clientMd5 = (String) meta.get("md5");
         if (clientMd5 != null && !clientMd5.equalsIgnoreCase(actualMd5)) {
             cleanup(uploadId, meta);
             throw new IllegalArgumentException("文件 MD5 校验不一致，上传内容可能损坏，请重新上传！");
         }
-        //4、统一落存储（白名单+魔数+配额+秒传+对象去重全套）
-        FileInfo info = fileInfoService.store(bytes, (String) meta.get("fileName"),
+        //4、统一落存储（白名单+魔数+分类别大小+配额+秒传+对象去重全套；流式不把文件读进内存）
+        FileInfo info = fileInfoService.storeFile(merged, actualMd5, (String) meta.get("fileName"),
                 (String) meta.get("bizType"), username, (String) meta.get("folderId"));
-        //5、清理临时数据
+        //5、清理临时数据（含合并临时文件）
         cleanup(uploadId, meta);
         Map<String, Object> result = new HashMap<>();
         result.put("instant", false);
@@ -318,14 +356,6 @@ public class FileChunkServiceImpl implements IFileChunkService {
         summary.put("ext", info.getExt());
         summary.put("size", info.getFileSize());
         return summary;
-    }
-
-    private static String md5Hex(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(bytes));
-        } catch (Exception e) {
-            throw new RuntimeException("MD5 计算失败", e);
-        }
     }
 
     private static void deleteRecursively(Path dir) {

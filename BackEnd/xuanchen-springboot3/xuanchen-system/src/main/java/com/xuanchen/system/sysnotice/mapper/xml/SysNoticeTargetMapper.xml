@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.system.sysnotice.mapper.SysNoticeTargetMapper">
+    <!-- 全部启用账号登录名 -->
+    <select id="listAllEnabledUserNames" resultType="java.lang.String">
+        SELECT user_name FROM sys_account WHERE del_flag = 0 AND status = 1 ORDER BY user_name
+    </select>
+
+    <!-- 按部门编码（含下级部门）查启用账号登录名 -->
+    <select id="listUserNamesByDeptCodes" resultType="java.lang.String">
+        SELECT DISTINCT a.user_name
+        FROM sys_account a
+        JOIN md_person_dept pd ON pd.person_id = a.person_id
+        WHERE a.del_flag = 0 AND a.status = 1 AND (
+        <foreach collection="codes" item="c" separator=" OR ">
+            pd.dept_id LIKE CONCAT(#{c}, '%')
+        </foreach>
+        )
+    </select>
+
+    <!-- 按角色ID查启用账号登录名 -->
+    <select id="listUserNamesByRoleIds" resultType="java.lang.String">
+        SELECT DISTINCT a.user_name
+        FROM sys_account a
+        JOIN sys_account_role ar ON ar.account_id = a.id
+        JOIN sys_role r ON r.id = ar.role_id
+        WHERE a.del_flag = 0 AND a.status = 1 AND r.del_flag = 0 AND r.status = 1
+        AND r.id IN
+        <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+
+    <!-- 按登录名集合回查有效账号，过滤前端伪造/已失效的用户名 -->
+    <select id="listEnabledUserNames" resultType="java.lang.String">
+        SELECT user_name FROM sys_account
+        WHERE del_flag = 0 AND status = 1
+        AND user_name IN
+        <foreach collection="names" item="n" open="(" separator="," close=")">#{n}</foreach>
+    </select>
+
+    <!-- 部门编码 -> 部门名称 -->
+    <select id="mapDeptNames" resultType="java.util.Map">
+        SELECT dept_code AS k, dept_name AS v FROM md_dept WHERE del_flag = 0
+        AND dept_code IN
+        <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </select>
+
+    <!-- 角色ID -> 角色名称 -->
+    <select id="mapRoleNames" resultType="java.util.Map">
+        SELECT id AS k, role_name AS v FROM sys_role WHERE del_flag = 0
+        AND id IN
+        <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+
+    <!-- 登录名 -> 昵称 -->
+    <select id="mapUserNames" resultType="java.util.Map">
+        SELECT user_name AS k, COALESCE(NULLIF(nick_name, ''), user_name) AS v FROM sys_account
+        WHERE user_name IN
+        <foreach collection="names" item="n" open="(" separator="," close=")">#{n}</foreach>
+    </select>
+
+    <!-- 某条通知的范围显示名（用于列表 / 详情展示） -->
+    <select id="listTargetNames" resultType="java.lang.String">
+        SELECT target_name FROM sys_notice_target
+        WHERE notice_id = #{noticeId} AND target_name IS NOT NULL
+        ORDER BY target_type, id
+    </select>
+</mapper>

@@ -204,7 +204,7 @@ export default defineComponent({
   margin-bottom: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--xc-text-main, rgba(0, 0, 0, 0.88));
 }
 
 /* 风格单选 + 搜索同一行：单选按官网样式做成连体描边按钮组，搜索占满剩余宽度 */
@@ -228,8 +228,8 @@ export default defineComponent({
   margin: 0;
   padding: 0 10px;
   font-size: 12px;
-  background: #fff;
-  border: 1px solid #d9d9d9;
+  background: var(--xc-bg-container, #fff);
+  border: 1px solid var(--xc-border, #d9d9d9);
 }
 
 .style-radio :deep(.ant-radio-wrapper:first-child) {
@@ -286,7 +286,7 @@ export default defineComponent({
   flex: 0 0 100%;
   padding: 24px 0;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub, rgba(0, 0, 0, 0.45));
   text-align: center;
 }
 
@@ -303,6 +303,6 @@ export default defineComponent({
 }
 
 .icon-content:hover {
-  background: #1890ff;
+  background: var(--xc-primary);
 }
 </style>

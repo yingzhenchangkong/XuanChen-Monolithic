@@ -108,7 +108,7 @@
             </a-tooltip>
           </template>
           <template v-else-if="column.key === 'operation'">
-            <a style="color:#1677ff" @click="handleReplay(record as ApiCollectRecord)">
+            <a style="color:var(--xc-primary)" @click="handleReplay(record as ApiCollectRecord)">
               <PlayCircleOutlined /> 重放
             </a>
             <a-divider type="vertical"></a-divider>

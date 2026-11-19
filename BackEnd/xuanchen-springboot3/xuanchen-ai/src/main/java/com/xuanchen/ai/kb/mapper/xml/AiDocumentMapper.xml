@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.ai.kb.mapper.AiDocumentMapper">
+    <!-- 按知识库物理删除文档行（逻辑删实体需手写 SQL 绕过 @TableLogic） -->
+    <delete id="hardDeleteByKbId">
+        DELETE FROM ai_document WHERE kb_id = #{kbId}
+    </delete>
+</mapper>

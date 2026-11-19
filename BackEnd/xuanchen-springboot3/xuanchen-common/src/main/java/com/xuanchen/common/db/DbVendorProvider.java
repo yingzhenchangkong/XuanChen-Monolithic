@@ -27,6 +27,7 @@ public class DbVendorProvider {
 
     private final DbVendor vendor;
     private final DbDialect dialect;
+    private final String compatMode;
     private final String jdbcUrl;
     private final String driverClassName;
     private final boolean strict;
@@ -44,10 +45,14 @@ public class DbVendorProvider {
         DbVendor resolved = configured != null ? configured : (fromUrl != null ? fromUrl : DbVendor.MYSQL);
         if (!DbDialects.supports(resolved)) {
             throw new BusinessException(400, "主库数据库类型未实现运行期方言：" + resolved.key()
-                    + "（当前支持 mysql / mariadb / postgresql / dm）");
+                    + "（当前支持 mysql / mariadb / postgresql / dm / sqlserver / oracle / kingbase / h2）");
         }
         this.vendor = resolved;
-        this.dialect = DbDialects.of(resolved);
+        // 兼容模式：Oracle 11g/12c、Kingbase oracle/pg；由 application-db-{vendor}.yml 提供默认值
+        String rawMode = env.getProperty(resolved == DbVendor.ORACLE ? "xuanchen.db.oracle.mode"
+                : resolved == DbVendor.KINGBASE ? "xuanchen.db.kingbase.mode" : "", "");
+        this.compatMode = DbDialects.normalizeMode(resolved, rawMode);
+        this.dialect = DbDialects.of(resolved, compatMode);
     }
 
     @PostConstruct
@@ -56,6 +61,7 @@ public class DbVendorProvider {
         boolean mismatch = fromUrl != null && fromUrl != vendor
                 && !(fromUrl.mysqlLike() && vendor.mysqlLike());
         String message = "主库方言 vendor=" + vendor.key()
+                + (compatMode == null ? "" : ", mode=" + compatMode)
                 + ", url=" + jdbcUrl + ", driver=" + driverClassName
                 + (fromUrl == null ? ", URL 未能识别厂商" : ", URL 推断=" + fromUrl.key());
         if (mismatch) {
@@ -71,6 +77,22 @@ public class DbVendorProvider {
 
     public DbVendor vendor() {
         return vendor;
+    }
+
+    /** 兼容模式：oracle=11g/12c、kingbase=oracle/pg，其它为 null */
+    public String compatMode() {
+        return compatMode;
+    }
+
+    /**
+     * Mapper XML 分支标识：Kingbase PG 模式单独给 kingbase_pg（走 STRING_AGG），
+     * 其余厂商沿用 vendor.key()（Oracle 两模式共用 TO_CHAR/LISTAGG，落 otherwise 分支）。
+     */
+    public String databaseId() {
+        if (vendor == DbVendor.KINGBASE && "pg".equals(compatMode)) {
+            return "kingbase_pg";
+        }
+        return vendor.key();
     }
 
     public DbDialect dialect() {

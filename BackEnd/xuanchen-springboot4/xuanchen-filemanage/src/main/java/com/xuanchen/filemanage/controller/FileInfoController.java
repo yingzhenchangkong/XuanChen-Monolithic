@@ -485,8 +485,9 @@ public class FileInfoController {
     }
 
     private static boolean isInline(String ext) {
-        return ext != null && Set.of("jpg", "png", "gif", "webp", "bmp", "pdf", "txt", "md", "csv", "json")
-                .contains(ext);
+        //媒体类（mp4/mov/webm/ogg/mp3/wav/flac/m4a）同样支持浏览器内联预览
+        return ext != null && Set.of("jpg", "png", "gif", "webp", "bmp", "pdf", "txt", "md", "csv", "json",
+                "mp4", "mov", "webm", "ogg", "mp3", "wav", "flac", "m4a").contains(ext);
     }
 
     private static boolean isAdmin() {
