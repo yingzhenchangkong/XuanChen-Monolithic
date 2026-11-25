@@ -1,7 +1,6 @@
 package com.xuanchen.auth.utils;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import javax.imageio.ImageIO;
 import java.awt.*;
@@ -20,9 +19,8 @@ import java.util.List;
  * @author XuanChen
  * @date 2026-06-01
  */
+@Slf4j
 public class CaptchaUtil {
-
-    private static final Logger log = LoggerFactory.getLogger(CaptchaUtil.class);
 
     private static final int SLIDER_WIDTH = 50;
     private static final int SLIDER_HEIGHT = 50;

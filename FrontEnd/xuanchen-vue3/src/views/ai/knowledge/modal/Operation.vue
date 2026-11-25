@@ -7,6 +7,12 @@
       <a-form-item label="描述" name="kbDesc">
         <a-textarea v-model:value="formState.kbDesc" placeholder="知识库用途说明（选填）" :rows="3" :maxlength="500" />
       </a-form-item>
+      <a-form-item label="可见性" name="visibility" extra="公开：全员可见可用；私有：仅属主与协作者可见可用">
+        <a-radio-group v-model:value="formState.visibility">
+          <a-radio :value="1">公开</a-radio>
+          <a-radio :value="2">私有</a-radio>
+        </a-radio-group>
+      </a-form-item>
       <a-form-item label="分块大小" name="chunkSize" extra="每块字符数，留空使用全局默认（500）">
         <a-input-number v-model:value="formState.chunkSize" :min="100" :max="2000" :step="50" style="width: 100%" />
       </a-form-item>
@@ -35,6 +41,7 @@ const formState = reactive({
   id: '',
   kbName: '',
   kbDesc: '',
+  visibility: 1,
   chunkSize: undefined as number | undefined,
   chunkOverlap: undefined as number | undefined,
 });
@@ -44,7 +51,7 @@ const isEdit = ref(false);
 const add = () => {
   isEdit.value = false;
   operationTitle.value = '新增知识库';
-  Object.assign(formState, { id: '', kbName: '', kbDesc: '', chunkSize: undefined, chunkOverlap: undefined });
+  Object.assign(formState, { id: '', kbName: '', kbDesc: '', visibility: 1, chunkSize: undefined, chunkOverlap: undefined });
   visible.value = true;
 };
 
@@ -55,6 +62,7 @@ const edit = (record: Record<string, any>) => {
     id: record.id,
     kbName: record.kbName,
     kbDesc: record.kbDesc ?? '',
+    visibility: record.visibility ?? 1,
     chunkSize: record.chunkSize ?? undefined,
     chunkOverlap: record.chunkOverlap ?? undefined,
   });
@@ -69,6 +77,7 @@ const handleOk = async () => {
       id: formState.id || undefined,
       kbName: formState.kbName.trim(),
       kbDesc: formState.kbDesc || undefined,
+      visibility: formState.visibility,
       chunkSize: formState.chunkSize,
       chunkOverlap: formState.chunkOverlap,
     });

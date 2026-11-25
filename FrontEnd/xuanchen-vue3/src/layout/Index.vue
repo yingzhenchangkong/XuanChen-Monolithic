@@ -1,7 +1,7 @@
 <template>
   <a-layout class="layout">
     <Sider />
-    <a-layout>
+    <a-layout class="layout-main">
       <Header />
       <Content />
     </a-layout>
@@ -17,7 +17,19 @@ import Content from "./content/Index.vue";
 </script>
 
 <style scoped>
+/*
+ * 固定视口高度：左侧菜单再长也只在自己的容器里滚动，不再把整页撑高。
+ * 否则 antd Menu 选中最后一项时调用 scrollIntoView，滚动的是 window，
+ * 右侧页面会跟着一起滚上去、顶部内容被顶出视口。
+ */
 .layout {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.layout-main {
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
 }
 </style>

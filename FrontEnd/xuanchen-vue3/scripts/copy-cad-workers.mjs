@@ -33,6 +33,32 @@ for (const rel of files) {
   copied++;
 }
 
+// DWG 解析 worker：libredwg wasm 把 DWG 里 ANSI_936(GBK) 编码的 TEXT/MTEXT
+// 字节按 UTF-16LE 解成了乱码汉字（如「屻卦浩畓籮…」实际是「{\fSimSun|…;位置：…}」）。
+// 图层名/块名等表字段正常，只有实体 textContent / xdata.appName 中招。
+// 这里在 worker 返回解析结果前把这类字符串按 UTF-16LE 取回字节、再用 GBK 解码；
+// 用可读性评分决定是否采用，正常字符串（含「风井」等本来就正确的中文）保持不变。
+const dwgWorker = join(destDir, 'libredwg-parser-worker.js');
+if (existsSync(dwgWorker)) {
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  let js = readFileSync(dwgWorker, 'utf8');
+  const orig = js;
+  const target = 'return{model:i.database,data:i.stats}';
+  const helper = `var __xcFixDwgText=(function(){var d;try{d=new TextDecoder("gbk")}catch(e){return function(o){return o}}
+function score(s){var g=0,b=0,c,i;for(i=0;i<s.length;i++){c=s.charCodeAt(i);if(c===0){b+=2;continue}if((c>=32&&c<=126)||c===9||c===10||c===13||(c>=0x4e00&&c<=0x9fff)||(c>=0x3000&&c<=0x303f)||(c>=0xff00&&c<=0xffef))g++;else b++}return g-b*2}
+function fix(s){if(typeof s!=="string"||s.length<2)return s;var bytes=new Uint8Array(s.length*2),c,i;for(i=0;i<s.length;i++){c=s.charCodeAt(i);bytes[2*i]=c&255;bytes[2*i+1]=(c>>8)&255}var out;try{out=d.decode(bytes)}catch(e){return s}var bad=0;for(i=0;i<out.length;i++)if(out.charCodeAt(i)===0xfffd)bad++;if(bad/out.length>0.35)return s;if(score(out)<=score(s))return s;return out.replace(/\\u0000/g,"")}
+return function walk(o,depth){if(!o||depth>16)return o;var k,v;if(Array.isArray(o)){for(k=0;k<o.length;k++)o[k]=walk(o[k],depth+1);return o}if(typeof o==="object"){for(k in o){if(!Object.prototype.hasOwnProperty.call(o,k))continue;v=o[k];if((k==="textContent"||k==="appName")&&typeof v==="string")o[k]=fix(v);else if(v&&typeof v==="object")walk(v,depth+1)}}return o}})();`;
+  if (js.includes(target) && !js.includes('__xcFixDwgText')) {
+    js = helper + '\n' + js.replace(target, 'return{model:__xcFixDwgText(i.database),data:i.stats}');
+  }
+  if (js !== orig) {
+    writeFileSync(dwgWorker, js);
+    console.log('[copy-cad-workers] 已给 DWG 解析 worker 注入 GBK 文本解码修复');
+  } else if (!js.includes('__xcFixDwgText')) {
+    console.warn('[copy-cad-workers] ⚠ DWG 文本修复补丁未命中（依赖升级后需核对原文）');
+  }
+}
+
 // mtext worker 的字体加载失败被静默吞掉（catch 后只置 FailedToLoad，无任何日志），
 // 排查「目录有但加载失败」类问题时只能瞎猜。这里给三个吞异常点加探针日志，
 // worker 的 console 会出现在浏览器主控制台（按 worker 名分组）。

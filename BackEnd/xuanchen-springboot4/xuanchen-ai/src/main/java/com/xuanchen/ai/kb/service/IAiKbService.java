@@ -17,8 +17,9 @@ public interface IAiKbService extends IService<AiKb> {
 
     /**
      * 分页查询知识库列表（按名称模糊、状态过滤）
+     * <p>可见性过滤：admin 全部可见；普通用户 = 公开库 OR 自己创建 OR 自己是协作者。</p>
      */
-    IPage<AiKb> listKb(Page<AiKb> page, AiKb kb);
+    IPage<AiKb> listKb(Page<AiKb> page, AiKb kb, String userName, boolean isAdmin);
 
     /**
      * 名称是否已存在（编辑时排除自身）
@@ -41,14 +42,39 @@ public interface IAiKbService extends IService<AiKb> {
     void deleteRecycleBin(String ids);
 
     /**
-     * 校验用户可检索的知识库范围：仅返回「存在且启用(status=1)」的 kbId。
-     * <p>当前知识库为全局共享，故「可访问」=「存在且启用」；如需按用户/部门隔离，
-     * 后续引入 ai_kb_user 关联表并在此过滤即可。被过滤掉的（不存在/已停用/已删除）
-     * 不会退回全库检索，避免越权读取。</p>
+     * 校验用户可检索的知识库范围。
+     * <p>可见集合 = 存在且启用(status=1) AND（公开 OR 属主=当前用户 OR 当前用户是协作者）。
+     * admin 放行全部。被过滤掉的不会退回全库检索，避免越权读取。</p>
      *
-     * @param requested 客户端请求检索的 kbId 列表
-     * @param userName  当前用户（预留，便于后续按用户隔离）
+     * @param userName 当前用户
+     * @param isAdmin  是否管理员
      * @return 经过滤的可访问 kbId 列表（可能为空）
      */
-    List<String> resolveAccessibleKbIds(List<String> requested, String userName);
+    List<String> resolveAccessibleKbIds(List<String> requested, String userName, boolean isAdmin);
+
+    /**
+     * 用户当前可见（可检索）的全部知识库 id。
+     * <p>admin = 全部启用库；普通用户 = 存在且启用(status=1) AND（公开 OR 属主 OR 协作者）。</p>
+     * <p>用途：会话未绑定知识库时的「全库检索」必须以此集合为过滤范围，
+     * 禁止物理全库检索（否则私有库内容会被越权命中）。</p>
+     */
+    List<String> listAccessibleKbIds(String userName, boolean isAdmin);
+
+    /**
+     * 校验用户对知识库是否有「读」权限（可见），无权限抛 IllegalArgumentException。
+     * 读 = 公开 OR 属主 OR 任一协作者；admin 放行。
+     */
+    void requireVisible(String kbId, String userName, boolean isAdmin);
+
+    /**
+     * 校验用户对知识库是否有「写」权限（编辑知识库、文档增删改、解析、状态切换），
+     * 无权限抛 IllegalArgumentException。写 = 属主 OR permission=1 协作者；admin 放行。
+     */
+    void requireWritable(String kbId, String userName, boolean isAdmin);
+
+    /**
+     * 校验用户对知识库是否有「管理」权限（删除知识库、回收站、协作者管理），
+     * 无权限抛 IllegalArgumentException。管理 = 属主；admin 放行。
+     */
+    void requireOwner(String kbId, String userName, boolean isAdmin);
 }

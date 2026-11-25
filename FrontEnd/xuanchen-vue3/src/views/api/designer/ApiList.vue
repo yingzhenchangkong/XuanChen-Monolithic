@@ -1,16 +1,21 @@
 <template>
-  <XCListPage ref="listRef" :url="url" :columns="columns" :query-form-items="queryFormItems"
-    :query-params="queryParams" :selection="false" export-title="接口管理">
+  <XCListPage ref="listRef" :url="url" :columns="columns" :query-form-items="queryFormItems" :query-params="queryParams"
+    :selection="false" export-title="接口管理">
     <template #toolbar-prepend>
       <a-button type="primary" @click="openCreateModal">
         <template #icon>
           <PlusOutlined />
-        </template>新建接口
+        </template>新增
       </a-button>
     </template>
 
-    <template #status="{ record }">
-      <a-tag :color="statusColor((record as ApiRecord).status)">{{ statusText((record as ApiRecord).status) }}</a-tag>
+    <template #bodyCell="{ column, record }">
+      <template v-if="column.dataIndex === 'status'">
+        <a-tag :color="statusColor((record as ApiRecord).status)">{{ statusText((record as ApiRecord).status) }}</a-tag>
+      </template>
+      <template v-else-if="column.dataIndex === 'apiCode'">
+        <code>{{ (record as ApiRecord).apiCode }}</code>
+      </template>
     </template>
 
     <template #operation="{ record }">
@@ -51,7 +56,8 @@
 
   <!-- 定时采集弹窗 -->
   <a-modal v-model:open="scheduleOpen" title="定时采集配置" :footer="null" width="720px">
-    <a-alert v-if="scheduleApi" class="schedule-tip" :message="`接口：${scheduleApi.apiName}（${scheduleApi.apiCode}）`" type="info" show-icon />
+    <a-alert v-if="scheduleApi" class="schedule-tip" :message="`接口：${scheduleApi.apiName}（${scheduleApi.apiCode}）`"
+      type="info" show-icon />
     <a-form layout="inline" class="schedule-form">
       <a-form-item label="cron 表达式" required help="Spring 6 位格式，如 0 0/30 * * * *（每30分钟）">
         <a-input v-model:value="schedCron" placeholder="0 0/30 * * * *" style="width: 180px" />
@@ -87,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import {
@@ -113,6 +119,7 @@ import {
   stopApiApi,
 } from '../designer.api';
 import type { ApiRecord, ApiScheduleRecord } from '../designer.api';
+import { columns, queryFormItems, queryParams } from './designer.data';
 
 const router = useRouter();
 const listRef = ref();
@@ -121,40 +128,8 @@ const url = {
   list: getApiListUrl,
 };
 
-const queryParams = reactive<Record<string, unknown>>({
-  keyword: '',
-  pageNo: 1,
-  pageSize: 10,
-});
-
-const queryFormItems = reactive([
-  {
-    name: 'keyword',
-    label: '关键字',
-    type: 'input' as const,
-    placeholder: '按名称/编码搜索',
-  },
-]);
-
 const statusText = (s: number) => (s === 1 ? '已发布' : s === 2 ? '已停用' : '草稿');
 const statusColor = (s: number) => (s === 1 ? 'green' : s === 2 ? 'red' : 'default');
-
-const columns = [
-  {
-    title: '#',
-    dataIndex: '',
-    key: 'rowIndex',
-    align: 'center',
-    width: 60,
-    customRender: ({ index }: { index: number }) => index + 1,
-  },
-  { title: '接口名称', dataIndex: 'apiName', align: 'left', ellipsis: true },
-  { title: '接口编码', dataIndex: 'apiCode', align: 'left', width: 180, ellipsis: true },
-  { title: '状态', dataIndex: 'status', key: 'status', align: 'center', width: 90 },
-  { title: '更新人', dataIndex: 'updateBy', align: 'center', width: 120 },
-  { title: '更新时间', dataIndex: 'updateTime', align: 'center', width: 170 },
-  { title: '操作', dataIndex: 'operation', align: 'center', width: 250, fixed: 'right' as const },
-];
 
 // ---------- 新建 ----------
 const createOpen = ref(false);

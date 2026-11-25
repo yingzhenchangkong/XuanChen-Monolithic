@@ -72,7 +72,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Result<?> handleNoHandlerFoundException(NoHandlerFoundException e, HttpServletRequest request) {
         log.warn("接口不存在 uri={} method={}", request.getRequestURI(), request.getMethod());
-        return new Result<>(HttpStatus.NOT_FOUND.value(), "请求的接口不存在", null);
+        return Result.notFound("请求的接口不存在");
     }
 
     /**
@@ -86,6 +86,6 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<?> handleException(Exception e, HttpServletRequest request) {
         log.error("未捕获的系统异常 uri={} method={}", request.getRequestURI(), request.getMethod(), e);
-        return new Result<>(HttpStatus.INTERNAL_SERVER_ERROR.value(), "服务器内部错误，请稍后重试", null);
+        return Result.error("服务器内部错误，请稍后重试");
     }
 }

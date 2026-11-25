@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 控制器-->岗位
@@ -156,9 +158,17 @@ public class MdPostController {
                     .doRead();
             List<MdPost> dataList = listener.getDataList();
             List<MdPost> listMdPost = new ArrayList<>();
+            // 批量预取已存在的post_code，避免逐行 getOne 造成 N+1 查询
+            Set<String> postcodeSet = dataList.stream()
+                    .map(MdPost::getPostCode)
+                    .filter(code -> code != null && !code.isBlank())
+                    .collect(Collectors.toSet());
+            Set<String> existMdPostSet = postcodeSet.isEmpty() ? java.util.Collections.emptySet()
+                    : mdPostService.list(new QueryWrapper<MdPost>().in("post_code", postcodeSet)).stream()
+                    .map(MdPost::getPostCode)
+                    .collect(Collectors.toSet());
             for (MdPost mdPost : dataList) {
-                MdPost mdPostTemp = mdPostService.getOne(new QueryWrapper<MdPost>().eq("post_code", mdPost.getPostCode()));
-                if (mdPostTemp != null) {
+                if (existMdPostSet.contains(mdPost.getPostCode())) {
                     continue;
                 }
                 listMdPost.add(mdPost);

@@ -10,6 +10,9 @@ import com.xuanchen.ai.kb.service.IAiDocumentService;
 import com.xuanchen.ai.kb.service.IAiKbService;
 import com.xuanchen.common.entity.Result;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.xuanchen.common.service.IAuthServiceCommon;
+import jakarta.servlet.http.HttpServletRequest;
+import org.apache.shiro.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,15 +45,19 @@ public class AiKbController {
     private AiIngestService ingestService;
     @Autowired
     private AiProperties aiProperties;
+    @Autowired
+    private IAuthServiceCommon authServiceCommon;
 
     /**
-     * 分页查询知识库
+     * 分页查询知识库（按可见性过滤：admin 全部，普通用户=公开/自有/协作者）
      */
     @GetMapping("/list")
     public Result<IPage<AiKb>> list(AiKb kb,
                                     @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
-                                    @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {
-        return Result.success(kbService.listKb(new Page<>(pageNo, pageSize), kb));
+                                    @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
+                                    HttpServletRequest request) {
+        String userName = currentUser(request);
+        return Result.success(kbService.listKb(new Page<>(pageNo, pageSize), kb, userName, isAdmin()));
     }
 
     /**
@@ -74,15 +81,18 @@ public class AiKbController {
             kb.setChunkOverlap(aiProperties.getRag().getChunkOverlap());
         }
         kb.setStatus(kb.getStatus() == null ? 1 : kb.getStatus());
+        // 可见性默认公开（非法值归一为公开）；create_by 由 MP 拦截器在 INSERT 时自动填当前用户
+        Integer visibility = kb.getVisibility();
+        kb.setVisibility(visibility != null && visibility == 2 ? 2 : 1);
         kbService.save(kb);
         return Result.success("添加成功!");
     }
 
     /**
-     * 编辑知识库（含启停切换）
+     * 编辑知识库（含可见性/分块参数；属主或可编辑协作者可改）
      */
     @PostMapping("/edit")
-    public Result<String> edit(@RequestBody AiKb kb) {
+    public Result<String> edit(@RequestBody AiKb kb, HttpServletRequest request) {
         if (kb.getId() == null || kb.getId().isBlank()) {
             return Result.badRequest("缺少知识库ID！");
         }
@@ -96,18 +106,27 @@ public class AiKbController {
         if (db == null) {
             return Result.badRequest("知识库不存在或已被删除！");
         }
+        try {
+            // KB 基础信息（含 visibility）变更属写权限；协作者管理/删除才要求属主
+            kbService.requireWritable(kb.getId(), currentUser(request), isAdmin());
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        }
+        // 防越权：属主字段不可被协作者通过 edit 篡改，始终以库中原值为准
+        kb.setCreateBy(db.getCreateBy());
         kbService.updateById(kb);
         return Result.success("修改成功!");
     }
 
     /**
-     * 删除知识库（逻辑删除，并清理其下全部文档向量）
+     * 删除知识库（逻辑删除，并清理其下全部文档向量；仅属主/admin）
      */
     @DeleteMapping("/delete")
-    public Result<String> delete(@RequestParam(name = "id") String id) {
-        AiKb db = kbService.getById(id);
-        if (db == null) {
-            return Result.badRequest("知识库不存在或已被删除！");
+    public Result<String> delete(@RequestParam(name = "id") String id, HttpServletRequest request) {
+        try {
+            kbService.requireOwner(id, currentUser(request), isAdmin());
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
         }
         // 先清向量（物理），再逻辑删除；文档行随知识库保留在回收站，恢复后可重新解析
         List<AiDocument> docs = documentService.list(
@@ -123,10 +142,10 @@ public class AiKbController {
      * 批量删除知识库
      */
     @DeleteMapping("/deleteBatch")
-    public Result<String> deleteBatch(@RequestParam(name = "ids") String ids) {
+    public Result<String> deleteBatch(@RequestParam(name = "ids") String ids, HttpServletRequest request) {
         List<String> idList = Arrays.asList(ids.split(","));
         for (String id : idList) {
-            Result<String> single = delete(id);
+            Result<String> single = delete(id, request);
             if (single.getCode() != 200) {
                 return single;
             }
@@ -135,12 +154,17 @@ public class AiKbController {
     }
 
     /**
-     * 启停切换（状态列开关，body: {id, status}）
+     * 启停切换（状态列开关，body: {id, status}；写权限）
      */
     @PostMapping("/changeStatus")
-    public Result<String> changeStatus(@RequestBody AiKb kb) {
+    public Result<String> changeStatus(@RequestBody AiKb kb, HttpServletRequest request) {
         if (kb.getId() == null || kb.getId().isBlank() || kb.getStatus() == null) {
             return Result.badRequest("缺少知识库ID或目标状态！");
+        }
+        try {
+            kbService.requireWritable(kb.getId(), currentUser(request), isAdmin());
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
         }
         AiKb db = new AiKb();
         db.setId(kb.getId());
@@ -152,7 +176,7 @@ public class AiKbController {
     // ==================== 回收站（del_flag=1，走 XML 手写 SQL 绕开 @TableLogic） ====================
 
     /**
-     * 回收站分页
+     * 回收站分页（仅属主/admin 可见本库，普通用户仍按可见性过滤）
      */
     @GetMapping("/listRecycleBin")
     public Result<IPage<AiKb>> listRecycleBin(AiKb kb,
@@ -162,28 +186,46 @@ public class AiKbController {
     }
 
     /**
-     * 回收站还原（单条，PUT body: {id}）
+     * 回收站还原（单条，PUT body: {id}，仅属主/admin）
      */
     @PutMapping("/revertRecycleBin")
-    public Result<String> revertRecycleBin(@RequestBody Map<String, String> map) {
+    public Result<String> revertRecycleBin(@RequestBody Map<String, String> map, HttpServletRequest request) {
+        try {
+            kbService.requireOwner(map.get("id"), currentUser(request), isAdmin());
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        }
         kbService.revertRecycleBin(map.get("id"));
         return Result.success("还原成功!");
     }
 
     /**
-     * 回收站还原（批量，PUT body: {ids}）
+     * 回收站还原（批量，PUT body: {ids}，仅属主/admin）
      */
     @PutMapping("/revertRecycleBinBatch")
-    public Result<String> revertRecycleBinBatch(@RequestBody Map<String, String> map) {
+    public Result<String> revertRecycleBinBatch(@RequestBody Map<String, String> map, HttpServletRequest request) {
+        List<String> ids = Arrays.asList(map.get("ids").split(","));
+        try {
+            for (String id : ids) {
+                kbService.requireOwner(id, currentUser(request), isAdmin());
+            }
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        }
         kbService.revertRecycleBin(map.get("ids"));
         return Result.success("批量还原成功!");
     }
 
     /**
-     * 回收站彻底删除（单条，级联删除文档行与向量）
+     * 回收站彻底删除（单条，级联删除文档行与向量；仅属主/admin）
      */
     @DeleteMapping("/deleteRecycleBin")
-    public Result<String> deleteRecycleBin(@RequestParam("id") String id) {
+    public Result<String> deleteRecycleBin(@RequestParam("id") String id, HttpServletRequest request) {
+        try {
+            kbService.requireOwner(id, currentUser(request), isAdmin());
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        }
         kbService.deleteRecycleBin(id);
         return Result.success("删除成功!");
     }
@@ -192,8 +234,23 @@ public class AiKbController {
      * 回收站彻底删除（批量）
      */
     @DeleteMapping("/deleteRecycleBinBatch")
-    public Result<String> deleteRecycleBinBatch(@RequestParam("ids") String ids) {
-        kbService.deleteRecycleBin(ids);
+    public Result<String> deleteRecycleBinBatch(@RequestParam("ids") String ids, HttpServletRequest request) {
+        List<String> idList = Arrays.asList(ids.split(","));
+        for (String id : idList) {
+            Result<String> single = deleteRecycleBin(id, request);
+            if (single.getCode() != 200) {
+                return single;
+            }
+        }
         return Result.success("批量删除成功!");
+    }
+
+    private String currentUser(HttpServletRequest request) {
+        return authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+    }
+
+    // sb3 鉴权走 Shiro：与 sb4 hasRole('admin') 同构
+    private static boolean isAdmin() {
+        return SecurityUtils.getSubject().hasRole("admin");
     }
 }

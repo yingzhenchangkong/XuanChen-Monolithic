@@ -1,11 +1,20 @@
 package com.xuanchen.ai.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.xuanchen.ai.entity.LogAi;
 import com.xuanchen.ai.mapper.LogAiMapper;
 import com.xuanchen.ai.service.ILogAiService;
+import com.xuanchen.common.utils.StringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * AI 审计日志服务实现。
@@ -38,5 +47,46 @@ public class LogAiServiceImpl extends ServiceImpl<LogAiMapper, LogAi> implements
         } catch (Exception e) {
             log.warn("AI 审计日志写入失败：{}", e.getMessage());
         }
+    }
+
+    @Override
+    public IPage<LogAi> pageQuery(LogAi query, String beginTime, String endTime, Integer pageNo, Integer pageSize) {
+        QueryWrapper<LogAi> wrapper = new QueryWrapper<>();
+        if (query != null) {
+            if (StringUtil.isNotEmpty(query.getUsername())) {
+                wrapper.eq("username", query.getUsername().trim());
+            }
+            if (StringUtil.isNotEmpty(query.getAction())) {
+                wrapper.eq("action", query.getAction().trim());
+            }
+            if (StringUtil.isNotEmpty(query.getModule())) {
+                wrapper.eq("module", query.getModule().trim());
+            }
+        }
+        if (StringUtil.isNotEmpty(beginTime)) {
+            wrapper.ge("create_time", beginTime.trim());
+        }
+        if (StringUtil.isNotEmpty(endTime)) {
+            wrapper.le("create_time", endTime.trim());
+        }
+        wrapper.orderByDesc("create_time");
+        Page<LogAi> page = new Page<>(pageNo == null || pageNo < 1 ? 1 : pageNo,
+                pageSize == null || pageSize < 1 ? 10 : pageSize);
+        return page(page, wrapper);
+    }
+
+    @Override
+    public Map<String, Object> stats(int days) {
+        int range = days <= 0 || days > 90 ? 7 : days;
+        String begin = LocalDate.now().minusDays(range - 1L).atStartOfDay()
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+
+        Map<String, Object> out = new HashMap<>();
+        out.put("days", range);
+        out.put("actionStats", baseMapper.actionStatsSince(begin));
+        out.put("moduleStats", baseMapper.moduleStatsSince(begin));
+        out.put("trend", baseMapper.trendSince(begin, null));
+        out.put("userTop", baseMapper.userTopSince(begin, 10));
+        return out;
     }
 }

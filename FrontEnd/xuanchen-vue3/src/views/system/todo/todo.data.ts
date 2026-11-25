@@ -195,6 +195,6 @@ export const columnsIndex = [
     title: '操作',
     dataIndex: 'operation',
     align: 'center',
-    width: 200,
+    width: 120,
   },
 ];

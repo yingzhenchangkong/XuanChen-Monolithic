@@ -1,6 +1,10 @@
 /** 服务器监控-磁盘信息项 */
 export interface ServerDiskInfo {
+  /** disk=物理磁盘汇总，partition=分区明细 */
+  scope?: string;
   name?: string;
+  path?: string;
+  type?: string;
   total?: string | number;
   free?: string | number;
   used?: string | number;

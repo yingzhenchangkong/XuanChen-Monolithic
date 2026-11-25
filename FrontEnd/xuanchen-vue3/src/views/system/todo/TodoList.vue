@@ -20,25 +20,25 @@
       <template v-else>{{ text }}</template>
     </template>
 
-    <!-- 操作列：待办行 = 完成/编辑/删除；已完成行 = 删除 -->
+    <!-- 操作列：待办行 = 完成/编辑/删除；已完成行 = 删除，三个竖向排列 -->
     <template #operation="{ record, loadData, handleEdit, handleDelete }">
-      <template v-if="record.status === 0">
-        <a-popconfirm title="标记为已完成？" placement="left" @confirm="handleFinish(record, loadData)">
+      <div class="todo-op-col">
+        <template v-if="record.status === 0">
+          <a-popconfirm title="标记为已完成？" placement="left" @confirm="handleFinish(record, loadData)">
+            <a>
+              <CheckCircleOutlined /> 完成
+            </a>
+          </a-popconfirm>
+          <a @click="handleEdit(record)">
+            <EditOutlined /> 编辑
+          </a>
+        </template>
+        <a-popconfirm title="确定删除吗？" placement="left" @confirm="handleDelete(record.id)">
           <a>
-            <CheckCircleOutlined /> 完成
+            <DeleteOutlined /> 删除
           </a>
         </a-popconfirm>
-        <a-divider type="vertical"></a-divider>
-        <a @click="handleEdit(record)">
-          <EditOutlined /> 编辑
-        </a>
-        <a-divider type="vertical"></a-divider>
-      </template>
-      <a-popconfirm title="确定删除吗？" placement="left" @confirm="handleDelete(record.id)">
-        <a>
-          <DeleteOutlined /> 删除
-        </a>
-      </a-popconfirm>
+      </div>
     </template>
 
     <!-- 弹窗区域 -->
@@ -88,5 +88,18 @@ const handleFinish = async (record: Record<string, any>, loadData: () => void) =
   padding: 0 4px;
   font-size: 11px;
   line-height: 16px;
+}
+
+/** 操作列三项竖向排列，每项独占一行 */
+.todo-op-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  line-height: 22px;
+}
+
+.todo-op-col a {
+  white-space: nowrap;
 }
 </style>

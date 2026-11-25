@@ -10,3 +10,6 @@ build/
 **/dist
 **/node_modules
 FrontEnd/xuanchen-vue3/package-lock.json
+
+# Vosk ASR models (deploy locally, not in VCS)
+BackEnd/**/models/

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  统一日志配置（logback-spring.xml 而非 logback.xml，才能使用 <springProfile>）。
+  设计目标：控制台保持清爽便于看异常，全量日志入文件滚动留存，ERROR 单独成文件。
+
+  三个落点：
+  1. 控制台：root INFO（dev 的 MyBatis SQL 已改走 SLF4J DEBUG，root INFO 下不再刷屏）；
+  2. 文件：<日志根>/app.log 每天一份滚动压缩，保留 30 天 / 总量 2GB，经 AsyncAppender 异步写；
+  3. 错误文件：<日志根>/error.log 只收 ERROR 及以上（同步写，保证不丢），排障只看这一个文件即可。
+     日志根默认 = 程序所在磁盘根目录/xclogs（见下方 <define> 注释）。
+
+  临时开 SQL：把 dev 的 logging.level.com.xuanchen 设为 debug（见 application-dev.yml 注释），
+  或只开单个 mapper：logging.level.com.xuanchen.monitor.loglogin.mapper: debug
+
+  注意：配色用的 %highlight/%cyan 是 logback 内置转换器，刻意不引入 Spring Boot 的
+  conversionRule（ColorConverter 等内部类在 Boot 3/4 包路径有差异），双端通用。
+-->
+<configuration scan="true" scanPeriod="60 seconds">
+
+  <!--
+    日志目录：默认「程序所在磁盘根目录 / xclogs」（如 D:\xclogs），与上传目录
+    xuanchen.path.upload 同一规则（user.dir 所在盘符根 + 目录名），程序放哪个盘
+    日志就写哪个盘根下；LogPathDefiner 内部复用 UploadPathUtil.resolve。
+    环境变量 LOG_PATH 可覆盖：绝对路径原样采用，相对目录名同样拼到程序盘根目录。
+    用 <define> 而非 <property>：盘符根需运行时计算，且日志初始化早于 Spring 容器。
+  -->
+  <define name="LOG_HOME" class="com.xuanchen.common.utils.LogPathDefiner" />
+  <property name="CONSOLE_PATTERN"
+            value="%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) [%thread] [%X{traceId:-}] %cyan(%logger{40}) - %msg%n" />
+  <property name="FILE_PATTERN"
+            value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{traceId:-}] %logger{60} - %msg%n" />
+
+  <!-- ===== 控制台 ===== -->
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>${CONSOLE_PATTERN}</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <!-- ===== 全量日志文件（异步写，每天一份压缩留存） ===== -->
+  <appender name="APP_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>${LOG_HOME}/app.log</file>
+    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+      <fileNamePattern>${LOG_HOME}/app.%d{yyyy-MM-dd}.log.gz</fileNamePattern>
+      <maxHistory>30</maxHistory>
+      <totalSizeCap>2GB</totalSizeCap>
+    </rollingPolicy>
+    <encoder>
+      <pattern>${FILE_PATTERN}</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <appender name="ASYNC_APP_FILE" class="ch.qos.logback.classic.AsyncAppender">
+    <!-- 队列满时不阻塞业务线程（高频日志高峰期丢弃 TRACE/DEBUG/INFO，WARN/ERROR 永不丢） -->
+    <neverBlock>true</neverBlock>
+    <queueSize>4096</queueSize>
+    <!-- 保留调用方信息需要 -1，但代价大；异常堆栈不含 caller 数据，保持默认 0 -->
+    <appender-ref ref="APP_FILE" />
+  </appender>
+
+  <!-- ===== 错误日志文件（只收 ERROR；同步写保证必达） ===== -->
+  <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>${LOG_HOME}/error.log</file>
+    <filter class="ch.qos.logback.classic.filter.LevelFilter">
+      <level>ERROR</level>
+      <onMatch>ACCEPT</onMatch>
+      <onMismatch>DENY</onMismatch>
+    </filter>
+    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+      <fileNamePattern>${LOG_HOME}/error.%d{yyyy-MM-dd}.log.gz</fileNamePattern>
+      <maxHistory>60</maxHistory>
+      <totalSizeCap>1GB</totalSizeCap>
+    </rollingPolicy>
+    <encoder>
+      <pattern>${FILE_PATTERN}</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <!-- ===== 第三方噪音治理：只留 WARN 及以上 ===== -->
+  <logger name="io.lettuce" level="WARN" />
+  <logger name="io.netty" level="WARN" />
+  <logger name="com.zaxxer.hikari" level="WARN" />
+  <logger name="org.springframework" level="WARN" />
+  <!-- Spring 自身 WARN 可能吞掉启动关键信息（如 profile 激活），INFO 单独放开核心类 -->
+  <logger name="org.springframework.boot.web.embedded" level="INFO" />
+
+  <!-- 应用自身：INFO（SQL 走 mapper logger 的 DEBUG，INFO 下不出现） -->
+  <logger name="com.xuanchen" level="INFO" />
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE" />
+    <appender-ref ref="ASYNC_APP_FILE" />
+    <appender-ref ref="ERROR_FILE" />
+  </root>
+
+</configuration>

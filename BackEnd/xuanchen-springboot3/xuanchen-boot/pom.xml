@@ -15,6 +15,43 @@
     <packaging>jar</packaging>
 
     <dependencies>
+        <!-- =============================================================
+             预留：Log4j2 后端切换（默认关闭，日常保持注释）。
+             现状：SLF4J 门面 + logback 实现。高并发日志采集（Log4j2 AsyncLogger
+             + Disruptor）确有需要时按下面三步切换，业务代码零改动（全靠 slf4j 门面）：
+
+             ① 取消下方两个依赖的注释；
+             ② 在 starter 声明源头加排除（starter-logging 经各业务模块间接传入，
+                在源头排一次全下游生效；现在不能预加，一排除 logback 就没了）：
+                xuanchen-common/pom.xml 的 web/aop/redis/websocket 四个 starter、
+                xuanchen-auth/pom.xml 的 mail starter，各加：
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-starter-logging</artifactId>
+                    </exclusion>
+                </exclusions>
+                改完用 dependency:tree 验证 logback-classic 已不在树中（防双绑定，必须做）
+             ③ 重启即自动加载 resources/log4j2-spring.xml，五项日志能力与 logback
+                版一一对应（按天滚动、保留份数、INFO/ERROR 分流、控制台彩色、
+                MDC traceId）；日志目录经 xc.log.home 系统属性与 LogPathDefiner 同规则。
+
+             高并发采集进阶：启用 disruptor 依赖并加 JVM 参数
+             -Dlog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector
+             即为全异步 AsyncLogger（环形队列无锁），吞吐远高于普通 Async Appender。
+
+             ⚠ log4j2-core 历史上出过 Log4Shell（CVE-2021-44228），切换后版本必须
+             跟随 Spring Boot BOM（勿手工固定旧版），升级 Spring Boot 时一并跟进。
+             ============================================================= -->
+        <!--dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-log4j2</artifactId>
+        </dependency-->
+        <!--dependency>
+            <groupId>com.lmax</groupId>
+            <artifactId>disruptor</artifactId>
+            <version>4.0.0</version>
+        </dependency-->
         <dependency>
             <groupId>com.xuanchen</groupId>
             <artifactId>xuanchen-auth</artifactId>
@@ -71,6 +108,16 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- 统一日志落点：logback 的 logs/ 相对进程 CWD 解析，
+                    run 的默认 CWD 是模块目录（会落到 xuanchen-boot/logs）；
+                    固定为工程根目录后统一写入 xuanchen-springboot3/logs。
+                    LOG_PATH 环境变量仍可覆盖（生产部署用） -->
+                    <workingDirectory>${project.parent.basedir}</workingDirectory>
+                    <!-- Vosk 经 JNA 加载本地库并返回 UTF-8 JSON：jna.encoding 必须为 UTF-8，
+                    否则 Windows 中文平台按 GBK 解码导致识别结果乱码（代码里也有静态兜底） -->
+                    <jvmArguments>-Djna.encoding=UTF-8</jvmArguments>
+                </configuration>
             </plugin>
         </plugins>
     </build>

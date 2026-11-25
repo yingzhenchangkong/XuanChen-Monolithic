@@ -16,6 +16,7 @@ export interface DictItemModel {
   dictCode: string;
   dictItemText: string;
   dictItemValue: string;
+  color?: string;//标签色（ant-design-vue 预设色名）
   orderNo: number | undefined;//排序码
   status: number;//状态(1启用0停用)
   delFlag?: number;//删除状态(0正常1已删除)
@@ -46,6 +47,7 @@ export interface DictItemSaveParams {
   dictCode?: string;// 所属字典编码
   dictItemText?: string;// 名称
   dictItemValue?: string;// 数据值
+  color?: string;//标签色（ant-design-vue 预设色名）
   orderNo?: number;//排序码
   status?: number;//状态(1启用0停用)
   delFlag?: number;//删除状态(0正常1已删除)

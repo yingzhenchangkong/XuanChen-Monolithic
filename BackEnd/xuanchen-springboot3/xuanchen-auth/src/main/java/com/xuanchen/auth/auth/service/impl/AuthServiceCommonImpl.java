@@ -101,7 +101,11 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
         if (StringUtil.isEmpty(token)) {
             return null;
         }
-        Object metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+        Object metaObj = redisUtil.get(AuthConst.PREFIX_USER_TOKEN + token);
+        if (!(metaObj instanceof String s) || !s.startsWith("{")) {
+            // 兼容旧版双键会话：token 键的值是 token 字符串，元数据在 PREFIX_ONLINE_META_ 键
+            metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+        }
         if (metaObj instanceof String meta && meta.startsWith("{")) {
             try {
                 Object sessionId = JsonUtils.parseToMap(meta).get("sessionId");
@@ -261,13 +265,18 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
                 continue;
             }
             String token = tokenObj.toString();
-            Object metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+            Object metaObj = redisUtil.get(AuthConst.PREFIX_USER_TOKEN + token);
+            if (!(metaObj instanceof String s) || !s.startsWith("{")) {
+                // 兼容旧版双键会话
+                metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+            }
             String sessionId = null;
             boolean belongsToUser;
             if (metaObj instanceof String meta && meta.startsWith("{")) {
                 try {
                     Map<String, Object> metaMap = JsonUtils.parseToMap(meta);
-                    belongsToUser = userName.equals(metaMap.get("userName"));
+                    Object metaUser = metaMap.get("username") != null ? metaMap.get("username") : metaMap.get("userName");
+                    belongsToUser = userName.equals(metaUser);
                     sessionId = metaMap.get("sessionId") == null ? null : metaMap.get("sessionId").toString();
                 } catch (Exception ignored) {
                     belongsToUser = false;
@@ -363,7 +372,10 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
 
         //2、作废当前请求携带的旧会话（令牌键/元数据/同IP索引），与 /logout 同一清理逻辑
         if (StringUtil.isNotEmpty(revokeToken)) {
-            Object metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + revokeToken);
+            Object metaObj = redisUtil.get(AuthConst.PREFIX_USER_TOKEN + revokeToken);
+            if (!(metaObj instanceof String s) || !s.startsWith("{")) {
+                metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + revokeToken);
+            }
             redisUtil.del(AuthConst.PREFIX_USER_TOKEN + revokeToken);
             redisUtil.del(AuthConst.PREFIX_ONLINE_META + revokeToken);
             if (metaObj instanceof String metaStr && metaStr.startsWith("{")) {
@@ -388,7 +400,7 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
 
         //4、用服务端配置密钥签发新 JWT 并重建 Redis 会话（与 AuthController 登录签发保持同一结构）
         String token = JwtUtil.sign(userName);
-        long ttlSeconds = JwtUtil.EXPIRE_TIME * 2 / 1000;
+        long ttlSeconds = JwtUtil.EXPIRE_SECONDS;
         String ipIndexKey = AuthConst.PREFIX_USER_BY_IP + userName + "_" + clientIp;
         Object oldToken = redisUtil.get(ipIndexKey);
         if (oldToken != null && !String.valueOf(oldToken).isEmpty()
@@ -396,9 +408,8 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
             redisUtil.del(AuthConst.PREFIX_USER_TOKEN + oldToken);
             redisUtil.del(AuthConst.PREFIX_ONLINE_META + oldToken);
         }
-        redisUtil.set(AuthConst.PREFIX_USER_TOKEN + token, token, ttlSeconds);
         Map<String, Object> tokenMeta = new HashMap<>();
-        tokenMeta.put("userName", userName);
+        tokenMeta.put("username", userName);
         tokenMeta.put("token", token);
         tokenMeta.put("ip", clientIp);
         tokenMeta.put("deviceType", deviceType);
@@ -407,7 +418,8 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
         tokenMeta.put("sessionId", StringUtil.isNotEmpty(resolvedSessionId)
                 ? resolvedSessionId
                 : UUID.randomUUID().toString().replace("-", ""));
-        redisUtil.set(AuthConst.PREFIX_ONLINE_META + token, JsonUtils.toJson(tokenMeta), ttlSeconds);
+        tokenMeta.put("loginTime", System.currentTimeMillis());
+        redisUtil.set(AuthConst.PREFIX_USER_TOKEN + token, JsonUtils.toJson(tokenMeta), ttlSeconds);
         redisUtil.set(ipIndexKey, token, ttlSeconds);
 
         //5、返回与 /login 一致的用户信息结构

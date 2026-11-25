@@ -52,12 +52,20 @@
   <!-- 生成预览 / 生成记录 -->
   <Preview ref="refPreview" />
   <GenerateLog ref="refLog" />
+
+  <!-- 生成结果：组件式弹窗（静态 Modal.success 不走根 ConfigProvider 的主题上下文，暗色主题下仍是白底） -->
+  <a-modal :open="genResultOpen" :title="`生成成功：本次写入 ${generatedFiles.length} 个文件（含新增与更新）`"
+    width="680" :footer="null" @cancel="genResultOpen = false">
+    <div style="max-height: 340px; overflow: auto; font-size: 12px; line-height: 20px">
+      <div v-for="file in generatedFiles" :key="file">{{ file }}</div>
+    </div>
+  </a-modal>
 </template>
 
 <script setup lang="ts">
-import { h, reactive, ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Modal, message } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 import { PlusOutlined } from '@ant-design/icons-vue';
 
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
@@ -76,6 +84,9 @@ const refListPage = ref<any>(null);
 const refPreview = ref<any>(null);
 const refLog = ref<any>(null);
 const refRecycleBin = ref<any>(null);
+/** 生成结果弹窗：组件式声明，随根 ConfigProvider 主题切换 */
+const genResultOpen = ref(false);
+const generatedFiles = ref<string[]>([]);
 
 /** 列表接口 */
 const url = reactive({
@@ -110,15 +121,8 @@ const handleGenerator = async (record: GenTable) => {
     return;
   }
   // 把实际写入的文件列出来（含新增与覆盖更新），避免"生成成功"却不知道文件去了哪
-  Modal.success({
-    title: `生成成功：本次写入 ${files.length} 个文件（含新增与更新）`,
-    width: 680,
-    content: h(
-      'div',
-      { style: 'max-height:340px;overflow:auto;font-size:12px;line-height:20px' },
-      files.map((f) => h('div', f)),
-    ),
-  });
+  generatedFiles.value = files;
+  genResultOpen.value = true;
 };
 
 /** 生成预览：临时目录渲染，确认无误后再落盘 */

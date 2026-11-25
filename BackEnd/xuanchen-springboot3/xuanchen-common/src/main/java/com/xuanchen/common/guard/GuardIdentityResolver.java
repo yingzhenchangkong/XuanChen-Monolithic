@@ -15,8 +15,9 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  *
  * <p>用户名解析与 MybatisInterceptor 同款：ObjectProvider 延迟获取 IAuthServiceCommon，
  * 避免容器早期形成启动环；用户名不可得时回退到来源 IP，避免匿名请求共用同一身份。
- * sb3（Shiro）/ sb4（Spring Security）在各自实现里给出 getCurrentUserName，
- * 本类不感知具体鉴权栈，双版本源码一致。
+ * sb3 经 ObjectProvider 延迟获取 IAuthServiceCommon.getCurrentUserName()（Shiro 栈），
+ * sb4 直接读 SecurityContextHolder（Spring Security 栈）；两端仅用户名来源不同，
+ * resolve()/currentIp() 逻辑一致，本类据此屏蔽鉴权栈差异。
  *
  * @author XuanChen
  * @date 2026-11-12

@@ -90,6 +90,10 @@ public class OnlineUserInfoServiceImpl extends ServiceImpl<OnlineUserInfoMapper,
                     }
                     // 从 Redis 值中读取 token 元数据（JSON 格式）
                     Object metaObj = redisUtil.get(key);
+                    if (!(metaObj instanceof String ms) || !ms.startsWith("{")) {
+                        // 兼容旧版双键会话（值即 token 字符串，元数据在 META 键）
+                        metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+                    }
                     String ip = "-";
                     String sessionId = "-";
                     String deviceType = "-";
@@ -205,6 +209,7 @@ public class OnlineUserInfoServiceImpl extends ServiceImpl<OnlineUserInfoMapper,
      */
     private void evictSession(String token, String username) {
         redisUtil.del(AuthConst.PREFIX_USER_TOKEN + token);
+        redisUtil.del(AuthConst.PREFIX_ONLINE_META + token); // 清理历史双键残留
         Set<String> indexKeys = redisUtil.scanKeys(AuthConst.PREFIX_USER_BY_IP + username + "_*");
         if (indexKeys == null || indexKeys.isEmpty()) {
             return;

@@ -99,7 +99,7 @@ req.Header.Set("X-Sign", sign)</pre>
           </template>
           <template v-else-if="column.key === 'auth'">
             <a-tag v-if="(record as OpenDocRecord).apiKey" color="orange">接口密钥</a-tag>
-            <a-tag v-else color="blue">免鉴权 / 接入方签名</a-tag>
+            <a-tag v-else class="xc-tag-primary">免鉴权 / 接入方签名</a-tag>
           </template>
           <template v-else-if="column.key === 'contract'">
             <a-tooltip v-if="(record as OpenDocRecord).responseSchema"
@@ -164,6 +164,13 @@ onMounted(loadDocs);
 
 .doc-tip {
   margin-bottom: 12px;
+}
+
+/* 主色标签：antd 预设 blue 是固定色，不随主题切换，改用注册表桥接的主题变量 */
+.xc-tag-primary {
+  color: var(--xc-primary, #1677ff);
+  background: var(--xc-primary-bg, #e6f4ff);
+  border-color: var(--xc-primary, #1677ff);
 }
 
 .doc-collapse {

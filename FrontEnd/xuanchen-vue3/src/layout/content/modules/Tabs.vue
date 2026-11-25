@@ -16,11 +16,11 @@
       </template>
     </a-tab-pane>
     <template #rightExtra>
-      <a @click="refresh">
+      <a class="tab-tool" @click="refresh">
         <ReloadOutlined />
       </a>
       <a-divider type="vertical" />
-      <a @click="closeAll" style="padding-right: 10px;">
+      <a class="tab-tool" @click="closeAll" style="padding-right: 10px;">
         <CloseOutlined />
       </a>
     </template>
@@ -152,9 +152,19 @@ watch(() => route.name, () => {
 </script>
 
 <style scoped>
+.atabs {
+  flex: none;
+}
+
 .atabs :deep(.ant-tabs-nav) {
   height: 38px;
   margin: 0;
+}
+
+/* 标签栏底部横线：antd 默认用 colorSplit（种子派生的半透明色），暖夜下混入棕底几乎不可见；
+   显式改用 --xc-border（各主题注册表都校准过可见性），墨夜/科技视觉基本不变，暖夜补齐横线 */
+.atabs :deep(.ant-tabs-nav::before) {
+  border-bottom-color: var(--xc-border) !important;
 }
 
 .atabs :deep(.ant-tabs-nav .ant-tabs-tab) {
@@ -170,5 +180,10 @@ watch(() => route.name, () => {
   border: none;
   border-bottom: 2px solid var(--xc-primary);
   margin: 0px 15px;
+}
+
+/* 刷新 / 关闭全部：裸 <a> 可能回退浏览器默认蓝，显式跟随主题主色 */
+.tab-tool {
+  color: var(--xc-primary);
 }
 </style>

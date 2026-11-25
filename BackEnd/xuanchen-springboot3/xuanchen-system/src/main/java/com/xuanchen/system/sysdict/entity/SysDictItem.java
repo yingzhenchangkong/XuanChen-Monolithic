@@ -32,6 +32,10 @@ public class SysDictItem implements Serializable {
      */
     private String dictItemValue;
     /**
+     * 标签颜色（ant-design-vue 预设色名，如 green/blue/volcano）
+     */
+    private String color;
+    /**
      * 排序码
      */
     private Integer orderNo;

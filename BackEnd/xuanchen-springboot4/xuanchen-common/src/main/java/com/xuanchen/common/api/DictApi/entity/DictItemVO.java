@@ -28,6 +28,8 @@ public class DictItemVO implements Serializable {
     private String dictItemText;
     /** 字典值 */
     private String dictItemValue;
+    /** 标签颜色（ant-design-vue 预设色名，供列表/详情的带色标签使用） */
+    private String color;
     /** 排序码 */
     private Integer orderNo;
     /** 状态（1启用，0停用） */

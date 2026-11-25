@@ -13,8 +13,8 @@
           <div class="resume-name">{{ text(model.realName) }}</div>
           <div class="resume-headline">{{ headline }}</div>
           <div class="resume-tags">
-            <a-tag :color="typeMeta.color">{{ typeMeta.text }}</a-tag>
-            <a-tag :color="statusMeta.color">{{ statusMeta.text }}</a-tag>
+            <a-tag :color="typeMeta.color" :style="tagTextStyle(typeMeta.color)">{{ typeMeta.text }}</a-tag>
+            <a-tag :color="statusMeta.color" :style="tagTextStyle(statusMeta.color)">{{ statusMeta.text }}</a-tag>
             <a-tag v-if="text(model.personCode) !== '-'" class="resume-tags__code">工号 {{ model.personCode }}</a-tag>
           </div>
         </div>
@@ -36,7 +36,7 @@
           <h3 class="resume-section__title">基本信息</h3>
           <div class="info-grid info-grid--4">
             <div class="info-item">
-              <span class="info-label">性别</span><span class="info-value">{{ mapText(genderMap, model.gender) }}</span>
+              <span class="info-label">性别</span><span class="info-value">{{ dictText('gender', model.gender) }}</span>
             </div>
             <div class="info-item">
               <span class="info-label">出生日期</span><span class="info-value">{{ text(model.birthday) }}</span>
@@ -48,10 +48,10 @@
               <span class="info-label">籍贯</span><span class="info-value">{{ text(model.nativePlace) }}</span>
             </div>
             <div class="info-item">
-              <span class="info-label">婚姻状况</span><span class="info-value">{{ mapText(maritalMap, model.maritalStatus) }}</span>
+              <span class="info-label">婚姻状况</span><span class="info-value">{{ dictText('maritalStatus', model.maritalStatus) }}</span>
             </div>
             <div class="info-item">
-              <span class="info-label">最高学历</span><span class="info-value">{{ mapText(educationMap, model.education) }}</span>
+              <span class="info-label">最高学历</span><span class="info-value">{{ dictText('education', model.education) }}</span>
             </div>
             <div class="info-item info-item--half">
               <span class="info-label">身份证号</span><span class="info-value">{{ text(model.idCard) }}</span>
@@ -128,13 +128,7 @@
 import { computed, reactive, ref } from 'vue';
 import { MailOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons-vue';
 
-import {
-  educationMap,
-  genderMap,
-  maritalMap,
-  personStatusMap,
-  personTypeMap,
-} from '../person.data';
+import { dictText, dictColor, tagTextStyle, loadPersonDicts } from '../person.data';
 import type { PersonRecord } from '../person.types';
 import { getImageView } from '@/utils/ImageUtil';
 
@@ -143,19 +137,16 @@ const model = reactive<PersonRecord>({});
 
 /** 空值统一显示为 - */
 const text = (value: unknown) => (value === undefined || value === null || value === '' ? '-' : String(value));
-/** 数值型字典（1男2女 等）转文本 */
-const mapText = (map: Record<number, string>, value: unknown) => {
-  if (value === undefined || value === null || value === '') return '-';
-  return map[Number(value)] ?? String(value);
-};
-/** 带颜色的字典（人员类型 / 人员状态）取 text + color，用于头部标签 */
-const typedMeta = (map: Record<number, { text: string; color: string }>, value: unknown) => {
-  if (value === undefined || value === null || value === '') return { text: '-', color: 'default' };
-  return map[Number(value)] ?? { text: String(value), color: 'default' };
-};
 
-const typeMeta = computed(() => typedMeta(personTypeMap, model.personType));
-const statusMeta = computed(() => typedMeta(personStatusMap, model.status));
+/** 头部标签：文案与颜色都来自字典项 */
+const typeMeta = computed(() => ({
+  text: dictText('personType', model.personType),
+  color: dictColor('personType', model.personType) ?? 'default',
+}));
+const statusMeta = computed(() => ({
+  text: dictText('personStatus', model.status),
+  color: dictColor('personStatus', model.status) ?? 'default',
+}));
 /** 头部副标题：部门 · 岗位；都没有时退回人员编码 */
 const headline = computed(() => {
   const parts = [model.deptNames, model.postNames]
@@ -168,6 +159,7 @@ const photoUrl = computed(() => (model.photo ? getImageView(String(model.photo))
 
 /** 打开详情弹窗（部门/岗位名称由列表接口一并回传） */
 const show = (records: PersonRecord) => {
+  void loadPersonDicts();
   const target = model as Record<string, unknown>;
   Object.keys(target).forEach((key) => {
     delete target[key];
@@ -184,8 +176,10 @@ defineExpose({ show });
 </script>
 
 <style scoped>
+/* 正文/底部背景继承 antd 弹窗自身背景（colorBgElevated），与「人员档案」标题栏同色；
+   不用 --xc-bg-container（暗色下 #141414 比弹窗 #1f1f1f 更深，会出现深浅两块） */
 .resume {
-  background: var(--xc-bg-container);
+  background: transparent;
 }
 
 /* ===== 头部：类似简历首页的姓名区 ===== */

@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Service接口实现类-->文件协作成员
@@ -63,7 +62,7 @@ public class FileCollaboratorServiceImpl extends ServiceImpl<FileCollaboratorMap
             throw new IllegalArgumentException("该用户已是协作者，请勿重复添加！");
         }
         FileCollaborator collab = new FileCollaborator();
-        collab.setId(UUID.randomUUID().toString().replace("-", ""));
+        // 主键交给 MP ASSIGN_ID（雪花）自动生成，与全库主键策略统一（原先手动塞 UUID，与建表注释"主键（雪花）"矛盾）
         collab.setFileId(fileId);
         collab.setUsername(targetUser);
         collab.setPermission(permission);

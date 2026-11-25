@@ -1,5 +1,5 @@
 # ============================================================
-# 完整开发环境：Redis + MinIO + OnlyOffice + MySQL + PostgreSQL(pgvector)
+# 完整开发环境：Redis + MinIO + OnlyOffice + MySQL + PostgreSQL(pgvector) + SearXNG
 # 适用：Windows Docker Desktop + WSL2
 # 启动：在本文件所在目录执行  docker compose up -d
 # 停止：docker compose down   （保留数据卷）
@@ -13,7 +13,9 @@
 #   MySQL     127.0.0.1:3306 root/Admin123   → SPRING_DATASOURCE_* 默认值，零改动
 #                                             （⚠️ 需先停本机原生 MySQL 服务释放 3306）
 #   PostgreSQL 127.0.0.1:5432 postgres/Admin123 库 xuanchen-kb → AI_PG_* 默认值，零改动
-# 镜像说明：MinIO 用 pgsty/silo（社区维护分支，官方 minio/minio 已下架）；其余镜像尽量固定 tag。
+#   SearXNG   127.0.0.1:18080                   → AI_SEARXNG_URL 默认值，零改动
+# 镜像说明：MinIO 用 pgsty/silo（社区维护分支，官方 minio/minio 已下架）；四处可变镜像均固定 digest 保证可复现。
+#           OCR 与检索门禁都在后端进程内完成（RapidOcr-Java + AiLexicalGate），无需额外容器/外部依赖。
 #
 # 镜像拉取失败（Docker Hub 直连被墙 / DNS 污染）时的加速器配置：
 #   入口 1（图形界面，更安全）：Docker Desktop → 右上齿轮 → Docker Engine
@@ -44,11 +46,92 @@
 
 name: xuanchen-dev    # Docker Desktop 容器分组名（不设则默认取目录名 documents）
 
+# ============================================================
+# SearXNG 配置内嵌（Compose v2.23.1+ 支持 content 语法），无需 bind mount settings.yml。
+# 🔴 limiter 必须 false：后端走 JSON API，limiter 开着会 403。
+# 🔴 search.formats 必须含 json：SearXngWebSearchProvider 解析 JSON 结果。
+# 🔴 redis 指向本文件的 redis 服务（db 1，与后端会话缓存 db 0 隔离）。
+# ============================================================
+configs:
+  searxng_settings:
+    content: |
+      use_default_settings: true
+
+      server:
+        bind_address: "0.0.0.0"
+        secret_key: "a0de648d279cdbaa48863a6f879a3f92d5b47327601c112bfd3d53736e9a3cad"
+        limiter: false
+        image_proxy: true
+
+      general:
+        debug: false
+        instance_name: "XuanChen Search"
+        contact_url: ""
+
+      ui:
+        static_use_hash: true
+        default_locale: ""
+        theme: simple
+
+      search:
+        formats:
+          - html
+          - json
+        default_lang: "zh"
+        safe_search: 0
+        autocomplete: ""
+
+      redis:
+        url: redis://redis:6379/1
+
+      # 主流引擎全部启用：后端维护引擎列表轮询，每次只打一个（见 SearXngWebSearchProvider）
+      engines:
+        - name: baidu
+          engine: baidu
+          disabled: false
+          shortcut: bd
+          timeout: 8.0
+        - name: bing
+          engine: bing
+          disabled: false
+          shortcut: bi
+          base_url: https://cn.bing.com
+          timeout: 8.0
+        - name: 360search
+          engine: 360search
+          disabled: false
+          shortcut: 360
+          timeout: 8.0
+        - name: sogou
+          engine: sogou
+          disabled: false
+          shortcut: sg
+          timeout: 8.0
+        - name: google
+          engine: google
+          disabled: true
+        - name: duckduckgo
+          engine: duckduckgo
+          disabled: true
+        - name: youtube
+          engine: youtube_noapi
+          disabled: true
+        - name: qwant
+          engine: qwant
+          disabled: true
+        - name: startpage
+          engine: startpage
+          disabled: true
+        - name: wikipedia
+          engine: wikipedia
+          disabled: true
+
 services:
 
   # ---------- 1. Redis 缓存 ----------
   redis:
-    image: redis:latest
+    # Redis 8.10.3：固定 digest 保证可复现（tag 会被重新指向）
+    image: redis@sha256:de1068af6f552240dfab67bcc9bfef99bfc60f776bb4580ef077ea4c8c97e848
     container_name: redis
     restart: unless-stopped
     ports:
@@ -63,7 +146,8 @@ services:
   minio:
     # MinIO 官方镜像 2025-10 停发、2026-09 下架；pgsty/silo 为 Pigsty 维护的社区分支，
     # S3 API/数据格式/环境变量与 MinIO 完全一致，带中文控制台，持续更新
-    image: pgsty/silo:latest
+    # 当前版本 RELEASE.2026-10-26T00-00-00Z
+    image: pgsty/silo@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
     container_name: minio
     restart: unless-stopped
     ports:
@@ -81,9 +165,9 @@ services:
 
   # ---------- 3. OnlyOffice 在线文档编辑器 ----------
   # 官方镜像（Docker Hub），拉取：docker pull onlyoffice/documentserver:latest
-  # 需要可复现时把 latest 换成具体版本 tag（如 9.1.0.168），避免版本漂移
+  # 已固定 digest（当前版本 24.04），避免版本漂移
   onlyoffice:
-    image: onlyoffice/documentserver:latest
+    image: onlyoffice/documentserver@sha256:ca17889f10b11141cc6441836aebdd2835cf3e1b49681b2fd6e155c94b7850b3
     container_name: onlyoffice
     restart: unless-stopped
     ports:
@@ -153,6 +237,29 @@ services:
     # 连接：127.0.0.1:5432  postgres / Admin123  库 xuanchen-kb
     # 若 pg18 tag 拉不到，可退到 pgvector/pgvector:pg17（表结构兼容）
 
+  # ---------- 6. SearXNG 联网搜索（AI 模块）----------
+  # 后端 SearXngWebSearchProvider 走 JSON API 拉取搜索结果，引擎轮询/熔断由后端自己维护；
+  # 引擎启停、超时等在本文件底部 configs.searxng_settings 内嵌维护（🔴 不再依赖外部 settings.yml 文件）
+  searxng:
+    # 当前版本 2026.11.20-cd6d28091
+    image: searxng/searxng@sha256:b513f1ad02c1b0a985d801190eafc3cbcacdf661de8b1fe7b54fa67bafe97a7e
+    container_name: searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18080:8080"   # 仅绑回环：AI_SEARXNG_URL 默认 http://127.0.0.1:18080，后端零改动
+    volumes:
+      - searxng-config:/etc/searxng                          # 承接镜像声明的 VOLUME，避免生成匿名卷
+      - searxng-cache:/var/cache/searxng
+    configs:
+      - source: searxng_settings                            # 配置内嵌于本文件底部，无需外部 settings.yml
+        target: /etc/searxng/settings.yml
+    environment:
+      SEARXNG_BASE_URL: http://127.0.0.1:18080/
+    depends_on:
+      - redis
+    # 复用本文件的 redis 服务做缓存（内嵌配置: redis://redis:6379/1，与后端会话缓存 db 0 隔离），不再单独起 searxng-redis
+    # 访问：http://127.0.0.1:18080（Web UI）；后端 API：/search?q=xxx&format=json
+
 # ============================================================
 # 数据卷定义（显式固定 name，不随项目名/目录名变化，数据永不漂移）
 # ============================================================
@@ -165,6 +272,10 @@ volumes:
     name: xuanchen-mysql-data
   pg-data:
     name: xuanchen-pg-data
+  searxng-cache:
+    name: xuanchen-searxng-cache
+  searxng-config:
+    name: xuanchen-searxng-config
   onlyoffice-logs:
     name: xuanchen-onlyoffice-logs
   onlyoffice-data:

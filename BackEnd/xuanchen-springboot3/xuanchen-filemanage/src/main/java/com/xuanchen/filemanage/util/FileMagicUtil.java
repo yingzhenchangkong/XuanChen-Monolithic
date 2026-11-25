@@ -37,13 +37,15 @@ public final class FileMagicUtil {
             "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
             "txt", "md", "csv", "json", "zip", "rar", "7z",
             "svg", "dwg", "dxf",
+            //Tika 可解析的文档格式（知识库导入用）
+            "html", "htm", "xml", "eml", "msg", "epub", "odt", "rtf",
             //媒体类与 MEDIA_EXTS 保持一致
             "mp4", "mov", "webm", "ogg", "mp3", "wav", "flac", "m4a");
 
     /**
      * 无稳定魔数、按扩展名直接放行的纯文本类
      */
-    private static final Set<String> TEXT_EXT = Set.of("txt", "md", "csv", "json", "svg");
+    private static final Set<String> TEXT_EXT = Set.of("txt", "md", "csv", "json", "svg", "html", "htm", "xml", "eml", "rtf");
 
     /**
      * 依据文件头识别真实类型集合（同一魔数可能对应多种 Office 扩展名）。
@@ -84,11 +86,11 @@ public final class FileMagicUtil {
         if ((bytes[0] & 0xFF) == 0xD0 && (bytes[1] & 0xFF) == 0xCF && (bytes[2] & 0xFF) == 0x11
                 && (bytes[3] & 0xFF) == 0xE0 && (bytes[4] & 0xFF) == 0xA1 && (bytes[5] & 0xFF) == 0xB1
                 && (bytes[6] & 0xFF) == 0x1A && (bytes[7] & 0xFF) == 0xE1) {
-            return Set.of("doc", "xls", "ppt");
+            return Set.of("doc", "xls", "ppt", "msg");
         }
-        //ZIP 系容器（docx/xlsx/pptx/zip）: PK\x03\x04
+        //ZIP 系容器（docx/xlsx/pptx/zip/epub/odt）: PK\x03\x04
         if (bytes[0] == 'P' && bytes[1] == 'K' && (bytes[2] & 0xFF) == 0x03 && (bytes[3] & 0xFF) == 0x04) {
-            return Set.of("docx", "xlsx", "pptx", "zip");
+            return Set.of("docx", "xlsx", "pptx", "zip", "epub", "odt");
         }
         //RAR: Rar!\x1A\x07
         if (bytes[0] == 'R' && bytes[1] == 'a' && bytes[2] == 'r' && bytes[3] == '!'

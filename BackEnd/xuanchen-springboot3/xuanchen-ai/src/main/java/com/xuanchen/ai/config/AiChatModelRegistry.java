@@ -29,6 +29,18 @@ public class AiChatModelRegistry {
     private final List<AiProperties.ModelDef> defs = new ArrayList<>();
 
     public AiChatModelRegistry(AiProperties props) {
+        reload(props);
+    }
+
+    /**
+     * 按最新配置重建模型实例（页面保存模型清单后调用，无需重启）。
+     * <p>clear + 重建期间用 synchronized 串行化，避免请求取到半更新状态；
+     * LangChain4j 模型实例无外部资源句柄，旧实例由 GC 回收。</p>
+     */
+    public synchronized void reload(AiProperties props) {
+        blocking.clear();
+        streaming.clear();
+        defs.clear();
         AiProperties.Chat c = props.getChat();
         List<AiProperties.ModelDef> models = props.getModels();
         if (models == null || models.isEmpty()) {
@@ -46,32 +58,48 @@ public class AiChatModelRegistry {
                 continue;
             }
             Double temperature = def.getTemperature() != null ? def.getTemperature() : c.getTemperature();
-            blocking.put(def.getId(), OllamaChatModel.builder()
+            // 显式上下文窗口：本地模型默认窗口偏小，RAG 片段+多轮历史叠加会触发 Ollama 反复重算，
+            // 实测首 token 可拖到分钟级；numCtx=0 时不设置，保留模型/服务端默认值。
+            Integer numCtx = c.getNumCtx() != null && c.getNumCtx() > 0 ? c.getNumCtx() : null;
+            OllamaChatModel.OllamaChatModelBuilder blockingBuilder = OllamaChatModel.builder()
                     .baseUrl(c.getBaseUrl())
                     .modelName(def.getModel())
                     .temperature(temperature)
-                    .timeout(Duration.ofSeconds(c.getTimeoutSeconds()))
-                    .build());
-            streaming.put(def.getId(), OllamaStreamingChatModel.builder()
+                    .timeout(Duration.ofSeconds(c.getTimeoutSeconds()));
+            OllamaStreamingChatModel.OllamaStreamingChatModelBuilder streamingBuilder = OllamaStreamingChatModel.builder()
                     .baseUrl(c.getBaseUrl())
                     .modelName(def.getModel())
                     .temperature(temperature)
-                    .timeout(Duration.ofSeconds(c.getTimeoutSeconds()))
-                    .build());
+                    .timeout(Duration.ofSeconds(c.getTimeoutSeconds()));
+            if (numCtx != null) {
+                blockingBuilder.numCtx(numCtx);
+                streamingBuilder.numCtx(numCtx);
+            }
+            blocking.put(def.getId(), blockingBuilder.build());
+            streaming.put(def.getId(), streamingBuilder.build());
             defs.add(def);
             log.info("注册 AI 对话模型：{} -> {}（temperature={}）", def.getId(), def.getModel(), temperature);
         }
+        log.info("AI 模型清单加载完成，共 {} 个（默认 {}）", defs.size(), defaultId());
     }
 
     /** 首个清单项即默认模型 id */
-    public String defaultId() {
+    public synchronized String defaultId() {
         return defs.isEmpty() ? null : defs.get(0).getId();
+    }
+
+    /** 解析实际生效的模型 id（未知/空 id 回退默认），用于指标落库与日志 */
+    public synchronized String resolveId(String id) {
+        if (id != null && streaming.containsKey(id)) {
+            return id;
+        }
+        return defaultId();
     }
 
     /**
      * 按 id 取流式模型；id 为空或未知时回退默认模型
      */
-    public StreamingChatModel streaming(String id) {
+    public synchronized StreamingChatModel streaming(String id) {
         StreamingChatModel m = id == null ? null : streaming.get(id);
         return m != null ? m : streaming.get(defaultId());
     }
@@ -79,13 +107,13 @@ public class AiChatModelRegistry {
     /**
      * 按 id 取阻塞模型（Query 改写等后台调用）；id 为空或未知时回退默认模型
      */
-    public ChatModel blocking(String id) {
+    public synchronized ChatModel blocking(String id) {
         ChatModel m = id == null ? null : blocking.get(id);
         return m != null ? m : blocking.get(defaultId());
     }
 
-    /** 模型清单（下发前端选择用） */
-    public List<AiProperties.ModelDef> list() {
-        return defs;
+    /** 模型清单（下发前端选择用；返回副本避免 reload 并发修改） */
+    public synchronized List<AiProperties.ModelDef> list() {
+        return new ArrayList<>(defs);
     }
 }

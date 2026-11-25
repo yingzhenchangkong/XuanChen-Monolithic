@@ -4,7 +4,7 @@
     <div style="display: flex; gap: 8px; margin-bottom: 12px">
       <a-input-search v-model:value="keyword" placeholder="按文件名搜索" style="width: 280px" allow-clear
         @search="() => loadData(1)" />
-      <span class="picker-tip">仅支持 pdf / doc / docx / xls / xlsx / ppt / pptx / txt / md；不可解析的文件已置灰</span>
+      <span class="picker-tip">支持 pdf / word / excel / ppt / txt / md / html / xml / epub / odt / rtf / eml / msg / 图片(OCR) / 音视频(ASR)；不可解析的文件已置灰</span>
     </div>
     <a-table :data-source="dataSource" :columns="columns" :loading="loading" row-key="id" size="small" bordered
       :pagination="pagination" @change="onTableChange"
@@ -40,6 +40,11 @@ const KB_PARSEABLE_EXTS = new Set([
   'xls', 'xlsx',
   'ppt', 'pptx',
   'txt', 'md', 'markdown',
+  'html', 'htm', 'xml',
+  'eml', 'msg',
+  'epub', 'odt', 'rtf',
+  'jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp',  // 图片走 OCR（服务端 RapidOcr ONNX 引擎，无需外部依赖）
+  'mp4', 'mov', 'webm', 'ogg', 'mp3', 'wav', 'flac', 'm4a',  // 音视频走 ASR（FFmpeg 抽轨 + Vosk 离线识别）
 ]);
 
 const props = defineProps<{ kb: AiKbRecord | null; docs: AiDocRecord[] }>();

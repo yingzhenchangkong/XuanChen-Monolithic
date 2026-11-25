@@ -5,7 +5,11 @@
     <div class="preview-body">
       <a-spin v-if="previewLoading" class="preview-spin" />
       <template v-else>
-        <img v-if="previewKind === 'image'" :src="previewSrc" class="preview-image" :alt="fileName" />
+        <!-- 图片：OCR 可识别格式（jpg/png/gif/webp/bmp，svg 除外）且开启 showTranscript 时，
+             与媒体一致展示「识别文字」面板；其余（svg）仅渲染图片。
+             两处图片均走 XCImageViewer：滚轮缩放 / 拖拽平移 / 双击放大 / 旋转 / 重置 -->
+        <XCImageViewer v-if="previewKind === 'image' && !showImageTranscript" :src="previewSrc" :alt="fileName"
+          class="preview-image-viewer" />
         <div v-else-if="previewKind === 'text'" class="preview-text-wrap">
           <div class="preview-text-bar">
             <span class="preview-text-label">编码</span>
@@ -36,9 +40,41 @@
         </div>
         <XCCadViewer v-else-if="previewKind === 'cad'" :url="previewSrc" class="preview-cad" />
         <XCOfficeViewer v-else-if="previewKind === 'office'" :file-id="fileId" class="preview-office" />
-        <XCVideoPlayer v-else-if="previewKind === 'video'" :src="previewSrc" class="preview-video" />
-        <audio v-else-if="previewKind === 'audio'" :src="previewSrc" class="preview-audio" controls
-          controlslist="nodownload" preload="metadata"></audio>
+        <!-- 视频/音频：无论是否开启识别面板都用播放器渲染（iframe 兜底会触发浏览器下载媒体文件）；
+             OCR 图片：开启面板时与媒体共用此布局 -->
+        <div v-else-if="previewKind === 'video' || previewKind === 'audio' || showImageTranscript"
+          class="media-layout"
+          :class="{ 'with-transcript': showTranscriptPanel, 'audio-only': previewKind === 'audio' }">
+          <div class="media-player-wrap">
+            <XCVideoPlayer v-if="previewKind === 'video'" ref="videoPlayerRef" :src="previewSrc" class="preview-video"
+              @timeupdate="onVideoTime" />
+            <audio v-else-if="previewKind === 'audio'" ref="audioRef" :src="previewSrc" class="preview-audio" controls
+              controlslist="nodownload" preload="metadata" @timeupdate="onAudioTime"></audio>
+            <XCImageViewer v-else :src="previewSrc" :alt="fileName" class="preview-image-viewer" />
+          </div>
+          <div v-if="showTranscriptPanel" class="transcript-panel">
+            <div class="transcript-bar">
+              <span class="transcript-title">识别文字</span>
+              <a-tag v-if="ocrStatus === 'processing'" color="processing">识别中</a-tag>
+              <a-tag v-else-if="ocrStatus === 'failed'" color="error">识别失败</a-tag>
+              <a v-if="ocrStatus === 'failed'" @click="handleTranscriptRetry(false)">重新识别</a>
+              <a v-else-if="ocrStatus === 'done'" @click="handleTranscriptRetry(true)">重新识别</a>
+              <a v-else-if="ocrStatus" @click="handleTranscriptRetry(false)">识别</a>
+            </div>
+            <a-spin v-if="transcriptLoading" class="transcript-loading" />
+            <div v-else ref="transcriptLinesRef" class="transcript-lines">
+              <template v-if="transcriptLines.length">
+                <div v-for="(line, idx) in transcriptLines" :key="line.key" class="transcript-line"
+                  :class="{ active: idx === activeLineIndex }" :data-key="line.key" @click="line.seek()">
+                  <span class="transcript-time">[{{ line.time }}]</span>
+                  <span class="transcript-text">{{ line.text }}</span>
+                </div>
+              </template>
+              <pre v-else-if="ocrText" class="transcript-plain">{{ ocrText }}</pre>
+              <div v-else class="transcript-empty">{{ ocrStatus === 'failed' ? '转写失败，可点击重新识别' : '暂无识别文字' }}</div>
+            </div>
+          </div>
+        </div>
         <iframe v-else :src="previewSrc" class="preview-frame"></iframe>
         <XCWatermark :text="watermarkText" />
       </template>
@@ -55,16 +91,26 @@
  * <p>取数函数可注入：默认走文件中心 /fileinfo/url 与 /fileinfo/text；
  * 知识库等共享预览场景传入业务侧端点（如 /ai/kb/doc/viewUrl、/ai/kb/doc/text）。</p>
  */
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { message } from 'ant-design-vue';
 import XCModal from './XCModal.vue';
 import XCWatermark from './XCWatermark.vue';
 import XCCadViewer from './XCCadViewer.vue';
 import XCOfficeViewer from './XCOfficeViewer.vue';
 import XCVideoPlayer from './XCVideoPlayer.vue';
-import { getFileTextApi, getFileUrlApi } from '@/views/filemanage/filemanage.api';
+import XCImageViewer from './XCImageViewer.vue';
+import {
+  getFileTextApi,
+  getFileUrlApi,
+  getMediaTranscriptApi,
+  getOcrTextApi,
+  retryOcrApi,
+} from '@/views/filemanage/filemanage.api';
+import type { MediaTranscriptRecord, OcrTextRecord } from '@/views/filemanage/filemanage.api';
 import { isAudioExt, isImageExt, isOfficeExt, isTextExt, isVideoExt } from '@/views/filemanage/filemanage.data';
 import { useAuthStore } from '@/stores';
+import { formatDurationMs as formatMs } from '@/utils/timeFormat';
+import { getMarkdownRenderer, MD_EXTS } from '@/utils/markdown';
 
 /** 取文本内容返回结构（对应后端 fileinfo/text 与 ai/kb/doc/text） */
 interface FileTextData {
@@ -86,6 +132,8 @@ const props = defineProps<{
   fetchUrl?: FetchUrl;
   /** 文本内容取数（默认文件中心） */
   fetchText?: FetchText;
+  /** 媒体预览是否展示识别文字/时间轴面板（文件中心开启，知识库共享预览默认关闭） */
+  showTranscript?: boolean;
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -95,6 +143,38 @@ const previewLoading = ref(false);
 const previewSrc = ref('');
 const previewKind = ref<'image' | 'frame' | 'text' | 'markdown' | 'cad' | 'office' | 'video' | 'audio'>('frame');
 
+/** 媒体识别文字/时间轴（P0 展示 + P1 点句跳转、进度轮询、失败重试 + 播放联动高亮） */
+const videoPlayerRef = ref<InstanceType<typeof XCVideoPlayer> | null>(null);
+const audioRef = ref<HTMLAudioElement | null>(null);
+const ocrStatus = ref<OcrTextRecord['status'] | ''>('');
+const ocrText = ref('');
+const transcriptLinesRef = ref<HTMLElement | null>(null);
+const transcriptLines = ref<Array<{ key: string; time: string; text: string; startMs: number; seek: () => void }>>([]);
+const transcriptLoading = ref(false);
+let transcriptTimer: ReturnType<typeof setTimeout> | null = null;
+let transcriptRounds = 0;
+
+/** 播放联动：当前播放位置对应的行下标（最后一个 startMs <= 播放位置的行），-1 表示未开始 */
+const activeLineIndex = ref(-1);
+/** 播放位置（毫秒）→ 命中行下标；变化时把该行滚动进可视区 */
+const updateActiveLine = (posMs: number) => {
+  const lines = transcriptLines.value;
+  let idx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startMs <= posMs) idx = i;
+    else break;
+  }
+  if (idx === activeLineIndex.value) return;
+  activeLineIndex.value = idx;
+  if (idx < 0 || !transcriptLinesRef.value) return;
+  const el = transcriptLinesRef.value.querySelector(`[data-key="${CSS.escape(lines[idx].key)}"]`);
+  el?.scrollIntoView({ block: 'nearest' });
+};
+const onAudioTime = () => {
+  if (audioRef.value) updateActiveLine(audioRef.value.currentTime * 1000);
+};
+const onVideoTime = (seconds: number) => updateActiveLine(seconds * 1000);
+
 /** 文本预览：内容由后端解码后返回，编码可手动切换（自动识别失败时兜底） */
 const previewText = ref('');
 const textCharset = ref<string>('');
@@ -103,60 +183,14 @@ const textTruncated = ref(false);
 const textLoading = ref(false);
 
 /** Markdown 渲染版预览：复用文本预览的数据链路，仅多一层渲染 */
-const MD_EXTS = ['md', 'markdown'];
 const mdViewMode = ref<'render' | 'source'>('render');
 const mdRenderLoading = ref(false);
 const mdHtml = ref('');
 
-/** markdown-it + highlight.js 体积不小，首次打开 md 预览才动态加载（懒加载单例） */
-let mdRendererPromise: Promise<(src: string) => string> | null = null;
-const getMdRenderer = () => {
-  mdRendererPromise ??= (async () => {
-    const [{ default: MarkdownIt }, { default: hljs }] = await Promise.all([
-      import('markdown-it'),
-      import('highlight.js/lib/common'),
-    ]);
-    await import('highlight.js/styles/github.css');
-    //独立 escape（不引用 md.utils：在 md 自身初始化器里引用 md 会造成循环推断，
-    //vue-tsc 会把 md 推断成 any 并连锁报 TS7022/TS7006）
-    const escapeHtml = (s: string) =>
-      s.replace(/[&<>"']/g, (c) =>
-        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string,
-      );
-    const md = new MarkdownIt({
-      //html:false：内嵌 HTML 一律转义展示（防 XSS）；linkify 自动把裸 URL 变链接
-      html: false,
-      linkify: true,
-      breaks: false,
-      highlight: (str, lang) => {
-        if (lang && hljs.getLanguage(lang)) {
-          try {
-            return `<pre class="hljs"><code>${hljs.highlight(str, { language: lang, ignoreIllegals: true }).value}</code></pre>`;
-          } catch {
-            //语言解析异常时退回纯文本展示
-          }
-        }
-        return `<pre class="hljs"><code>${escapeHtml(str)}</code></pre>`;
-      },
-    });
-    //外链新窗口打开并断开 opener（防 Tab-nabbing）
-    const fallbackLinkOpen: import('markdown-it').RendererRule = (tokens, idx, opts, _env, self) =>
-      self.renderToken(tokens, idx, opts);
-    const defaultLinkOpen = md.renderer.rules.link_open ?? fallbackLinkOpen;
-    md.renderer.rules.link_open = (tokens, idx, opts, env, self) => {
-      tokens[idx].attrSet('target', '_blank');
-      tokens[idx].attrSet('rel', 'noopener noreferrer');
-      return defaultLinkOpen(tokens, idx, opts, env, self);
-    };
-    return (src: string) => md.render(src);
-  })();
-  return mdRendererPromise;
-};
-
 const renderMarkdown = async () => {
   mdRenderLoading.value = true;
   try {
-    const render = await getMdRenderer();
+    const render = await getMarkdownRenderer();
     mdHtml.value = render(previewText.value);
   } catch (e) {
     console.error('[XCFilePreviewModal] Markdown 渲染失败', e);
@@ -181,6 +215,19 @@ const watermarkText = computed(() => {
 
 const CAD_EXTS = ['dwg', 'dxf'];
 const SVG_EXTS = ['svg'];
+
+/**
+ * 识别面板可见性：
+ * - 视频/音频：showTranscript 开启即显示（逐句时间轴，可点跳）
+ * - 图片：仅 OCR 可识别的位图（svg 无识别链路）且 showTranscript 开启时显示（纯文本，无时间轴）
+ */
+const showTranscriptPanel = computed(() => {
+  if (!props.showTranscript) return false;
+  if (previewKind.value === 'video' || previewKind.value === 'audio') return true;
+  return previewKind.value === 'image' && !SVG_EXTS.includes(extOf());
+});
+const showImageTranscript = computed(() =>
+  previewKind.value === 'image' && showTranscriptPanel.value);
 
 /** 取扩展名：优先 props.ext，缺省从文件名推断 */
 const extOf = (): string => {
@@ -221,6 +268,85 @@ const reloadTextPreview = async () => {
   if (!props.fileId) return;
   await loadTextPreview(props.fileId, true);
   if (previewKind.value === 'markdown') await renderMarkdown();
+};
+
+/** 毫秒 → [mm:ss]，与后端时间轴格式一致 */
+/** 点时间轴跳到对应播放位置：video 走自定义播放器暴露的 seek，audio 直接改 currentTime */
+const seek = (ms: number) => {
+  if (previewKind.value === 'video') {
+    videoPlayerRef.value?.seek(ms);
+  } else if (audioRef.value) {
+    audioRef.value.currentTime = Math.max(0, ms / 1000);
+  }
+};
+defineExpose({ seek });
+
+const clearTranscriptTimer = () => {
+  if (transcriptTimer) {
+    clearTimeout(transcriptTimer);
+    transcriptTimer = null;
+  }
+};
+onBeforeUnmount(clearTranscriptTimer);
+
+/** 拉取识别状态 + 逐句时间轴；processing 时每 3 秒轮询，最多 60 轮（约 3 分钟） */
+const applyTranscript = async () => {
+  const [ocrRes, segRes] = await Promise.all([
+    getOcrTextApi(props.fileId),
+    getMediaTranscriptApi(props.fileId),
+  ]);
+  if (ocrRes.code === 200) {
+    ocrStatus.value = ocrRes.data?.status ?? '';
+    ocrText.value = ocrRes.data?.ocrText ?? '';
+  }
+  if (segRes.code === 200 && Array.isArray(segRes.data)) {
+    transcriptLines.value = segRes.data.map((row: MediaTranscriptRecord) => ({
+      key: `${row.fileId}-${row.seq}`,
+      time: formatMs(row.startMs),
+      text: row.content,
+      startMs: row.startMs,
+      seek: () => seek(row.startMs),
+    }));
+  }
+};
+const pollTranscript = async () => {
+  try {
+    await applyTranscript();
+    if (ocrStatus.value === 'processing' && transcriptRounds < 60) {
+      transcriptRounds += 1;
+      transcriptTimer = setTimeout(() => void pollTranscript(), 3000);
+      return;
+    }
+  } catch {
+    // 查询失败不打断预览，用户可点「识别」重试
+  }
+  transcriptLoading.value = false;
+};
+const loadTranscript = () => {
+  clearTranscriptTimer();
+  ocrStatus.value = '';
+  ocrText.value = '';
+  transcriptLines.value = [];
+  activeLineIndex.value = -1;
+  transcriptRounds = 0;
+  if (!props.showTranscript || !props.fileId) return;
+  transcriptLoading.value = true;
+  void pollTranscript();
+};
+
+const handleTranscriptRetry = async (force = false) => {
+  if (!props.fileId) return;
+  try {
+    const res = await retryOcrApi(props.fileId, undefined, force);
+    if (res.code === 200) {
+      message.success('已提交识别，识别中…');
+      void loadTranscript();
+    } else {
+      message.error(res.msg || '提交识别失败');
+    }
+  } catch {
+    message.error('提交识别失败');
+  }
 };
 
 const load = async () => {
@@ -290,6 +416,7 @@ const load = async () => {
       const res = await fetcher(props.fileId, true);
       if (res.code === 200 && res.data) {
         previewSrc.value = res.data;
+        loadTranscript();
       } else {
         visible.value = false;
         message.error(res.msg || '获取预览地址失败');
@@ -306,6 +433,8 @@ const load = async () => {
     const res = await fetcher(props.fileId, true);
     if (res.code === 200 && res.data) {
       previewSrc.value = res.data;
+      //图片（OCR 可识别格式）与媒体一致：预览页内嵌识别文字面板
+      if (showImageTranscript.value) loadTranscript();
     } else {
       visible.value = false;
       message.error(res.msg || '获取预览地址失败');
@@ -319,7 +448,11 @@ const load = async () => {
 
 // 打开或目标文件变化时加载
 watch(() => [visible.value, props.fileId] as const, ([v]) => {
-  if (v && props.fileId) load();
+  if (v && props.fileId) {
+    load();
+  } else {
+    clearTranscriptTimer();
+  }
 });
 </script>
 
@@ -329,7 +462,10 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
    （见 pre.hljs 注释）。 */
 .preview-body {
   position: relative;
-  height: 70vh;
+  /* 全屏弹窗下 .ant-modal-body 是 flex:1 的确定高度，height:100% 正好铺满；
+     非全屏弹窗 body 高度为 auto，百分比失效，由 min-height 保留原 70vh 观感。 */
+  height: 100%;
+  min-height: 70vh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -341,10 +477,10 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
   margin: auto;
 }
 
-.preview-image {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+/* 图片查看器：占满预览区，内部自适应缩放 + 缩放/平移/旋转交互 */
+.preview-image-viewer {
+  width: 100%;
+  height: 100%;
 }
 
 .preview-frame {
@@ -362,6 +498,104 @@ watch(() => [visible.value, props.fileId] as const, ([v]) => {
 /* 音频：固定宽度居中（原生控件只有一条控制栏） */
 .preview-audio {
   width: min(560px, 90%);
+}
+
+/* 媒体 + 识别文字面板：播放器在上、时间轴在下，暗色主题走 --xc-* 变量 */
+.media-layout {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.media-player-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* 音频：原生控件只有一条控制栏——播放器区收缩为控件自然高度贴顶，
+   识别面板占其余全部高度（🔴 面板必须 min-height:0：否则其自动最小高度=全部文字
+   内容高度，会把布局撑到超出预览区，配合垂直居中把播放器裁出可视区）。
+   min-height:70vh 兜底非全屏弹窗（height:100% 对 auto 父高不生效，flex:1 会塌缩） */
+.media-layout.audio-only {
+  min-height: 70vh;
+}
+.media-layout.audio-only .media-player-wrap {
+  flex: none;
+}
+.media-layout.audio-only .preview-audio {
+  margin: 16px 0;
+}
+.media-layout.audio-only .transcript-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+.transcript-panel {
+  flex: none;
+  height: 260px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--xc-border);
+  background: var(--xc-bg-container);
+}
+.transcript-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--xc-border);
+  color: var(--xc-text-main);
+}
+.transcript-title {
+  font-weight: 600;
+}
+.transcript-loading,
+.transcript-empty {
+  margin: auto;
+  color: var(--xc-text-sub);
+  font-size: 13px;
+}
+.transcript-lines {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 14px;
+}
+.transcript-line {
+  display: flex;
+  gap: 10px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--xc-text-main);
+  line-height: 1.6;
+}
+.transcript-line:hover {
+  background: var(--xc-primary-bg);
+}
+
+/* 播放联动：当前播放位置对应的句子高亮 */
+.transcript-line.active {
+  background: var(--xc-primary-bg);
+}
+
+.transcript-line.active .transcript-time {
+  font-weight: 600;
+}
+.transcript-time {
+  flex: none;
+  color: var(--xc-primary);
+  font-variant-numeric: tabular-nums;
+}
+.transcript-plain {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--xc-text-main);
+  line-height: 1.6;
 }
 
 .preview-office {

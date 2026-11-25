@@ -3,8 +3,7 @@ package com.xuanchen.common.db;
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.xuanchen.common.exception.BusinessException;
 import jakarta.annotation.PostConstruct;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
@@ -21,9 +20,8 @@ import java.util.List;
  * @date 2026-11-15
  */
 @Component
+@Slf4j
 public class DbVendorProvider {
-
-    private static final Logger log = LoggerFactory.getLogger(DbVendorProvider.class);
 
     private final DbVendor vendor;
     private final DbDialect dialect;

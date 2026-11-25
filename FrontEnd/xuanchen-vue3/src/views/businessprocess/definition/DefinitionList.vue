@@ -1,10 +1,10 @@
 <template>
-  <XCListPage ref="listRef" :url="url" :columns="columns" :query-form-items="queryFormItems"
-    :query-params="queryParams" :buttons="{ add: true }" export-title="流程配置">
+  <XCListPage ref="listRef" :url="url" :columns="columns" :query-form-items="queryFormItems" :query-params="queryParams"
+    :buttons="{ add: true }" export-title="流程配置">
     <!-- 操作列：设计 / 启用|停用 / 编辑 / 删除 -->
     <template #operation="{ record, handleEdit, handleDelete }">
       <a @click="handleDesign(record)">
-        <NodeIndexOutlined /> 设计
+        <HighlightOutlined /> 设计
       </a>
       <a-divider type="vertical"></a-divider>
       <a-popconfirm v-if="record.status === 1" title="确定停用该流程吗？" placement="left"

@@ -1,5 +1,6 @@
 package com.xuanchen.common.utils;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -15,7 +16,7 @@ public final class JsonUtils {
     public static String toJson(Object obj) {
         try {
             return MAPPER.writeValueAsString(obj);
-        } catch (Exception e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("JSON 序列化失败", e);
         }
     }
@@ -23,7 +24,7 @@ public final class JsonUtils {
     public static <T> T fromJson(String json, Class<T> clazz) {
         try {
             return MAPPER.readValue(json, clazz);
-        } catch (Exception e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("JSON 反序列化失败", e);
         }
     }
@@ -34,7 +35,7 @@ public final class JsonUtils {
     public static <T> T fromJson(String json, TypeReference<T> typeRef) {
         try {
             return MAPPER.readValue(json, typeRef);
-        } catch (Exception e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("JSON 反序列化失败", e);
         }
     }
@@ -43,7 +44,7 @@ public final class JsonUtils {
         try {
             return MAPPER.readValue(json, new TypeReference<Map<String, Object>>() {
             });
-        } catch (Exception e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("JSON 反序列化失败", e);
         }
     }
@@ -51,7 +52,7 @@ public final class JsonUtils {
     public static JsonNode parseToJsonNode(String json) {
         try {
             return MAPPER.readTree(json);
-        } catch (Exception e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("JSON 解析失败", e);
         }
     }

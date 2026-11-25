@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.ai.mapper.LogAiMapper">
+    <!-- 按动作分组 -->
+    <select id="actionStatsSince" resultType="java.util.Map">
+        SELECT action, COUNT(*) AS calls
+        FROM log_ai
+        WHERE create_time &gt;= #{begin}
+        GROUP BY action
+        ORDER BY calls DESC
+    </select>
+
+    <!-- 按模块分组 -->
+    <select id="moduleStatsSince" resultType="java.util.Map">
+        SELECT module, COUNT(*) AS calls
+        FROM log_ai
+        WHERE create_time &gt;= #{begin}
+        GROUP BY module
+        ORDER BY calls DESC
+    </select>
+
+    <!-- 按天趋势（username 非空时仅统计该用户） -->
+    <select id="trendSince" resultType="java.util.Map">
+        SELECT CAST(create_time AS DATE) AS date, COUNT(*) AS calls
+        FROM log_ai
+        WHERE create_time &gt;= #{begin}
+          <if test="username != null and username != ''">
+              AND username = #{username}
+          </if>
+        GROUP BY CAST(create_time AS DATE)
+        ORDER BY date
+    </select>
+
+    <!-- 活跃用户 TOP -->
+    <select id="userTopSince" resultType="java.util.Map">
+        SELECT username, COUNT(*) AS calls
+        FROM log_ai
+        WHERE create_time &gt;= #{begin} AND username IS NOT NULL
+        GROUP BY username
+        ORDER BY calls DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

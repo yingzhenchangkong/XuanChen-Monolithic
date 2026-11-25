@@ -87,6 +87,12 @@ export const columnsIndex = [
     ellipsis: true,
   },
   {
+    title: '可见性',
+    dataIndex: 'visibility',
+    align: 'center' as const,
+    width: 90,
+  },
+  {
     title: '向量化模型',
     dataIndex: 'embedModel',
     align: 'center' as const,
@@ -121,7 +127,7 @@ export const columnsIndex = [
     dataIndex: 'operation',
     key: 'operation',
     align: 'center' as const,
-    width: 220,
+    width: 160,
   },
 ];
 
@@ -207,6 +213,6 @@ export const columnsDoc = [
     dataIndex: 'operation',
     key: 'operation',
     align: 'center' as const,
-    width: 150,
+    width: 160,
   },
 ];

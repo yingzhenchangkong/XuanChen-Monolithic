@@ -112,6 +112,8 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
             // 不这样做的话，退出登录后长连接依旧存活、仍能收到服务端推送
             String sessionId = authServiceCommon.getSessionIdByToken(token);
             redisUtil.del(AuthConst.PREFIX_USER_TOKEN + token);
+            // 清理历史双键会话残留（旧版 sb3 写入，两端共用 Redis 时可能遇到）
+            redisUtil.del(AuthConst.PREFIX_ONLINE_META + token);
             WebSocketServer.closeSessionOnLogout(sessionId, token);
         }
         Set<String> indexKeys = redisUtil.scanKeys(AuthConst.PREFIX_USER_BY_IP + username + "_*");

@@ -1,0 +1,37 @@
+/**
+ * bpmn-js 画布 UI 主题适配（配套 bpmnTheme.ts）。
+ *
+ * 使用方需在根节点加 .xc-bpmn-themed：
+ * - 流程设计器根 .bpm-designer
+ * - 审批弹窗流程图预览外层 .bpm-bpmn-preview-wrap
+ * （.djs-container 的 class 会被 bpmn-js 覆盖，主题类只能挂在外层）
+ *
+ * bpmn-js 把 --bio-* 默认令牌定义在 .bio-theme-parent 上，即 .djs-container 自身，
+ * 所以这里必须用后代选择器（.xc-bpmn-themed .djs-container）才能让覆盖生效。
+ */
+
+.xc-bpmn-themed .djs-container,
+.xc-bpmn-themed .bjs-container {
+  --bio-surface: var(--xc-bg-container, #ffffff);
+  --bio-surface-overlay: var(--xc-bg-container, #ffffff);
+  --bio-surface-subtle: var(--xc-bg-container, #ffffff);
+  --bio-surface-medium: var(--xc-primary-bg, #f0f0f0);
+  --bio-text: var(--xc-text-main, rgba(0, 0, 0, 0.88));
+  --bio-text-subtle: var(--xc-text-sub, rgba(0, 0, 0, 0.45));
+  --bio-text-subtlest: var(--xc-text-muted, rgba(0, 0, 0, 0.35));
+  --bio-border: var(--xc-border, #f0f0f0);
+  --bio-border-disabled: var(--xc-border, #f0f0f0);
+  --bio-primary: var(--xc-primary, #1677ff);
+  --bio-focus: var(--xc-primary, #1677ff);
+  --bio-primary-surface: var(--xc-primary-bg, #e6f4ff);
+  --bio-focus-surface: var(--xc-primary-bg, #e6f4ff);
+  --bio-canvas-accent: var(--xc-primary, #1677ff);
+  --bio-canvas-accent-subtle: var(--xc-border, #f0f0f0);
+  --bio-selected-surface: var(--xc-primary-bg, #e6f4ff);
+  --bio-selected-text: var(--xc-text-main, rgba(0, 0, 0, 0.88));
+}
+
+/* 画布底色比容器深一档，与顶栏/属性面板形成层次；亮色主题回到浅灰 */
+.xc-bpmn-themed .djs-container {
+  background: var(--ant-color-bg-layout, #f5f5f5);
+}

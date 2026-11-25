@@ -1,82 +1,90 @@
 import { reactive } from 'vue';
+import { getDictSelect } from '@/views/system/dict/dict.api';
+import type { SelectOption } from '@/types/api';
 
-/** 人员类型映射（与 sys_dict person_type 一致） */
-export const personTypeMap: Record<number, { text: string; color: string }> = {
-  1: { text: '正式员工', color: 'green' },
-  2: { text: '外协', color: 'blue' },
-  3: { text: '临时人员', color: 'orange' },
+/** 人员模块用到的字典编码。文案与标签色全部由「字典管理」维护，前端不再写死条目。 */
+export const PERSON_DICT_CODE = {
+  gender: 'gender',
+  maritalStatus: 'marital_status',
+  education: 'education',
+  personType: 'person_type',
+  personStatus: 'person_status',
+} as const;
+
+export type PersonDictKey = keyof typeof PERSON_DICT_CODE;
+
+/** 字典项：在通用 SelectOption 上带出字典里配置的标签色 */
+export interface PersonDictOption extends SelectOption {
+  color?: string;
+}
+
+/**
+ * 5 组字典的运行时数据。数组引用保持不变（splice），这样查询下拉、弹窗下拉、
+ * 列表 tag 和详情标签共用同一份响应式数据，字典改完刷新页面即可生效。
+ */
+export const personDicts = reactive<Record<PersonDictKey, PersonDictOption[]>>({
+  gender: [],
+  maritalStatus: [],
+  education: [],
+  personType: [],
+  personStatus: [],
+});
+
+let loaded = false;
+
+/**
+ * 拉取 5 组字典（只取启用且未删除的项）。
+ * 人员字段在库里是 tinyint，字典值统一转成数字，保证下拉回显与提交类型一致；
+ * 非纯数字的自定义项保留原字符串。接口失败保持空数组，下次进页面可重试。
+ */
+export const loadPersonDicts = async (): Promise<void> => {
+  if (loaded) return;
+  const keys = Object.keys(PERSON_DICT_CODE) as PersonDictKey[];
+  const results = await Promise.all(keys.map((key) => getDictSelect(PERSON_DICT_CODE[key])));
+  keys.forEach((key, index) => {
+    const options = results[index]
+      .filter((row) => row.status !== 0 && row.delFlag !== 1)
+      .map((row) => {
+        const raw = String(row.value ?? row.dictItemValue ?? '');
+        return {
+          label: String(row.label ?? row.dictItemText ?? ''),
+          value: /^\d+$/.test(raw) ? Number(raw) : raw,
+          color: row.color == null || row.color === '' ? undefined : String(row.color),
+        };
+      })
+      .filter((opt) => opt.label && opt.value !== '');
+    if (options.length) {
+      personDicts[key].splice(0, personDicts[key].length, ...options);
+    }
+  });
+  loaded = true;
 };
 
-/** 人员状态映射（与 sys_dict person_status 一致） */
-export const personStatusMap: Record<number, { text: string; color: string }> = {
-  1: { text: '在职', color: 'green' },
-  2: { text: '试用', color: 'blue' },
-  3: { text: '离职', color: 'volcano' },
-  4: { text: '退休', color: 'default' },
+/** 字典值 -> 显示文案；字典里没有的历史值原样显示，空值显示占位符 */
+export const dictText = (key: PersonDictKey, value: unknown): string => {
+  if (value === undefined || value === null || value === '') return '-';
+  return personDicts[key].find((opt) => String(opt.value) === String(value))?.label ?? String(value);
 };
 
-/** 性别映射 */
-export const genderMap: Record<number, string> = {
-  1: '男',
-  2: '女',
+/** 字典值 -> 标签色；没配颜色返回 undefined，由 a-tag 用默认样式 */
+export const dictColor = (key: PersonDictKey, value: unknown): string | undefined =>
+  personDicts[key].find((opt) => String(opt.value) === String(value))?.color;
+
+/**
+ * hex 标签色的文字色修正
+ * antd-vue 4 的 a-tag 收到 hex 时只设背景、不改文字色：亮主题深底 / 暗主题浅底都会看不清。
+ * 按背景相对亮度给文字色，预设色名走 antd 自身样式，无需处理。
+ */
+export const tagTextStyle = (color?: string): Record<string, string> => {
+  if (!color?.startsWith('#')) return {};
+  const hex = color.slice(1);
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return {};
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  const light = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+  return light ? { color: 'rgba(0, 0, 0, 0.85)' } : { color: '#fff' };
 };
-
-/** 婚姻状况映射 */
-export const maritalMap: Record<number, string> = {
-  1: '未婚',
-  2: '已婚',
-  3: '离异',
-  4: '丧偶',
-};
-
-/** 学历映射 */
-export const educationMap: Record<number, string> = {
-  1: '小学',
-  2: '初中',
-  3: '高中',
-  4: '大专',
-  5: '本科',
-  6: '研究生',
-};
-
-/** 性别选项 */
-export const genderOptions = [
-  { label: '男', value: 1 },
-  { label: '女', value: 2 },
-];
-
-/** 婚姻状况选项 */
-export const maritalOptions = [
-  { label: '未婚', value: 1 },
-  { label: '已婚', value: 2 },
-  { label: '离异', value: 3 },
-  { label: '丧偶', value: 4 },
-];
-
-/** 学历选项 */
-export const educationOptions = [
-  { label: '小学', value: 1 },
-  { label: '初中', value: 2 },
-  { label: '高中', value: 3 },
-  { label: '大专', value: 4 },
-  { label: '本科', value: 5 },
-  { label: '研究生', value: 6 },
-];
-
-/** 人员类型选项 */
-export const personTypeOptions = [
-  { label: '正式员工', value: 1 },
-  { label: '外协', value: 2 },
-  { label: '临时人员', value: 3 },
-];
-
-/** 人员状态选项 */
-export const personStatusOptions = [
-  { label: '在职', value: 1 },
-  { label: '试用', value: 2 },
-  { label: '离职', value: 3 },
-  { label: '退休', value: 4 },
-];
 
 /** 查询参数 */
 export const queryParams = reactive({
@@ -124,64 +132,62 @@ export const columns = [
     title: '姓名',
     dataIndex: 'realName',
     align: 'left',
-    width: 110
+    width: 125
   },
   {
     title: '照片',
     dataIndex: 'photo',
     align: 'center',
-    width: 80
+    width: 60
   },
   {
     title: '性别',
     dataIndex: 'gender',
     align: 'center',
-    width: 70
+    width: 60
   },
   {
     title: '人员编码',
     dataIndex: 'personCode',
     align: 'left',
-    width: 110
+    width: 100
   },
   {
     title: '部门',
     dataIndex: 'deptNames',
     align: 'left',
-    width: 180,
+    width: 125,
     ellipsis: true
   },
   {
     title: '岗位',
     dataIndex: 'postNames',
     align: 'left',
-    width: 160,
+    width: 125,
     ellipsis: true
   },
   {
     title: '手机号',
     dataIndex: 'mobile',
     align: 'left',
-    width: 125
   },
   {
-    title: '人员类型',
+    title: '类型',
     dataIndex: 'personType',
     align: 'center',
-    width: 100
+    width: 80
   },
   {
-    title: '人员状态',
+    title: '状态',
     dataIndex: 'status',
     align: 'center',
-    width: 95
+    width: 60
   },
   {
     title: '操作',
     dataIndex: 'operation',
     align: 'center',
     width: 210,
-    // 固定在表格右侧，横向滚动时始终可见
     fixed: 'right' as const
   },
 ];

@@ -37,8 +37,8 @@ public interface AuthConst {
      */
     String PREFIX_USER_TOKEN = "PREFIX_USER_TOKEN_";
     /**
-     * 在线会话元数据（JSON：登录IP、终端类型等）的键前缀，与令牌键一一对应。
-     * 注意：不能以 PREFIX_USER_TOKEN_ 开头，否则会被在线用户扫描 PREFIX_USER_TOKEN_* 误扫到。
+     * 历史兼容：旧版 sb3 曾把会话元数据单独存在此前缀下；现统一内嵌到 PREFIX_USER_TOKEN_ 的值（JSON）。
+     * 仅用于清理/读取存量双键会话，禁止再写入；不能以 PREFIX_USER_TOKEN_ 开头以免被在线用户扫描误命中。
      */
     String PREFIX_ONLINE_META = "PREFIX_ONLINE_META_";
     /**

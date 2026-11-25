@@ -2,15 +2,21 @@ package com.xuanchen.filemanage.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.common.entity.Result;
+import com.xuanchen.common.event.FileRecognizeEvent;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.filemanage.entity.FileInfo;
+import com.xuanchen.filemanage.entity.FileMediaTranscript;
+import com.xuanchen.filemanage.entity.FileOcrText;
 import com.xuanchen.filemanage.service.IFileInfoService;
+import com.xuanchen.filemanage.service.IFileMediaTranscriptService;
+import com.xuanchen.filemanage.service.IFileOcrTextService;
 import com.xuanchen.filemanage.service.IFileQuotaService;
 import com.xuanchen.filemanage.service.IFileShareService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.shiro.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,11 +60,31 @@ public class FileInfoController {
     private com.xuanchen.filemanage.service.IFileFolderService fileFolderService;
     @Autowired
     private com.xuanchen.filemanage.service.IFileChunkService fileChunkService;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
+    @Autowired
+    private IFileOcrTextService ocrTextService;
+    @Autowired
+    private IFileMediaTranscriptService mediaTranscriptService;
+
+    /** 可识别扩展名：图片 + PDF（OCR）+ 音视频（ASR），其余格式不触发识别 */
+    private static final Set<String> OCR_EXTS = Set.of(
+            "jpg", "jpeg", "png", "bmp", "gif", "webp", "pdf",
+            "mp4", "mov", "webm", "ogg", "mp3", "wav", "flac", "m4a");
+
+    /**
+     * 是否需要触发 OCR 识别：扩展名在白名单内且 mode 非 none。
+     * 模式默认 file（仅文件中心）；kbId 与 fileAndKb 搭配才有效。
+     */
+    private static boolean needRecognize(String ext, String mode) {
+        return mode != null && !"none".equals(mode) && ext != null && OCR_EXTS.contains(ext.toLowerCase());
+    }
 
     /**
      * 通用文件上传
      *
-     * @param request    multipart 请求（file=文件，bizType=业务类型，默认 common）
+     * @param request    multipart 请求（file=文件，bizType=业务类型，默认 common，
+     *                   recognizeMode=file/none/fileAndKb 默认 file，kbId=目标知识库）
      * @return 元数据摘要 {id, name, ext, size, previewUrl}
      */
     @PostMapping("/upload")
@@ -70,9 +96,12 @@ public class FileInfoController {
         }
         String bizType = request.getParameter("bizType");
         String folderId = request.getParameter("folderId");
+        String mode = request.getParameter("recognizeMode");
+        String kbId = request.getParameter("kbId");
         try {
             FileInfo info = fileInfoService.upload(file, bizType == null || bizType.isBlank() ? "common" : bizType,
                     username, folderId);
+            publishRecognize(info, mode, kbId, username);
             Map<String, Object> data = new HashMap<>();
             data.put("id", info.getId());
             data.put("name", info.getOriginalName());
@@ -315,6 +344,12 @@ public class FileInfoController {
     public Result<List<Map<String, Object>>> shareMy(HttpServletRequest request) {
         String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         List<com.xuanchen.filemanage.entity.FileShare> shares = fileShareService.listMine(username);
+        // 批量预取文件信息，避免逐条 getById 造成 N+1 查询
+        java.util.Set<String> fileIds = shares.stream().map(com.xuanchen.filemanage.entity.FileShare::getFileId)
+                .filter(id -> id != null && !id.isBlank()).collect(java.util.stream.Collectors.toSet());
+        Map<String, FileInfo> fileInfoMap = fileIds.isEmpty() ? java.util.Collections.emptyMap()
+                : fileInfoService.listByIds(fileIds).stream()
+                        .collect(java.util.stream.Collectors.toMap(FileInfo::getId, info -> info, (a, b) -> a));
         List<Map<String, Object>> rows = shares.stream().map(share -> {
             Map<String, Object> row = new HashMap<>();
             row.put("id", share.getId());
@@ -324,7 +359,7 @@ public class FileInfoController {
             row.put("visitCount", share.getVisitCount());
             row.put("hasCode", share.getShareCode() != null && !share.getShareCode().isBlank());
             row.put("createTime", share.getCreateTime());
-            FileInfo info = fileInfoService.getById(share.getFileId());
+            FileInfo info = fileInfoMap.get(share.getFileId());
             row.put("fileName", info != null ? info.getOriginalName() : "（文件已删除）");
             row.put("fileExt", info != null ? info.getExt() : "");
             row.put("fileSize", info != null ? info.getFileSize() : 0);
@@ -430,11 +465,21 @@ public class FileInfoController {
                                                  @RequestParam(name = "folderId", required = false) String folderId,
                                                  @RequestParam(name = "totalChunks") int totalChunks,
                                                  @RequestParam(name = "chunkSize") long chunkSize,
+                                                 @RequestParam(name = "recognizeMode", defaultValue = "file") String recognizeMode,
+                                                 @RequestParam(name = "kbId", required = false) String kbId,
                                                  HttpServletRequest request) {
         String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         try {
-            return Result.success(fileChunkService.init(fileName, fileSize, md5, bizType, folderId,
-                    totalChunks, chunkSize, username));
+            Map<String, Object> result = fileChunkService.init(fileName, fileSize, md5, bizType, folderId,
+                    totalChunks, chunkSize, username);
+            // 秒传在 init 即返回 file：这里就要发识别事件，否则永不识别
+            if (Boolean.TRUE.equals(result.get("instant")) && result.get("file") instanceof Map<?, ?> summary
+                    && summary.get("id") instanceof String fileId) {
+                publishRecognize(fileInfoService.getById(fileId), recognizeMode, kbId, username);
+            } else if (result.get("uploadId") instanceof String uploadId) {
+                fileChunkService.saveRecognizeOptions(uploadId, recognizeMode, kbId, username);
+            }
+            return Result.success("获取成功!", result);
         } catch (IllegalArgumentException e) {
             return Result.badRequest(e.getMessage());
         } catch (Exception e) {
@@ -474,13 +519,106 @@ public class FileInfoController {
                                                      HttpServletRequest request) {
         String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         try {
-            return Result.success("上传成功!", fileChunkService.complete(uploadId, username));
+            // 🔴 complete() 内部会清理 Redis meta，识别参数必须先读
+            Map<String, String> options = fileChunkService.getRecognizeOptions(uploadId, username);
+            Map<String, Object> result = fileChunkService.complete(uploadId, username);
+            if (result.get("file") instanceof Map<?, ?> summary && summary.get("id") instanceof String fileId) {
+                publishRecognize(fileInfoService.getById(fileId),
+                        options.get("mode"), options.get("kbId"), username);
+            }
+            return Result.success("上传成功!", result);
         } catch (IllegalArgumentException e) {
             return Result.badRequest(e.getMessage());
         } catch (Exception e) {
             log.error("分片合并失败 uploadId={}", uploadId, e);
             return Result.error("分片合并失败，请重试！");
         }
+    }
+
+    /**
+     * 发布 OCR 识别事件：非图片/PDF 或 mode=none 跳过；fileAndKb 缺 kbId 降级为 file。
+     * <p>事件在 ai 模块异步消费，注册 processing 记录失败不影响上传主流程。</p>
+     */
+    private void publishRecognize(FileInfo info, String mode, String kbId, String username) {
+        if (info == null || !needRecognize(info.getExt(), mode)) {
+            return;
+        }
+        String finalMode = "fileAndKb".equals(mode) && kbId != null && !kbId.isBlank() ? mode : "file";
+        try {
+            ocrTextService.start(info.getId(), info.getOriginalName(), username);
+            eventPublisher.publishEvent(new FileRecognizeEvent(this, info.getId(),
+                    finalMode, finalMode.equals(mode) ? kbId : null, username, info.getOriginalName(), isAdmin()));
+        } catch (Exception e) {
+            log.warn("[OCR] 识别事件发布失败 fileId={}（不影响上传）", info.getId(), e);
+        }
+    }
+
+    /** 识别文本/状态查询（文件属主或 admin 可见）：前端列表角标与「查看识别文字」入口。 */
+    @GetMapping("/ocrText")
+    public Result<FileOcrText> ocrText(@RequestParam(name = "fileId") String fileId,
+                                       HttpServletRequest request) {
+        String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        FileOcrText record = ocrTextService.getById(fileId);
+        if (record == null) {
+            return Result.success("获取成功!", null);
+        }
+        if (!username.equals(record.getUsername()) && !isAdmin()) {
+            return Result.badRequest("无权查看该文件的识别文本！");
+        }
+        return Result.success("获取成功!", record);
+    }
+
+    /**
+     * 音视频逐句时间轴（点文稿跳转用）：属主或 admin 可见。
+     * <p>空列表表示该文件未转写、转写失败或不是媒体，前端据此隐藏时间轴面板。</p>
+     */
+    @GetMapping("/mediaTranscript")
+    public Result<List<FileMediaTranscript>> mediaTranscript(@RequestParam(name = "fileId") String fileId,
+                                                             HttpServletRequest request) {
+        String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        FileInfo info = fileInfoService.getById(fileId);
+        if (info == null) {
+            return Result.success("获取成功!", java.util.Collections.emptyList());
+        }
+        String owner = info.getUsername();
+        if (owner != null && !username.equals(owner) && !isAdmin()) {
+            return Result.badRequest("无权查看该文件的转写时间轴！");
+        }
+        return Result.success("获取成功!", mediaTranscriptService.segmentsOf(fileId));
+    }
+
+    /**
+     * 识别/重新识别：无记录可直接识别；failed 可重试；force=true 覆盖已完成结果重跑。
+     * <p>仅属主/admin 可操作，ai 未启用则无消费者（记录停留在 processing）。</p>
+     */
+    @PostMapping("/ocrText/retry")
+    public Result<String> ocrTextRetry(@RequestParam(name = "fileId") String fileId,
+                                       @RequestParam(name = "kbId", required = false) String kbId,
+                                       @RequestParam(name = "force", required = false, defaultValue = "false") boolean force,
+                                       HttpServletRequest request) {
+        String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        FileInfo info = fileInfoService.getById(fileId);
+        if (info == null || !needRecognize(info.getExt(), "file")) {
+            return Result.badRequest("该文件不支持 OCR 识别！");
+        }
+        FileOcrText record = ocrTextService.getById(fileId);
+        // 属主以 file_info 为准，无识别记录时同样拦截越权
+        String owner = record != null ? record.getUsername() : info.getUsername();
+        if (owner != null && !username.equals(owner) && !isAdmin()) {
+            return Result.badRequest("无权识别该文件的文字！");
+        }
+        if (record != null && !force && !"failed".equals(record.getStatus())) {
+            return Result.badRequest("该文件正在识别或已完成，如要覆盖请重新识别！");
+        }
+        boolean started = force
+                ? ocrTextService.restart(fileId, info.getOriginalName(), username)
+                : ocrTextService.start(fileId, info.getOriginalName(), username);
+        if (!started) {
+            return Result.badRequest("该文件正在识别或已完成，无需重试！");
+        }
+        eventPublisher.publishEvent(new FileRecognizeEvent(this, fileId,
+                kbId != null && !kbId.isBlank() ? "fileAndKb" : "file", kbId, username, info.getOriginalName(), isAdmin()));
+        return Result.success("已提交识别!");
     }
 
     private static boolean isInline(String ext) {

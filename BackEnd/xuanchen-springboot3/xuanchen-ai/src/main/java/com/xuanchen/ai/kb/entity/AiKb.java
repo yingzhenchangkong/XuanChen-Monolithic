@@ -57,6 +57,11 @@ public class AiKb implements Serializable {
     private Integer status;
 
     /**
+     * 可见性（1公开-全员可见可用 2私有-仅属主与协作者）
+     */
+    private Integer visibility;
+
+    /**
      * 删除状态（0正常，1已删除）
      */
     @TableLogic

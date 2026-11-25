@@ -335,6 +335,27 @@ public class FileChunkServiceImpl implements IFileChunkService {
         return meta;
     }
 
+    @Override
+    public void saveRecognizeOptions(String uploadId, String mode, String kbId, String username) {
+        Map<String, Object> meta = loadMeta(uploadId, username);
+        meta.put("recognizeMode", mode);
+        meta.put("kbId", kbId);
+        saveMeta(meta);
+    }
+
+    @Override
+    public Map<String, String> getRecognizeOptions(String uploadId, String username) {
+        Map<String, String> options = new HashMap<>();
+        try {
+            Map<String, Object> meta = loadMeta(uploadId, username);
+            options.put("mode", String.valueOf(meta.getOrDefault("recognizeMode", "file")));
+            options.put("kbId", (String) meta.get("kbId"));
+        } catch (IllegalArgumentException e) {
+            options.put("mode", "file");
+        }
+        return options;
+    }
+
     private void saveMeta(Map<String, Object> meta) {
         redisUtil.set(KEY_PREFIX + meta.get("uploadId"), JsonUtils.toJson(meta), TASK_TTL.toSeconds());
     }

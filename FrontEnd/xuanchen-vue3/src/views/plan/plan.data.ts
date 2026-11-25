@@ -1,11 +1,59 @@
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
+import { getUserSelect } from '@/views/system/account/account.api';
+import type { SelectOption } from '@/types/api';
+
+/** 后端 /system/account/select 返回的原始字段（前端会重映射成 SelectOption） */
+interface AccountCandidate {
+  userName?: string;
+  nickName?: string;
+  personName?: string;
+}
+
+/** 账号列表下拉（value=userName, label=昵称优先，其次账号）；单例懒加载 */
+let accountOptionsPromise: Promise<SelectOption[]> | null = null;
+export const accountOptions = ref<SelectOption[]>([]);
+/** userName → 昵称 的映射，用于列表列"账号转中文" */
+export const accountNickMap = ref<Record<string, string>>({});
+
+export const loadAccountOptions = async (): Promise<SelectOption[]> => {
+  if (accountOptions.value.length) {
+    return accountOptions.value;
+  }
+  if (accountOptionsPromise) {
+    return accountOptionsPromise;
+  }
+  accountOptionsPromise = (async () => {
+    const raw = (await getUserSelect()) as unknown as AccountCandidate[];
+    const options = (raw ?? [])
+      .filter((u) => !!u.userName)
+      .map((u) => {
+        const label = u.nickName || u.personName || u.userName as string;
+        const userName = u.userName as string;
+        accountNickMap.value[userName] = label;
+        return { label: `${label}（${userName}）`, value: userName };
+      });
+    accountOptions.value = options;
+    return options;
+  })().finally(() => {
+    accountOptionsPromise = null;
+  });
+  return accountOptionsPromise;
+};
+
+/** 把账号翻译成昵称显示；映射缺失时回退账号本身 */
+export const accountLabelOf = (userName: unknown): string => {
+  if (!userName) return '';
+  const u = String(userName);
+  return accountNickMap.value[u] ?? u;
+};
 
 /** 项目列表查询参数（XCQueryForm 就地修改该对象） */
 export const queryParams = reactive({ projectName: '', ownerUserName: '' });
 
 export const queryFormItems = reactive([
   { name: 'projectName', label: '项目名称', type: 'input' as const, placeholder: '请输入项目名称' },
-  { name: 'ownerUserName', label: '负责人', type: 'input' as const, placeholder: '请输入负责人账号' },
+  { name: 'ownerUserName', label: '负责人', type: 'select' as const, placeholder: '请选择负责人',
+    options: [] as SelectOption[], allowClear: true, showSearch: true, optionFilterProp: 'label' },
 ]);
 
 export const columnsIndex = [
@@ -14,12 +62,11 @@ export const columnsIndex = [
     customRender: ({ index }: { index: number }) => index + 1
   },
   { title: '项目编号', dataIndex: 'projectCode', align: 'left', width: 140 },
-  { title: '项目名称', dataIndex: 'projectName', align: 'left', width: 220 },
+  { title: '项目名称', dataIndex: 'projectName', align: 'left' },
   { title: '负责人', dataIndex: 'ownerUserName', align: 'left', width: 120 },
   { title: '开始日期', dataIndex: 'startDate', align: 'center', width: 120 },
   { title: '结束日期', dataIndex: 'endDate', align: 'center', width: 120 },
   { title: '状态', dataIndex: 'status', align: 'center', width: 90 },
-  { title: '创建时间', dataIndex: 'createTime', align: 'center', width: 170 },
   { title: '操作', dataIndex: 'operation', align: 'center', width: 220 },
 ];
 

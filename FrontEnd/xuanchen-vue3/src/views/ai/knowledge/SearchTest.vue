@@ -25,8 +25,11 @@
 
     <div v-for="(hit, i) in hits" :key="i" class="hit-card">
       <div class="hit-head">
-        <a-tag color="blue">[{{ i + 1 }}]</a-tag>
+        <a-tag class="xc-tag-primary">[{{ i + 1 }}]</a-tag>
         <span class="hit-file">{{ hit.fileName || '未知文档' }}</span>
+        <a-tag v-if="hit.coverage !== undefined" color="geekblue">
+          覆盖 {{ (hit.coverage * 100).toFixed(1) }}%
+        </a-tag>
         <a-tag :color="hit.score >= 0.8 ? 'green' : hit.score >= 0.6 ? 'orange' : 'red'">
           相似度 {{ (hit.score * 100).toFixed(1) }}%
         </a-tag>
@@ -94,15 +97,20 @@ async function onSearch() {
   margin-bottom: 16px;
 }
 .search-tip {
-  color: #999;
+  color: var(--xc-text-sub, #999);
   font-size: 12px;
 }
 .hit-card {
-  border: 1px solid #e8eaee;
+  border: 1px solid var(--xc-border, #e8eaee);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;
-  background: #fafbfc;
+  background: var(--ant-color-fill-quaternary, #fafbfc);
+}
+.xc-tag-primary {
+  color: var(--xc-primary, #1677ff);
+  background: var(--xc-primary-bg, #e6f4ff);
+  border-color: var(--xc-primary, #1677ff);
 }
 .hit-head {
   display: flex;
@@ -121,6 +129,6 @@ async function onSearch() {
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
-  color: #333;
+  color: var(--xc-text-main, #333);
 }
 </style>

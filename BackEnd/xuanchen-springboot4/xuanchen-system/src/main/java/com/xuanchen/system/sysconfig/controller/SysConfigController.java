@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.Set;
 
 /**
@@ -178,9 +179,17 @@ public class SysConfigController {
                     .doRead();
             List<SysConfig> dataList = listener.getDataList();
             List<SysConfig> listSysConfig = new ArrayList<>();
+            // 批量预取已存在的config_key，避免逐行 getOne 造成 N+1 查询
+            Set<String> configkeySet = dataList.stream()
+                    .map(SysConfig::getConfigKey)
+                    .filter(code -> code != null && !code.isBlank())
+                    .collect(Collectors.toSet());
+            Set<String> existSysConfigSet = configkeySet.isEmpty() ? java.util.Collections.emptySet()
+                    : sysConfigService.list(new QueryWrapper<SysConfig>().in("config_key", configkeySet)).stream()
+                    .map(SysConfig::getConfigKey)
+                    .collect(Collectors.toSet());
             for (SysConfig sysConfig : dataList) {
-                SysConfig sysConfigTemp = sysConfigService.getOne(new QueryWrapper<SysConfig>().eq("config_key", sysConfig.getConfigKey()));
-                if (sysConfigTemp != null) {
+                if (existSysConfigSet.contains(sysConfig.getConfigKey())) {
                     continue;
                 }
                 listSysConfig.add(sysConfig);

@@ -1,4 +1,4 @@
-import { reactive, ref } from 'vue';
+import { onUnmounted, reactive, ref } from 'vue';
 import { getAction, putAction, deleteAction, uploadAction, exportAction, postAction } from '@/utils/httpAction';
 import { message } from 'ant-design-vue';
 import type { Result, PageResult, PageQuery } from '@/types/api';
@@ -82,15 +82,25 @@ export const useList = <T = Record<string, unknown>, Q extends PageQuery = PageQ
     state.selectedRowKeys = [];
     state.selectedRows = [];
   }
+  /** 列表请求序号：快速翻页/切条件时只接受最后一次请求的结果，防止旧响应覆盖新页数据 */
+  let loadSeq = 0;
   /** 加载列表 */
   const loadData = async () => {
     if (!url.list) {
       message.error('请设置url.list属性!');
       return;
     }
+    const seq = ++loadSeq;
     try {
       loading.value = true;
-      const res: Result<PageResult<T>> = await getAction<PageResult<T>>(url.list, queryParams);
+      // timeRange 是 rangePicker 的纯 UI 字段（后端只用 beginTime/endTime），
+      // 直接发送会被序列化为 timeRange[0]=... 污染查询。统一在这里剔除，
+      // 页面不再需要「临时清空 + 微任务还原」的脆弱写法（依赖 XCListPage 内部同步时序）。
+      const requestParams = { ...queryParams } as Record<string, unknown>;
+      delete requestParams.timeRange;
+      const res: Result<PageResult<T>> = await getAction<PageResult<T>>(url.list, requestParams);
+      // 过期响应直接丢弃：不写表格、不弹错、也不关闭 loading（由最新请求负责收尾）
+      if (seq !== loadSeq) return;
       // 必须判 code：HTTP 200 但业务失败（如 SQL 异常被统一包装）时 data 可能为 null，
       // 不判 code 直接取 res.data.records 会抛错或静默显示旧/空数据，掩盖真实失败原因。
       // 错误提示由响应拦截器/业务约定统一处理，这里只需保证不用错误响应覆盖表格。
@@ -104,7 +114,7 @@ export const useList = <T = Record<string, unknown>, Q extends PageQuery = PageQ
     } catch {
       // HTTP 4xx/5xx、超时、断网等已由响应拦截器统一提示，这里不再重复弹错
     } finally {
-      loading.value = false;
+      if (seq === loadSeq) loading.value = false;
     }
   }
   /** 添加 */
@@ -217,22 +227,50 @@ export const useList = <T = Record<string, unknown>, Q extends PageQuery = PageQ
       return null;
     }
   }
+  /** 异步导出轮询的消息 key、间隔与超时 */
+  const EXPORT_MSG_KEY = 'xc-export-task';
+  const EXPORT_POLL_INTERVAL = 1000;
+  const EXPORT_MAX_WAIT = 10 * 60 * 1000;
+  /** 导出任务序号：重新导出或组件卸载时递增，旧轮询据此立即退出 */
+  let exportSeq = 0;
+  let exportTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** 取消进行中的导出轮询：组件卸载时调用，避免继续操作已卸载的 UI */
+  const cancelExport = () => {
+    exportSeq++;
+    if (exportTimer) {
+      clearTimeout(exportTimer);
+      exportTimer = null;
+    }
+    message.destroy(EXPORT_MSG_KEY);
+  };
+  onUnmounted(cancelExport);
+
+  /** 等待下一次轮询；返回 false 表示期间已被取消 */
+  const waitForNextPoll = (seq: number): Promise<boolean> =>
+    new Promise((resolve) => {
+      exportTimer = setTimeout(() => {
+        exportTimer = null;
+        resolve(seq === exportSeq);
+      }, EXPORT_POLL_INTERVAL);
+    });
+
   /** 异步导出：提交任务 → 每 1 秒轮询进度 → 成功后凭预签名地址触发下载 */
   const handleAsyncExport = async (title: string) => {
-    const MSG_KEY = 'xc-export-task';
-    const POLL_INTERVAL = 1000;
-    const MAX_WAIT = 10 * 60 * 1000;
+    const seq = ++exportSeq;
     try {
       const res = await postAction<string>(url.exportExcelAsync!, {});
+      if (seq !== exportSeq) return;
       if (res.code !== 200 || !res.data) {
         message.error(res.msg || '提交导出任务失败!');
         return;
       }
       const taskId = res.data;
-      message.loading({ content: '正在生成导出文件…', key: MSG_KEY, duration: 0 });
+      message.loading({ content: '正在生成导出文件…', key: EXPORT_MSG_KEY, duration: 0 });
       const startedAt = Date.now();
-      while (Date.now() - startedAt < MAX_WAIT) {
-        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
+      while (Date.now() - startedAt < EXPORT_MAX_WAIT) {
+        // 可取消等待：卸载/重新导出时不残留定时器，也不再发轮询请求
+        if (!(await waitForNextPoll(seq))) return;
         let progressRes: Result<ExportTaskProgress>;
         try {
           // 单次轮询失败（网络抖动）不中断，继续下一轮
@@ -240,30 +278,33 @@ export const useList = <T = Record<string, unknown>, Q extends PageQuery = PageQ
         } catch {
           continue;
         }
+        // 请求返回期间可能已取消，不再写消息、不触发下载
+        if (seq !== exportSeq) return;
         if (progressRes.code !== 200 || !progressRes.data) {
           // 任务不存在或已过期（如服务重启导致进度丢失）
-          message.error({ content: progressRes.msg || '导出任务不存在或已过期!', key: MSG_KEY, duration: 5 });
+          message.error({ content: progressRes.msg || '导出任务不存在或已过期!', key: EXPORT_MSG_KEY, duration: 5 });
           return;
         }
         const progress = progressRes.data;
         if (progress.status === 'SUCCESS' && progress.downloadUrl) {
-          message.success({ content: '导出完成，已开始下载', key: MSG_KEY, duration: 3 });
+          message.success({ content: '导出完成，已开始下载', key: EXPORT_MSG_KEY, duration: 3 });
           triggerDownload(progress.downloadUrl, progress.fileName || `${title}.xlsx`);
           return;
         }
         if (progress.status === 'FAILED') {
-          message.error({ content: progress.error || '导出失败!', key: MSG_KEY, duration: 5 });
+          message.error({ content: progress.error || '导出失败!', key: EXPORT_MSG_KEY, duration: 5 });
           return;
         }
         message.loading({
           content: `正在生成导出文件…${progress.processed > 0 ? `已处理 ${progress.processed} 条` : ''}`,
-          key: MSG_KEY,
+          key: EXPORT_MSG_KEY,
           duration: 0,
         });
       }
-      message.error({ content: '导出超时，请稍后重试!', key: MSG_KEY, duration: 5 });
+      message.error({ content: '导出超时，请稍后重试!', key: EXPORT_MSG_KEY, duration: 5 });
     } catch (error) {
-      message.destroy(MSG_KEY);
+      if (seq !== exportSeq) return;
+      message.destroy(EXPORT_MSG_KEY);
       // HTTP 4xx/5xx、超时、断网等已由 httpRequest 响应拦截器统一提示
       console.warn('【useList】异步导出失败:', error);
     }

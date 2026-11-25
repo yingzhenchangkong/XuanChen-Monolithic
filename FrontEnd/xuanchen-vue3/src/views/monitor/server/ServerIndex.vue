@@ -28,11 +28,11 @@
 
       <a-row :gutter="12">
         <a-col :xs="24" :lg="14">
-          <a-card title="磁盘明细" size="small" class="block-card">
+          <a-card :title="hasPartitions ? '磁盘分区明细' : '磁盘明细'" size="small" class="block-card">
             <template v-if="diskList.length">
-              <div v-for="d in diskList" :key="d.name" class="disk-item">
+              <div v-for="d in diskList" :key="`${d.scope}-${d.path || d.name}`" class="disk-item">
                 <div class="disk-head">
-                  <span>{{ d.name }}</span>
+                  <span>{{ d.name }}<span v-if="d.path" class="disk-path"> {{ d.path }}{{ d.type ? ` · ${d.type}` : '' }}</span></span>
                   <span :style="{ color: usageColor(d.usagePct) }">{{ d.usagePct }}%</span>
                 </div>
                 <a-progress
@@ -80,13 +80,13 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 
-import { useSettingsStore } from '@/stores';
 import { getServerInfoApi } from './server.api';
 import type { ServerInfo } from './server.types';
 import { columns } from './server.data';
-import { buildGaugeOption, buildTrendOption, echarts, usageColor, type TrendPoint } from './server.charts';
+import { buildGaugeOption, buildTrendOption, usageColor, type TrendPoint } from './server.charts';
+import { useMonitorCharts, monitorTimeLabel } from '@/hooks/useMonitorCharts';
 
 /** 监控信息表格行 */
 interface ServerInfoRow {
@@ -102,18 +102,6 @@ const pct = (v: unknown): number => {
 
 // ---------- 状态 ----------
 const info = ref<ServerInfo>();
-const viewMode = ref<'chart' | 'table'>('chart');
-const paused = ref(false);
-const intervalSec = ref(5);
-const intervalOptions = [
-  { label: '5 秒', value: 5 },
-  { label: '10 秒', value: 10 },
-  { label: '30 秒', value: 30 },
-];
-
-/** 趋势缓冲：5s 间隔 × 60 点 = 最近 5 分钟（纯数据，无需响应式） */
-const MAX_POINTS = 60;
-let history: TrendPoint[] = [];
 
 // ---------- 表格视图数据 ----------
 const dataSourceCPU = ref<ServerInfoRow[]>([]);
@@ -121,80 +109,41 @@ const dataSourceMemory = ref<ServerInfoRow[]>([]);
 const dataSourceDisk = ref<ServerInfoRow[]>([]);
 const dataSourceJVM = ref<ServerInfoRow[]>([]);
 
-// ---------- 图表实例 ----------
-const trendRef = ref<HTMLDivElement | null>(null);
-const gaugeEls = new Map<string, HTMLElement>();
-let trendChart: any = null;
-const gaugeCharts = new Map<string, any>();
-let observer: ResizeObserver | null = null;
-
-const setGaugeRef = (key: string, el: unknown) => {
-  const dom = el as HTMLElement | null;
-  if (dom) gaugeEls.set(key, dom);
-  else gaugeEls.delete(key);
-};
-
-const initCharts = () => {
-  gaugeEls.forEach((el, key) => {
-    if (!gaugeCharts.has(key)) {
-      gaugeCharts.set(key, echarts.init(el));
-    }
-  });
-  if (trendRef.value && !trendChart) {
-    trendChart = echarts.init(trendRef.value);
-  }
-  if (!observer) {
-    observer = new ResizeObserver(() => {
-      gaugeCharts.forEach((c) => c?.resize());
-      trendChart?.resize();
-    });
-    gaugeEls.forEach((el) => observer?.observe(el));
-    if (trendRef.value) observer.observe(trendRef.value);
-  }
-};
-
-const disposeCharts = () => {
-  observer?.disconnect();
-  observer = null;
-  gaugeCharts.forEach((c) => c?.dispose());
-  gaugeCharts.clear();
-  trendChart?.dispose();
-  trendChart = null;
-};
-
-const updateCharts = () => {
-  gaugeCards.forEach((card) => {
-    const chart = gaugeCharts.get(card.key);
-    chart?.setOption(buildGaugeOption(card.value()), true);
-  });
-  trendChart?.setOption(buildTrendOption(history), true);
-};
-
-// 图表配色随主题切换：墨夜等暗色主题下文字/网格换亮色系（见 server.charts.ts chartPalette）
-const settingsStore = useSettingsStore();
-watch(() => settingsStore.themeKey, () => updateCharts());
-
 // ---------- 仪表盘卡片配置 ----------
-/** 磁盘整体使用率：汇总各盘 已用/总容量 */
-const diskOverall = (): { pct: number; used: number; total: number } => {
+/** 磁盘整体使用率：只汇总物理磁盘(scope=disk)，避免把分区明细重复计入；无汇总行时回退全量（兼容旧后端） */
+const diskOverall = computed(() => {
+  const all = info.value?.diskInfos ?? [];
+  const disks = all.filter((d) => d.scope === 'disk');
+  const rows = disks.length ? disks : all;
   let used = 0;
   let total = 0;
-  info.value?.diskInfos?.forEach((d) => {
+  rows.forEach((d) => {
     total += Number(d.total) || 0;
     used += Number(d.used) || 0;
   });
   return { pct: total > 0 ? pct((used / total) * 100) : 0, used, total };
-};
+});
 
-const diskList = computed(() =>
+/** 全部磁盘行（含物理盘汇总与分区明细） */
+const allDiskRows = computed(() =>
   (info.value?.diskInfos ?? []).map((d) => ({
+    scope: d.scope || 'disk',
     name: d.name || '-',
+    path: d.path || '',
+    type: d.type || '',
     total: Number(d.total) || 0,
     used: Number(d.used) || 0,
     free: Number(d.free) || 0,
     usagePct: pct(d.usage),
   })),
 );
+
+/** 磁盘明细卡片优先展示各分区；后端无分区数据时回退为物理盘汇总 */
+const diskList = computed(() => {
+  const partitions = allDiskRows.value.filter((d) => d.scope === 'partition');
+  return partitions.length ? partitions : allDiskRows.value;
+});
+const hasPartitions = computed(() => allDiskRows.value.some((d) => d.scope === 'partition'));
 
 const jvmLabel = computed(() => {
   const d = info.value;
@@ -224,13 +173,24 @@ const gaugeCards = [
   {
     key: 'disk',
     title: '磁盘使用率',
-    value: () => diskOverall().pct,
+    value: () => diskOverall.value.pct,
     sub: () => {
-      const d = diskOverall();
+      const d = diskOverall.value;
       return `已用 ${d.used}G / 总 ${d.total}G`;
     },
   },
 ];
+
+/** 图表生命周期与轮询统一由 hook 管理；fetchData 用闭包延迟引用，避免声明顺序问题 */
+const {
+  viewMode, paused, intervalSec, intervalOptions, trendRef, setGaugeRef, togglePause, updateCharts, pushTrendPoint,
+} = useMonitorCharts<TrendPoint>({
+  gaugeCards: () => gaugeCards,
+  // server 的仪表盘配色由 option 内部按使用率计算，无需传入 color
+  buildGaugeOption: (value) => buildGaugeOption(value),
+  buildTrendOption,
+  fetchData: () => fetchData(),
+});
 
 // ---------- 数据获取与轮询 ----------
 /** 填充表格视图数据（原逻辑保留） */
@@ -247,14 +207,24 @@ const fillTableData = (data: ServerInfo) => {
     { description: '剩余内存(G)', value: data.freeMem },
     { description: '内存使用率', value: data.memUsage },
   ];
+  // 物理盘汇总 + 各分区明细都平铺展示，用「口径」区分，避免总量与各分区混淆
   dataSourceDisk.value =
-    data.diskInfos?.flatMap((item) => [
-      { description: '磁盘名称', value: item.name },
-      { description: '磁盘总容量(G)', value: item.total },
-      { description: '磁盘剩余容量(G)', value: item.free },
-      { description: '磁盘已用容量(G)', value: item.used },
-      { description: '磁盘使用率', value: item.usage },
-    ]) ?? [];
+    data.diskInfos?.flatMap((item) => {
+      const isPart = item.scope === 'partition';
+      const rows: ServerInfoRow[] = [
+        { description: '口径', value: isPart ? '分区' : '物理磁盘汇总' },
+        { description: isPart ? '分区盘符' : '磁盘名称', value: item.name },
+      ];
+      if (item.path) rows.push({ description: '挂载点', value: item.path });
+      if (item.type) rows.push({ description: '类型', value: item.type });
+      rows.push(
+        { description: '总容量(G)', value: item.total },
+        { description: '剩余容量(G)', value: item.free },
+        { description: '已用容量(G)', value: item.used },
+        { description: '使用率', value: `${pct(item.usage)}%` },
+      );
+      return rows;
+    }) ?? [];
   dataSourceJVM.value = [
     { description: 'JVM名称', value: data.jvmName },
     { description: 'JVM版本', value: data.jvmVersion },
@@ -266,17 +236,13 @@ const fillTableData = (data: ServerInfo) => {
   ];
 };
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 const pushTrend = (data: ServerInfo) => {
-  const now = new Date();
-  history.push({
-    time: `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+  pushTrendPoint({
+    time: monitorTimeLabel(),
     cpu: pct(data.cpuUsed),
     mem: pct(data.memUsage),
     jvm: pct(data.jvmUsage),
   });
-  if (history.length > MAX_POINTS) history.shift();
 };
 
 const fetchData = async () => {
@@ -285,54 +251,12 @@ const fetchData = async () => {
     info.value = res.data;
     fillTableData(res.data);
     pushTrend(res.data);
+    // 增量更新：趋势图不闪烁；主题切换时 hook 内部强制重建
     updateCharts();
   } catch {
     // 拉取失败保留上一次数据，不打断轮询
   }
 };
-
-// 轮询间隔不低于 5s：后端采集 CPU 有 1s sleep，请求本身就耗时约 1s
-let timer: number | undefined;
-const startTimer = () => {
-  stopTimer();
-  timer = window.setInterval(fetchData, intervalSec.value * 1000);
-};
-const stopTimer = () => {
-  if (timer) {
-    clearInterval(timer);
-    timer = undefined;
-  }
-};
-
-const togglePause = () => {
-  paused.value = !paused.value;
-  if (paused.value) {
-    stopTimer();
-  } else {
-    fetchData();
-    startTimer();
-  }
-};
-
-watch(intervalSec, () => {
-  if (!paused.value) startTimer();
-});
-
-onMounted(() => {
-  nextTick(() => {
-    initCharts();
-    // 图表先画空坐标，轮询首帧返回后填充
-    trendChart?.setOption(buildTrendOption(history), true);
-    gaugeCards.forEach((card) => gaugeCharts.get(card.key)?.setOption(buildGaugeOption(0), true));
-  });
-  fetchData();
-  startTimer();
-});
-
-onBeforeUnmount(() => {
-  stopTimer();
-  disposeCharts();
-});
 </script>
 
 <style scoped>
@@ -410,6 +334,11 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   font-size: 13px;
   margin-bottom: 2px;
+}
+
+.disk-path {
+  color: var(--xc-text-sub);
+  font-size: 12px;
 }
 
 .disk-sub {

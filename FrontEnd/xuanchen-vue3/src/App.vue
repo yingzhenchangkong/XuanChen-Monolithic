@@ -89,9 +89,10 @@ const rootTheme = computed(() => {
  * 把当前主题的 --xc-* CSS 变量写到 :root（业务/编辑器壳子的 scoped 样式引用）。
  * 用 watchEffect 而非 computed 副作用；路由强制暗色时同样要覆盖变量。
  * 注意：不能用 antd 的 theme.cssVar——antd-vue 4.2.6 不支持该配置（静默忽略）。
- * 🔴 切换前先移除上一轮变量：各主题变量集合不再要求完全一致（侧栏变量只有水墨/墨夜有），
- * 否则从墨夜切回经典会残留 --xc-sider-* 旧值。
- * data-xc-theme 供侧栏 CSS 限定作用域：classic 不命中任何覆盖规则，保持 antd 默认视觉。
+ * 🔴 切换前先移除上一轮变量：各主题变量集合不要求完全一致，
+ * 否则从带侧栏变量的主题切回未定义某变量的主题会残留旧值。
+ * data-xc-theme 供顶栏/侧栏 CSS 限定作用域（选择器不限主题 key）：
+ * 8 主题均定义了全套 header/sider 变量（classic 为 antd 默认值兜底），route-dark 用墨夜侧栏组。
  */
 let appliedThemeVars: string[] = [];
 

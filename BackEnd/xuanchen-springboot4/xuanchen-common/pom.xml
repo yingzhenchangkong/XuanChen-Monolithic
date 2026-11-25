@@ -79,6 +79,14 @@
             <artifactId>jsoup</artifactId>
             <version>1.21.2</version>
         </dependency>
+
+        <!-- 日志目录动态解析（LogPathDefiner 实现 logback PropertyDefiner）仅编译期需要，
+        运行期由 starter-logging 提供，provided 不打包 -->
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <!-- 多数据库交付：默认打 MySQL + PostgreSQL 驱动（开发与测试零配置）。
@@ -98,7 +106,7 @@
                 </dependency>
             </dependencies>
         </profile>
-        <!-- SQL Server 驱动由 Spring Boot BOM 管理版本（4.1.x=13.4.0.jre11）。
+        <!-- SQL Server 驱动由 Spring Boot BOM 管理版本（4.2.x=13.6.2.jre11）。
              默认不打，交付 SQL Server 包时加 -Pdb-sqlserver。 -->
         <profile>
             <id>db-sqlserver</id>

@@ -89,17 +89,24 @@ public class OnlineUserInfoServiceImpl extends ServiceImpl<OnlineUserInfoMapper,
                         log.warn("在线用户扫描发现空 token 脏键，已跳过：{}", key);
                         continue;
                     }
-                    // 从令牌中提取用户名
+                    // 优先从会话元数据取用户名，否则从令牌解析
+                    String usernameFromMeta = null;
                     String username = userService.getUserNameByToken(token);
                     if (username != null) {
                         // 读取登录会话元数据（登录IP、会话ID、终端类型）；历史会话无元数据时展示 "-"
                         String ip = "-";
                         String sessionId = "-";
                         String deviceType = "-";
-                        Object metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+                        Object metaObj = redisUtil.get(key);
+                        if (!(metaObj instanceof String ms) || !ms.startsWith("{")) {
+                            // 兼容旧版双键会话
+                            metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+                        }
                         if (metaObj instanceof String metaStr && metaStr.startsWith("{")) {
                             try {
                                 Map<String, Object> meta = JsonUtils.parseToMap(metaStr);
+                                Object metaUser = meta.get("username") != null ? meta.get("username") : meta.get("userName");
+                                usernameFromMeta = metaUser == null ? null : metaUser.toString();
                                 String metaIp = (String) meta.get("ip");
                                 String metaSessionId = (String) meta.get("sessionId");
                                 String metaDevice = (String) meta.get("deviceType");
@@ -115,6 +122,10 @@ public class OnlineUserInfoServiceImpl extends ServiceImpl<OnlineUserInfoMapper,
                             } catch (Exception ignored) {
                                 //元数据损坏时按缺省展示，不影响列表
                             }
+                        }
+                        // 元数据中的用户名优先（兼容旧版双键会话与跨端共用 Redis）
+                        if (StringUtil.isNotEmpty(usernameFromMeta)) {
+                            username = usernameFromMeta;
                         }
                         // 根据用户名获取用户信息
                         Map<String, Object> user = userService.getUserByUserName(username);

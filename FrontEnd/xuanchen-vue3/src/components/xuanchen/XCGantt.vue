@@ -266,14 +266,19 @@ onBeforeUnmount(() => {
 <style scoped>
 /* 局部覆盖 dhtmlx 皮肤变量：明色下与官方默认值一致，暗色（html[data-gantt-theme=dark]）下
    由官方暗色变量集兜底、再被这里的 antd 桥接变量接管，让甘特贴合墨夜/科技/暖夜的底色。
-   注意 dhtmlx 原版并未定义 container-background / grid-body-background 等变量
-   （靠透明露出外层背景），这里显式补全让渲染路径确定 */
+   🔴 dhtmlx 官方 dark 皮肤只重定义了约 20 个 base 变量，而真正画网格底色的
+   task-row-background / grid-body-background / task-background 等派生变量官方从未定义，
+   渲染时落到透明并露出 :root 的 base-colors-background=#141414（中性黑）→ 与科技/暖夜割裂。
+   这里把"实际被 CSS 引用但官方未定义"的底色变量全部显式补全为应用主题变量。 */
 .xc-gantt {
   --dhx-gantt-container-background: var(--ant-color-bg-container, #fff);
   --dhx-gantt-container-color: var(--ant-color-text, rgba(0, 0, 0, .88));
-  --dhx-gantt-grid-body-background: transparent;
+  --dhx-gantt-grid-body-background: var(--ant-color-bg-container, #fff);
+  --dhx-gantt-task-row-background: var(--ant-color-bg-container, #fff);
+  --dhx-gantt-task-row-background--odd: var(--ant-color-bg-container, #fff);
   --dhx-gantt-scale-background: var(--ant-color-bg-layout, #f5f5f5);
   --dhx-gantt-base-colors-background: var(--ant-color-bg-container, #fff);
+  --dhx-gantt-base-colors-background-alt: var(--ant-color-fill-quaternary, #f6f6f6);
   --dhx-gantt-base-colors-text-base: var(--ant-color-text, rgba(0, 0, 0, .88));
   --dhx-gantt-base-colors-text-light: var(--ant-color-text-secondary, rgba(0, 0, 0, .45));
   --dhx-gantt-base-colors-border: var(--ant-color-border, #d9d9d9);
@@ -304,5 +309,17 @@ onBeforeUnmount(() => {
 .xc-gantt :deep(.gantt_task_scale) {
   color: var(--ant-color-text-primary, rgba(0, 0, 0, .88));
   background: var(--ant-color-bg-layout, #f5f5f5);
+}
+
+/* 显式兜底：行/数据区底色直接取主题容器色，绕开 dhtmlx 未定义变量的解析歧义 */
+.xc-gantt :deep(.gantt_row),
+.xc-gantt :deep(.gantt_task_row),
+.xc-gantt :deep(.gantt_grid_data) {
+  background-color: var(--ant-color-bg-container, #fff);
+}
+
+.xc-gantt :deep(.gantt_task_cell),
+.xc-gantt :deep(.gantt_grid_cell) {
+  border-color: var(--ant-color-border-secondary, #f0f0f0);
 }
 </style>

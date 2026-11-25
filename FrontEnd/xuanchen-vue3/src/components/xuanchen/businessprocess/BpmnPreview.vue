@@ -1,5 +1,5 @@
 <template>
-  <div class="bpm-bpmn-preview-wrap">
+  <div class="bpm-bpmn-preview-wrap xc-bpmn-themed">
     <div ref="viewerRef" class="bpm-bpmn-preview"></div>
     <div v-if="error" class="bpm-bpmn-preview-error">{{ error }}</div>
   </div>
@@ -10,6 +10,8 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Viewer from 'bpmn-js/lib/Viewer';
 import 'bpmn-js/dist/assets/diagram-js.css';
 import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+import './bpmn/bpmn-theme.css';
+import { getBpmnRendererThemeConfig } from './bpmn/bpmnTheme';
 
 const props = defineProps<{
   bpmnXml?: string;
@@ -36,7 +38,10 @@ const render = async () => {
   }
   try {
     if (!viewer) {
-      viewer = new Viewer({ container: viewerRef.value });
+      viewer = new Viewer({
+        container: viewerRef.value,
+        bpmnRenderer: getBpmnRendererThemeConfig(),
+      });
     }
     await viewer.importXML(xml);
     viewer.get('canvas').zoom('fit-viewport', 'auto');
@@ -72,7 +77,7 @@ watch(() => [props.bpmnXml, props.currentKeys, props.passedKeys], () => {
   width: 100%;
   height: 100%;
   min-height: 220px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--xc-border);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -88,7 +93,7 @@ watch(() => [props.bpmnXml, props.currentKeys, props.passedKeys], () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #999;
+  color: var(--xc-text-muted);
   font-size: 13px;
 }
 

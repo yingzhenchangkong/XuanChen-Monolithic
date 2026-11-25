@@ -3,7 +3,7 @@
     <a-alert type="info" show-icon style="margin-bottom: 8px"
       message="以下内容在服务器临时目录生成，未写入输出目录；确认无误后再点「代码生成」落盘。" />
     <a-row :gutter="12" style="height: calc(100% - 46px)">
-      <a-col :span="7" style="height: 100%; overflow: auto; border-right: 1px solid #f0f0f0">
+      <a-col :span="7" style="height: 100%; overflow: auto; border-right: 1px solid var(--xc-border, #f0f0f0)">
         <a-empty v-if="!files.length" description="没有生成任何文件" />
         <div v-for="file in files" :key="file.path" class="preview-item"
           :class="{ 'preview-item-active': file.path === current?.path }" @click="selectFile(file)">
@@ -64,7 +64,7 @@ defineExpose({ show });
   font-size: 12px;
 
   &:hover {
-    background: #f5f5f5;
+    background: var(--ant-color-bg-text-hover, #f5f5f5);
   }
 }
 
@@ -82,7 +82,7 @@ defineExpose({ show });
 .preview-title {
   font-weight: 600;
   padding-bottom: 6px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--xc-border, #f0f0f0);
   margin-bottom: 8px;
   word-break: break-all;
 }
@@ -94,6 +94,6 @@ defineExpose({ show });
   line-height: 18px;
   white-space: pre-wrap;
   word-break: break-all;
-  color: #262626;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
 }
 </style>

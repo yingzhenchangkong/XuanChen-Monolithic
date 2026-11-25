@@ -69,20 +69,26 @@ public class WsAuthInitializer {
         if (cached == null) {
             return null;
         }
-        // Redis 会话存在后再校验 JWT 签名/过期/用户名（与 HTTP 过滤器同一实现）
+        // Redis 会话存在后再校验 JWT 签名/过期/用户名（与 HTTP 过滤器同一实现）；
+        // 缓存值是元数据 JSON，不能当 JWT 验签
         if (!JwtUtil.verify(token, username)) {
             return null;
         }
         // 会话ID与 HTTP 侧同一标识，供"登出/被踢"按会话精确断开 WebSocket；
         // 历史会话元数据无该字段时为 null，调用方退化为按令牌匹配
-        return new WsAuthBridge.SessionContext(username, extractSessionId(cached));
+        return new WsAuthBridge.SessionContext(username, extractSessionId(token, cached));
     }
 
     /**
      * 从会话元数据 JSON 中读取会话ID；缺失/损坏返回 null
      */
-    private String extractSessionId(Object cachedMeta) {
-        if (!(cachedMeta instanceof String meta) || !meta.startsWith("{")) {
+    private String extractSessionId(String token, Object cached) {
+        Object metaObj = cached;
+        if (!(metaObj instanceof String meta) || !meta.startsWith("{")) {
+            // 兼容旧版双键会话：token 键的值是 token 字符串，元数据在 META 独立键
+            metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+        }
+        if (!(metaObj instanceof String meta) || !meta.startsWith("{")) {
             return null;
         }
         try {

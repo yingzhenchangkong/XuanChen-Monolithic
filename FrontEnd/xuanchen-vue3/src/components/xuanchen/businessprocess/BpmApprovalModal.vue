@@ -275,7 +275,7 @@ defineExpose({ open });
 .bpm-approval-right {
   flex: 1;
   min-width: 260px;
-  border-left: 1px solid #f0f0f0;
+  border-left: 1px solid var(--xc-border);
   padding-left: 16px;
   overflow-y: auto;
 }
@@ -320,18 +320,18 @@ defineExpose({ open });
 }
 
 .bpm-record-user {
-  color: #666;
+  color: var(--xc-text-sub);
   font-size: 12px;
 }
 
 .bpm-record-sub {
-  color: #999;
+  color: var(--xc-text-muted);
   font-size: 12px;
   margin-top: 2px;
 }
 
 .bpm-record-opinion {
-  background: #f5f5f5;
+  background: var(--ant-color-fill-quaternary, #f5f5f5);
   border-radius: 4px;
   padding: 4px 8px;
   font-size: 12px;

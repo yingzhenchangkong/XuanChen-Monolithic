@@ -58,42 +58,52 @@ export const columns = [
   {
     title: '操作用户',
     dataIndex: 'userName_dictText',
-    align: 'left'
+    align: 'left',
+    width: 100
   },
   {
     title: '模块',
     dataIndex: 'module',
-    align: 'left'
+    align: 'left',
+    width: 80
   },
   {
     title: '操作时间',
     dataIndex: 'operationTime',
-    align: 'left'
+    align: 'left',
+    width: 100
   },
   {
     title: '操作类型',
     dataIndex: 'operationType',
-    align: 'center'
+    align: 'left',
+    width: 80
   },
   {
     title: '请求URL',
     dataIndex: 'requestUrl',
-    align: 'left'
+    align: 'left',
+    ellipsis: true,
+    width: 150
   },
   {
     title: '请求参数',
     dataIndex: 'requestParams',
-    align: 'left'
+    align: 'left',
+    ellipsis: true,
+    width: 150
   },
   {
     title: 'IP地址',
     dataIndex: 'ipAddress',
-    align: 'left'
+    align: 'left',
+    width: 120
   },
   {
     title: '状态',
     dataIndex: 'status',
-    align: 'left'
+    align: 'left',
+    width: 80
   },
   {
     title: '操作描述',

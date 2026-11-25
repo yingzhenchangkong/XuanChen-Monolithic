@@ -90,16 +90,11 @@ const showNetworkToast = (text: string) => {
   message.error(text);
 };
 
-/** 刷新令牌进行中标志：并发多个 401 时只发起一次刷新，其余排队等待 */
-let isRefreshing = false;
-/** 刷新期间排队的请求：刷新成功后用新 token 重试，失败后统一 reject */
-let pendingRequests: Array<{
-  resolve: (value: any) => void;
-  reject: (reason?: any) => void;
-  config: any;
-}> = [];
-
-/** 刷新令牌进行中的 Promise：axios 和 fetch 共用，避免重复刷新 */
+/**
+ * 刷新令牌进行中的 Promise（唯一去重源）。
+ * HTTP 401 被动续期、SSE/fetch 主动刷新、冷启动会话恢复三条路径全部复用它，
+ * 避免各自维护标志导致并发重复请求 /auth/refresh（旧实现有三套去重互不相通）。
+ */
 let refreshPromise: Promise<string | null> | null = null;
 
 /**
@@ -131,85 +126,31 @@ export const refreshAccessToken = async (): Promise<string | null> => {
 };
 
 /**
- * 尝试用 httpOnly cookie 中的刷新令牌静默换取新访问令牌。
- * 成功则更新本地 token 并重试原请求（及排队请求），失败则走登出流程。
+ * 401 被动续期：复用 refreshAccessToken 的 refreshPromise，与 SSE/冷启动共用同一次刷新。
+ * 并发 401 各自 await 同一个 Promise，拿到 token 后只重试自己的请求（无需 pendingRequests 队列）；
+ * 刷新失败统一走登出处置，handleUnauthorized 内部自带有无重复跳转的去重。
  */
 const tryRefreshToken = async (originalError: any): Promise<any> => {
-  if (isRefreshing) {
-    return new Promise((resolve, reject) => {
-      pendingRequests.push({ resolve, reject, config: originalError.config });
-    });
+  const token = await refreshAccessToken();
+  if (token) {
+    return service(originalError.config);
   }
-
-  isRefreshing = true;
-
-  try {
-    // 响应拦截器已把 axios 响应解包为后端 Result，这里与 httpAction.requestJson 采用同一套类型收口
-    const res = (await service.post('/auth/refresh', {}, { _isRefreshRequest: true } as any)) as unknown as Result<LoginResult>;
-    if (res?.code === 200) {
-      const { token, ...userInfo } = res.data;
-      useAuthStore().setToken(token);
-      useAuthStore().setUserInfo(userInfo);
-
-      for (const { resolve, config } of pendingRequests) {
-        resolve(service(config));
-      }
-      pendingRequests = [];
-
-      return service(originalError.config);
-    } else {
-      for (const { reject } of pendingRequests) {
-        reject(originalError);
-      }
-      pendingRequests = [];
-      handleUnauthorized();
-      return Promise.reject(originalError);
-    }
-  } catch (refreshError) {
-    for (const { reject } of pendingRequests) {
-      reject(refreshError);
-    }
-    pendingRequests = [];
-    handleUnauthorized();
-    return Promise.reject(refreshError);
-  } finally {
-    isRefreshing = false;
-  }
+  handleUnauthorized();
+  return Promise.reject(originalError);
 };
-
-/** 冷启动静默刷新进行中的 Promise：并发导航复用同一次请求，避免重复打 /auth/refresh */
-let bootstrapPromise: Promise<boolean> | null = null;
 
 /**
  * 冷启动静默刷新：页面首次加载、本地无访问令牌时，尝试用 httpOnly Cookie 中的刷新令牌
  * 恢复会话——这正是"记住我"要实现的跨浏览器会话免登录。
  *
- * 与 tryRefreshToken 的区别：后者是"已登录但访问令牌过期"的被动续期，本函数是"冷启动
- * 本地无任何凭据"时的主动恢复。二者复用同一 service 实例，并用 _isRefreshRequest 抑制失败
- * 提示：未勾选/已过期的用户本就该静默落到登录页，不应弹出"登录已过期"。
+ * 场景与 401 被动续期不同（冷启动无任何本地凭据），但刷新请求本身完全同构，
+ * 因此直接复用 refreshAccessToken 的单一 Promise 去重：并发导航/SSE 不会重复打 /auth/refresh。
+ * 刷新请求带 _isRefreshRequest 抑制失败提示，未勾选或已过期的用户静默落到登录页。
  *
  * 成功写入 token/userInfo 并返回 true；无 Cookie、已过期、账号异常等一律返回 false（不抛错）。
  */
-export const bootstrapSessionByRefreshToken = (): Promise<boolean> => {
-  if (!bootstrapPromise) {
-    bootstrapPromise = (service.post('/auth/refresh', {}, { _isRefreshRequest: true } as any) as unknown as Promise<Result<LoginResult>>)
-      .then((res) => {
-        if (res?.code === 200 && res.data?.token) {
-          const { token, ...userInfo } = res.data;
-          useAuthStore().setToken(token);
-          useAuthStore().setUserInfo(userInfo);
-          return true;
-        }
-        return false;
-      })
-      .catch(() => false)
-      .finally(() => {
-        // 复位以便下次冷启动重新尝试；本次导航仍会拿到已解析的结果
-        bootstrapPromise = null;
-      });
-  }
-  return bootstrapPromise;
-};
+export const bootstrapSessionByRefreshToken = (): Promise<boolean> =>
+  refreshAccessToken().then((token) => !!token);
 
 //响应拦截器
 service.interceptors.response.use(

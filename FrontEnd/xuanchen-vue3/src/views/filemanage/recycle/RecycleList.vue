@@ -4,7 +4,7 @@
     <!-- 类型/大小列 -->
     <template #bodyCell="{ column, record }">
       <template v-if="column.dataIndex === 'ext'">
-        <a-tag color="blue">{{ String(record.ext).toUpperCase() }}</a-tag>
+        <a-tag class="xc-file-ext-tag">{{ String(record.ext).toUpperCase() }}</a-tag>
       </template>
       <template v-else-if="column.dataIndex === 'fileSize'">
         {{ formatFileSize(record.fileSize as number) }}

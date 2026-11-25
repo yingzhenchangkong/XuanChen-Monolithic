@@ -35,7 +35,7 @@
         @dragover.prevent="canvasDropActive = true" @dragleave="canvasDropActive = false"
         @drop.prevent="onCanvasDrop">
         <div v-if="!fields.length" class="fd-empty">
-          <InboxOutlined style="font-size: 40px; color: #c9cdd4" />
+          <InboxOutlined class="fd-empty-icon" />
           <p>从左侧拖入控件开始设计表单</p>
           <p class="fd-empty-tip">控件默认半行宽（多列并排），选中后可在右侧调整占列；多行输入默认整行</p>
         </div>
@@ -358,7 +358,10 @@ const openPreview = () => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #f5f6f7;
+  background: var(--ant-color-bg-layout);
+  /* 兜底：未单独声明 color 的纯 HTML 文字（标题/字段标签等）不能靠继承 body 深色，
+     否则暗色主题下黑字压深底；统一在这里给正文色，子元素按需再覆盖 */
+  color: var(--xc-text-main);
 }
 
 .fd-toolbar {
@@ -366,12 +369,13 @@ const openPreview = () => {
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e5e6eb;
+  background: var(--ant-color-bg-container);
+  border-bottom: 1px solid var(--xc-border);
 }
 
 .fd-title {
   font-weight: 500;
+  color: var(--xc-text-main);
 }
 
 .fd-spacer {
@@ -386,7 +390,8 @@ const openPreview = () => {
 
 .fd-panel-title {
   font-size: 13px;
-  color: #4e5969;
+  font-weight: 600;
+  color: var(--xc-text-main);
   margin-bottom: 10px;
 }
 
@@ -394,8 +399,8 @@ const openPreview = () => {
 .fd-palette {
   width: 200px;
   padding: 12px;
-  background: #fff;
-  border-right: 1px solid #e5e6eb;
+  background: var(--ant-color-bg-container);
+  border-right: 1px solid var(--xc-border);
   overflow: auto;
 }
 
@@ -411,24 +416,26 @@ const openPreview = () => {
   align-items: center;
   gap: 4px;
   padding: 10px 4px;
-  border: 1px dashed #d8dce6;
+  border: 1px dashed var(--xc-border);
   border-radius: 6px;
   font-size: 12px;
-  color: #4e5969;
+  color: var(--xc-text-sub);
   cursor: grab;
   user-select: none;
-  background: #fafbfc;
+  /* 用主题主色浅底而非 --ant-color-fill-quaternary：后者在暗色桥接里是全局固定
+     #2a2a2a 中性灰（不随科技/暖夜的主题色走），会与深蓝/咖啡面板割裂成"灰底蓝框" */
+  background: var(--xc-primary-bg);
 }
 
 .fd-palette-item:hover {
-  border-color: #5f95ff;
-  color: #165dff;
+  border-color: var(--xc-primary);
+  color: var(--xc-primary);
 }
 
 .fd-palette-tip {
   margin-top: 12px;
   font-size: 12px;
-  color: #86909c;
+  color: var(--xc-text-muted);
   text-align: center;
 }
 
@@ -440,7 +447,7 @@ const openPreview = () => {
 }
 
 .fd-canvas.drop-active {
-  outline: 2px dashed #5f95ff;
+  outline: 2px dashed var(--xc-primary);
   outline-offset: -6px;
 }
 
@@ -450,12 +457,17 @@ const openPreview = () => {
   align-items: center;
   gap: 8px;
   margin-top: 120px;
-  color: #86909c;
+  color: var(--xc-text-muted);
+}
+
+.fd-empty-icon {
+  font-size: 40px;
+  color: var(--xc-text-muted);
 }
 
 .fd-empty-tip {
   font-size: 12px;
-  color: #a9aeb8;
+  color: var(--xc-text-muted);
 }
 
 /* 画布内 24 列网格：控件按 span 占列，天然支持多列并排 */
@@ -470,19 +482,19 @@ const openPreview = () => {
 .fd-field {
   position: relative;
   padding: 12px 40px 12px 16px;
-  background: #fff;
-  border: 1px solid #e5e6eb;
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--xc-border);
   border-radius: 6px;
   cursor: grab;
 }
 
 .fd-field.selected {
-  border-color: #5f95ff;
-  box-shadow: 0 0 0 2px rgba(95, 149, 255, 0.15);
+  border-color: var(--xc-primary);
+  box-shadow: 0 0 0 2px var(--xc-primary-bg);
 }
 
 .fd-field.drag-over {
-  border-top: 2px solid #5f95ff;
+  border-top: 2px solid var(--xc-primary);
 }
 
 .fd-field-label {
@@ -502,7 +514,7 @@ const openPreview = () => {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: #86909c;
+  color: var(--xc-text-muted);
 }
 
 .fd-field-actions a {
@@ -510,7 +522,7 @@ const openPreview = () => {
 }
 
 .fd-field-actions a:hover {
-  color: #165dff;
+  color: var(--xc-primary);
 }
 
 .fd-field-actions .fd-danger:hover {
@@ -521,8 +533,8 @@ const openPreview = () => {
 .fd-props {
   width: 280px;
   padding: 12px;
-  background: #fff;
-  border-left: 1px solid #e5e6eb;
+  background: var(--ant-color-bg-container);
+  border-left: 1px solid var(--xc-border);
   overflow: auto;
 }
 
@@ -531,14 +543,14 @@ const openPreview = () => {
 }
 
 .fd-panel-empty {
-  color: #86909c;
+  color: var(--xc-text-muted);
   font-size: 13px;
   padding-top: 24px;
 }
 
 .fd-panel-hint {
   font-size: 12px;
-  color: #a9aeb8;
+  color: var(--xc-text-muted);
   margin-top: 4px;
   line-height: 1.6;
 }

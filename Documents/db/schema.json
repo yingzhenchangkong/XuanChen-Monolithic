@@ -193,6 +193,13 @@
           "comment": "状态(1启用0停用)"
         },
         {
+          "name": "visibility",
+          "type": "int",
+          "nullable": true,
+          "default": "1",
+          "comment": "可见性(1公开-全员可见可用 2私有-仅属主与协作者)"
+        },
+        {
           "name": "del_flag",
           "type": "int",
           "nullable": true,
@@ -237,6 +244,155 @@
           "unique": false,
           "columns": [
             "kb_name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ai_kb_snapshot",
+      "comment": "AI知识库快照（配置+文档清单，回滚走重新解析）",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键（雪花）"
+        },
+        {
+          "name": "kb_id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "所属知识库id（ai_kb.id）"
+        },
+        {
+          "name": "snapshot_name",
+          "type": "varchar(100)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "快照名称"
+        },
+        {
+          "name": "config_json",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "知识库配置快照(JSON)：名称/描述/向量模型/分块参数/状态/可见性"
+        },
+        {
+          "name": "doc_json",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "文档清单快照(JSON数组)：fileId/fileName/fileType/md5，不复制文件本体"
+        },
+        {
+          "name": "doc_count",
+          "type": "int",
+          "nullable": true,
+          "default": "0",
+          "comment": "快照时文档数量"
+        },
+        {
+          "name": "remark",
+          "type": "varchar(500)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "备注"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建人"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_kbsnap_kb",
+          "unique": false,
+          "columns": [
+            "kb_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ai_kb_collaborator",
+      "comment": "AI知识库协作成员",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键（雪花）"
+        },
+        {
+          "name": "kb_id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "知识库id（ai_kb.id）"
+        },
+        {
+          "name": "username",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "协作者登录名"
+        },
+        {
+          "name": "permission",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "2",
+          "comment": "协作权限（1=可编辑，2=只读）"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建者（知识库属主）"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "uk_kb_collab",
+          "unique": true,
+          "columns": [
+            "kb_id",
+            "username"
+          ]
+        },
+        {
+          "name": "idx_kb_collab_user",
+          "unique": false,
+          "columns": [
+            "username"
           ]
         }
       ]
@@ -288,6 +444,41 @@
           "comment": "用户反馈：0无/1赞/-1踩"
         },
         {
+          "name": "input_tokens",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "本轮输入token数（Ollama prompt_eval_count）"
+        },
+        {
+          "name": "output_tokens",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "本轮输出token数（Ollama eval_count）"
+        },
+        {
+          "name": "first_token_ms",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "首token延迟（毫秒，用户消息落库后开始计时）"
+        },
+        {
+          "name": "total_ms",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "整轮流式总耗时（毫秒）"
+        },
+        {
+          "name": "model_id",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "实际使用的对话模型标识"
+        },
+        {
           "name": "create_time",
           "type": "datetime",
           "nullable": true,
@@ -304,6 +495,101 @@
           "unique": false,
           "columns": [
             "session_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ai_prompt_template",
+      "comment": "AI提示词模板（助手角色设定）",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键（雪花）"
+        },
+        {
+          "name": "template_name",
+          "type": "varchar(100)",
+          "nullable": false,
+          "default": null,
+          "comment": "模板名称"
+        },
+        {
+          "name": "template_desc",
+          "type": "varchar(500)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "用途说明"
+        },
+        {
+          "name": "prompt_content",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "角色设定文本（覆盖系统提示词首段；RAG 引用规则由后端拼接不可覆盖）"
+        },
+        {
+          "name": "is_default",
+          "type": "tinyint(1)",
+          "nullable": true,
+          "default": "0",
+          "comment": "是否默认(1是0否；全局最多一条，助手未选模板时使用)"
+        },
+        {
+          "name": "status",
+          "type": "int",
+          "nullable": true,
+          "default": "1",
+          "comment": "状态(1启用0停用)"
+        },
+        {
+          "name": "del_flag",
+          "type": "int",
+          "nullable": true,
+          "default": "0",
+          "comment": "删除标志(0正常1删除)"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建人"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        },
+        {
+          "name": "update_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新人"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_prompt_name",
+          "unique": false,
+          "columns": [
+            "template_name"
           ]
         }
       ]
@@ -348,6 +634,13 @@
           "comment": "当日上限（冗余存储）"
         },
         {
+          "name": "rule_scope",
+          "type": "varchar(16)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "额度来源维度：USER/ROLE/DEPT/GLOBAL/ADMIN/YML"
+        },
+        {
           "name": "create_time",
           "type": "datetime",
           "nullable": true,
@@ -375,6 +668,140 @@
           ]
         }
       ]
+    },
+    {
+      "name": "ai_quota_rule",
+      "comment": "AI差异化配额规则",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键"
+        },
+        {
+          "name": "scope_type",
+          "type": "int",
+          "nullable": false,
+          "default": null,
+          "comment": "维度：1=用户 2=角色 3=部门 99=全局"
+        },
+        {
+          "name": "scope_value",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "对象：username/role_code/dept_code，全局固定GLOBAL"
+        },
+        {
+          "name": "daily_limit",
+          "type": "int",
+          "nullable": true,
+          "default": "0",
+          "comment": "每日上限，0=不限量"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "nullable": true,
+          "default": "0",
+          "comment": "排序（仅展示，命中取最严格与此无关）"
+        },
+        {
+          "name": "status",
+          "type": "tinyint(1)",
+          "nullable": true,
+          "default": "1",
+          "comment": "状态（1启用，0停用）"
+        },
+        {
+          "name": "remark",
+          "type": "varchar(200)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "备注"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建人"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        },
+        {
+          "name": "update_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新人"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "uk_ai_quota_rule_scope",
+          "unique": true,
+          "columns": [
+            "scope_type",
+            "scope_value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ai_config",
+      "comment": "AI运行时配置（页面覆盖 application-ai.yml，保存即生效）",
+      "columns": [
+        {
+          "name": "config_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines"
+        },
+        {
+          "name": "config_value",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串"
+        },
+        {
+          "name": "update_by",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "最后修改人"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "最后修改时间"
+        }
+      ],
+      "primaryKey": [
+        "config_key"
+      ],
+      "indexes": []
     },
     {
       "name": "ai_session",
@@ -2404,6 +2831,156 @@
           "columns": [
             "username",
             "folder_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "file_ocr_text",
+      "comment": "文件 OCR 识别文本",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键（= file_info.id）"
+        },
+        {
+          "name": "file_name",
+          "type": "varchar(255)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "文件名冗余（列表展示）"
+        },
+        {
+          "name": "username",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "上传人登录名（权限校验用）"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default": "'processing'",
+          "comment": "识别状态：processing/done/failed"
+        },
+        {
+          "name": "ocr_text",
+          "type": "mediumtext",
+          "nullable": true,
+          "default": null,
+          "comment": "识别出的完整文本（done 时有值）"
+        },
+        {
+          "name": "error_msg",
+          "type": "varchar(2000)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "失败原因（截断 2000 字符）"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_file_ocr_user",
+          "unique": false,
+          "columns": [
+            "username",
+            "create_time"
+          ]
+        },
+        {
+          "name": "idx_file_ocr_status",
+          "unique": false,
+          "columns": [
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "file_media_transcript",
+      "comment": "音视频转写时间轴",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键（fileId + - + seq）"
+        },
+        {
+          "name": "file_id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "文件ID（= file_info.id）"
+        },
+        {
+          "name": "seq",
+          "type": "int",
+          "nullable": false,
+          "default": "0",
+          "comment": "第几句（从1开始）"
+        },
+        {
+          "name": "start_ms",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "开始时间（毫秒）"
+        },
+        {
+          "name": "end_ms",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "结束时间（毫秒）"
+        },
+        {
+          "name": "content",
+          "type": "mediumtext",
+          "nullable": true,
+          "default": null,
+          "comment": "该句转写文本"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_fmt_file",
+          "unique": false,
+          "columns": [
+            "file_id",
+            "seq"
           ]
         }
       ]

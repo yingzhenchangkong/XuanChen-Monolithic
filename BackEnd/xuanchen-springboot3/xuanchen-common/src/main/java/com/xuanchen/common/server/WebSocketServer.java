@@ -194,7 +194,7 @@ public class WebSocketServer {
             log.debug("【websocket消息】用户[{}]连接被动断开: {}", userName, error.getMessage());
             return;
         }
-        log.error("【websocket消息】用户[" + userName + "]连接异常", error);
+        log.error("【websocket消息】用户[{}]连接异常", userName, error);
     }
 
     /**

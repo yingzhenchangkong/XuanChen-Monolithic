@@ -17,7 +17,7 @@
             <a class="doc-name" :title="doc.originalName" @click.stop="openDoc(doc)">{{ doc.originalName }}</a>
             <div class="doc-meta">{{ doc.updateTime || doc.createTime || '' }}</div>
           </div>
-          <a-tag v-if="doc.role === 'collaborator'" color="purple">
+          <a-tag v-if="doc.role === 'collaborator'" class="xc-tag-member">
             {{ doc.permission === 2 ? '协作·只读' : '协作·可编辑' }}
           </a-tag>
         </div>

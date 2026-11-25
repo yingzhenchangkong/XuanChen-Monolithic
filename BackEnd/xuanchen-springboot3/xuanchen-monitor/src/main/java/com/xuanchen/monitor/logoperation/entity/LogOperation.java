@@ -6,6 +6,7 @@ import org.apache.fesod.sheet.annotation.write.style.ColumnWidth;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.xuanchen.common.aspect.annotation.Dict;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -33,6 +34,8 @@ public class LogOperation implements Serializable {
      */
     @ExcelProperty("操作用户")
     @ColumnWidth(20)
+    // 字典翻译：登录名 → sys_account.nick_name（昵称），DictAspect 批量回填到 userName_dictText
+    @Dict(dictTable = "sys_account", dicCode = "user_name", dicText = "nick_name")
     private String userName;
 
     /**

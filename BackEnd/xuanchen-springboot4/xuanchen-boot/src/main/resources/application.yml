@@ -18,8 +18,8 @@ spring:
 xuanchen:
   sys:
     # 统一数据源口令 AES 密钥：生产必须通过环境变量 XC_SYS_ENCRYPT_KEY 覆盖（16/24/32 字节）。
-    # 未覆盖时使用内置开发密钥，启动会打 WARN，切勿在生产沿用。
-    encrypt-key: ${XC_SYS_ENCRYPT_KEY:XuanChen@Report!}
+    # 换密钥后 sys_datasource 已保存的口令密文需重新保存一遍（用新密钥重加密）。
+    encrypt-key: ${XC_SYS_ENCRYPT_KEY:XuanChen!SysAes.Key.2026-11-23xc}
   query:
     # 报表/接口管理/数据大屏统一取数限额：由 JDBC setMaxRows 强制，跨方言一致
     max-rows: ${XC_QUERY_MAX_ROWS:2000}

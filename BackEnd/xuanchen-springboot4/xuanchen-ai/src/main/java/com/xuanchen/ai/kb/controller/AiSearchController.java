@@ -1,7 +1,10 @@
 package com.xuanchen.ai.kb.controller;
 
 import com.xuanchen.ai.kb.rag.AiSearchService;
+import com.xuanchen.ai.kb.service.IAiKbService;
 import com.xuanchen.common.entity.Result;
+import com.xuanchen.common.service.IAuthServiceCommon;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,18 +26,30 @@ public class AiSearchController {
 
     @Autowired
     private AiSearchService searchService;
+    @Autowired
+    private IAiKbService kbService;
+    @Autowired
+    private IAuthServiceCommon authServiceCommon;
 
     /**
      * 检索测试：返回 topK 命中块与相似度分数
+     * <p>越权防护：客户端传入的 kbIds 必须过可见性过滤，私有库不可被检索测试页指定命中。</p>
      */
     @PostMapping("/search")
-    public Result<List<Map<String, Object>>> search(@RequestBody SearchDTO dto) {
+    public Result<List<Map<String, Object>>> search(@RequestBody SearchDTO dto, HttpServletRequest request) {
         if (dto.getQuery() == null || dto.getQuery().isBlank()) {
             return Result.badRequest("检索内容不能为空！");
         }
-        // 检索测试页：指定了 kbIds 则限定范围，否则全库检索（便于调参）
-        boolean restrict = dto.getKbIds() != null && !dto.getKbIds().isEmpty();
-        return Result.success(searchService.search(dto.getQuery(), dto.getKbIds(), restrict));
+        boolean explicit = dto.getKbIds() != null && !dto.getKbIds().isEmpty();
+        // 与 chat 链路同口径：指定的 kbIds 先过滤越权；全被过滤时返回空集，不退回全库。
+        // 未指定范围时也不做物理全库检索——退化为「当前用户可见知识库」全量（防私有库越权命中）
+        String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        List<String> scope = kbService.resolveAccessibleKbIds(dto.getKbIds(), userName, isAdmin());
+        if (scope.isEmpty() && !explicit) {
+            scope = kbService.listAccessibleKbIds(userName, isAdmin());
+        }
+        boolean restrict = true;
+        return Result.success(searchService.search(dto.getQuery(), scope, restrict));
     }
 
     /**
@@ -59,5 +74,13 @@ public class AiSearchController {
         public void setKbIds(List<String> kbIds) {
             this.kbIds = kbIds;
         }
+    }
+
+    // sb4 鉴权走 Spring Security：与 sb3 Shiro hasRole("admin") 同构
+    private static boolean isAdmin() {
+        org.springframework.security.core.Authentication authentication =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_admin".equals(a.getAuthority()));
     }
 }

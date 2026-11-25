@@ -51,12 +51,14 @@ public class MailSendService {
      *
      * @param to   收件人邮箱（账号绑定邮箱）
      * @param code 6 位数字验证码
-     * @return true=已通过 SMTP 发出；false=SMTP 未配置，验证码仅输出到日志（开发降级）
+     * @return true=已通过 SMTP 发出；false=SMTP 未配置（开发降级，验证码脱敏输出）
      */
     public boolean sendPasswordResetCode(String to, String code) {
         if (!isMailEnabled()) {
             //未配置 SMTP：绝不阻断业务，但以 WARN 明确提示该通道未真正发信，避免误以为用户能收到
-            log.warn("[找回密码] SMTP 未配置（spring.mail.host 为空），验证码仅输出到日志（仅限开发联调）：to={}, code={}", to, code);
+            // 验证码是重置密码的直接凭证，绝不写明文；仅保留首尾各 1 位便于开发联调核对
+            String codeMask = code == null || code.length() < 2 ? "**" : code.charAt(0) + "****" + code.charAt(code.length() - 1);
+            log.warn("[找回密码] SMTP 未配置（spring.mail.host 为空），验证码未通过邮件发出（仅限开发联调）：to={}, codeMask={}", to, codeMask);
             return false;
         }
         try {

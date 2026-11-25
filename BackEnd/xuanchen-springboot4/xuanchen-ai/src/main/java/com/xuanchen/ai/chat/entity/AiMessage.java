@@ -39,6 +39,21 @@ public class AiMessage implements Serializable {
     /** 用户反馈：0 无 / 1 赞 / -1 踩 */
     private Integer feedback;
 
+    /** 本轮输入 token 数（Ollama prompt_eval_count，仅 assistant 消息有值） */
+    private Integer inputTokens;
+
+    /** 本轮输出 token 数（Ollama eval_count，仅 assistant 消息有值） */
+    private Integer outputTokens;
+
+    /** 首 token 延迟（毫秒，从流式调用发出到首个增量回调） */
+    private Integer firstTokenMs;
+
+    /** 整轮流式总耗时（毫秒，从流式调用发出到完成/失败回调） */
+    private Integer totalMs;
+
+    /** 实际使用的对话模型标识 */
+    private String modelId;
+
     /** 创建时间 */
     private LocalDateTime createTime;
 }

@@ -142,7 +142,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { ref } from 'vue';
 import { message } from 'ant-design-vue';
 import {
   DeleteOutlined,
@@ -167,6 +167,7 @@ import {
   saveGrantApi,
 } from '../designer.api';
 import type { ApiConsumerRecord, ApiGrantRecord, ConsumerStats, OpenDocRecord } from '../designer.api';
+import { columns, queryFormItems, queryParams } from './consumer.data';
 
 // ---------- 调用统计 ----------
 const statsOpen = ref(false);
@@ -189,39 +190,6 @@ const listRef = ref();
 const url = {
   list: getConsumerListUrl,
 };
-
-const queryParams = reactive<Record<string, unknown>>({
-  keyword: '',
-  pageNo: 1,
-  pageSize: 10,
-});
-
-const queryFormItems = reactive([
-  {
-    name: 'keyword',
-    label: '关键字',
-    type: 'input' as const,
-    placeholder: '按应用名称/Key搜索',
-  },
-]);
-
-const columns = [
-  {
-    title: '#',
-    dataIndex: '',
-    key: 'rowIndex',
-    align: 'center',
-    width: 60,
-    customRender: ({ index }: { index: number }) => index + 1,
-  },
-  { title: '应用名称', dataIndex: 'appName', align: 'left', ellipsis: true },
-  { title: 'AppKey', dataIndex: 'appKey', align: 'left', width: 180, ellipsis: true },
-  { title: '状态', dataIndex: 'status', key: 'status', align: 'center', width: 80 },
-  { title: '限流(次/分)', dataIndex: 'rateLimit', align: 'center', width: 110 },
-  { title: '备注', dataIndex: 'remark', align: 'left', ellipsis: true },
-  { title: '更新时间', dataIndex: 'updateTime', align: 'center', width: 170 },
-  { title: '操作', dataIndex: 'operation', align: 'center', width: 300, fixed: 'right' as const },
-];
 
 // ---------- 新建 / 编辑 ----------
 const editOpen = ref(false);

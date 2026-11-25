@@ -71,6 +71,26 @@ public class OfficeEditService {
     }
 
     /**
+     * 应用主题 key → ONLYOFFICE 界面主题映射（DS 容器实测有效枚举仅三档：
+     * theme-classic-light / theme-dark / theme-contrast-dark；theme-light 非本版本有效值）。
+     * 与前端 src/themes/index.ts 注册表 dark 标记保持一致，新增主题须同步此处。
+     */
+    private static String uiThemeFor(String theme) {
+        if (theme == null) {
+            return "theme-classic-light";
+        }
+        switch (theme) {
+            case "inkDark":
+                return "theme-contrast-dark";
+            case "tech":
+            case "warmDark":
+                return "theme-dark";
+            default:
+                return "theme-classic-light";
+        }
+    }
+
+    /**
      * 兼容旧调用：不传主题时按亮色主题（theme-light）
      */
     public Map<String, Object> buildConfig(String fileId, String username, boolean isAdmin, boolean viewOnly) {
@@ -125,7 +145,8 @@ public class OfficeEditService {
         customization.put("forcesave", !effectiveViewOnly);
         customization.put("compactHeader", true);
         customization.put("hideRightMenus", false);
-        customization.put("uiTheme", ("inkDark".equals(theme) || "tech".equals(theme)) ? "theme-dark" : "theme-light");
+        // 编辑器界面主题三档映射（见 uiThemeFor）；文档纸面白底属内容语义，DS 无配置项不可改
+        customization.put("uiTheme", uiThemeFor(theme));
 
         Map<String, Object> editorConfig = new HashMap<>();
         editorConfig.put("callbackUrl", properties.getPublicBaseUrl() + "/office/callback?xcfileid=" + file.getId());

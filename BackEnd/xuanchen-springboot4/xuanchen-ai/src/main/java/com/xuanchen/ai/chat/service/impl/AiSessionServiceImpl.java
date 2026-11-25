@@ -47,4 +47,10 @@ public class AiSessionServiceImpl extends ServiceImpl<AiSessionMapper, AiSession
         aiMessageService.remove(new LambdaQueryWrapper<AiMessage>().eq(AiMessage::getSessionId, sessionId));
         removeById(sessionId);
     }
+
+    @Override
+    public void deleteWithMessagesAsAdmin(String sessionId) {
+        aiMessageService.remove(new LambdaQueryWrapper<AiMessage>().eq(AiMessage::getSessionId, sessionId));
+        removeById(sessionId);
+    }
 }

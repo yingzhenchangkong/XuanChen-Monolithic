@@ -1,13 +1,15 @@
-/* 统一富文本：编辑态与阅读态共用，避免 Quill snow.css 只在发布页局部引入导致详情丢样式 */
+/* 统一富文本：编辑态与阅读态共用，避免 Quill snow.css 只在发布页局部引入导致详情丢样式。
+   🔴 外壳与默认文字色一律用 --xc-* / --ant-color-* 跟随主题（App.vue 按主题写到 :root）；
+   用户在编辑器内显式设置的文字/背景色是节点内联 style，优先级高于这里的默认色，不受影响。 */
 .xc-rich-editor {
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--xc-border, #d9d9d9);
   border-radius: 6px;
-  background: #fff;
+  background: var(--xc-bg-container, #fff);
   overflow: hidden;
 }
 .xc-rich-editor:focus-within {
-  border-color: #4096ff;
-  box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1);
+  border-color: var(--xc-primary, #4096ff);
+  box-shadow: 0 0 0 2px var(--xc-primary-bg, rgba(5, 145, 255, 0.1));
 }
 .xc-rich-toolbar {
   display: flex;
@@ -15,8 +17,8 @@
   align-items: center;
   gap: 2px;
   padding: 6px 8px;
-  border-bottom: 1px solid #e5e5e5;
-  background: #fafafa;
+  border-bottom: 1px solid var(--xc-rich-toolbar-sep, var(--ant-color-border-secondary, #e5e5e5));
+  background: var(--xc-rich-toolbar-bg, var(--ant-color-bg-layout, #fafafa));
 }
 /* 组间细分隔线，参考 DMS TiptapEditor 的 toolbar-divider */
 .xc-tool-sep {
@@ -24,7 +26,7 @@
   width: 1px;
   height: 18px;
   margin: 0 4px;
-  background: #e5e5e5;
+  background: var(--xc-rich-toolbar-sep, var(--ant-color-border-secondary, #e5e5e5));
 }
 .xc-tool-btn {
   display: inline-flex;
@@ -37,7 +39,7 @@
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--xc-rich-toolbar-text, var(--ant-color-text, rgba(0, 0, 0, 0.85)));
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
@@ -49,16 +51,16 @@
   font-size: 15px;
 }
 .xc-tool-btn:hover:not(:disabled) {
-  background: #e8e8e8;
+  background: var(--xc-rich-toolbar-hover, var(--ant-color-bg-text-hover, #e8e8e8));
 }
 /* 撤销/重做/清除格式：无可操作内容时置灰且不可点，可用时恢复原色 */
 .xc-tool-btn:disabled {
-  color: rgba(0, 0, 0, 0.25);
+  color: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.25));
   cursor: not-allowed;
 }
 .xc-tool-btn.is-active {
-  background: var(--xc-primary-bg);
-  color: var(--xc-primary);
+  background: var(--xc-rich-toolbar-active-bg, var(--xc-primary-bg));
+  color: var(--xc-rich-toolbar-active-text, var(--xc-primary));
 }
 /* 颜色按钮改为下拉触发的 button，显式清掉 button 默认边框/背景 */
 .xc-tool-color {
@@ -71,12 +73,14 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--xc-rich-toolbar-text, var(--ant-color-text, rgba(0, 0, 0, 0.85)));
   cursor: pointer;
   border-radius: 4px;
   transition: background 0.15s;
 }
-.xc-tool-color:hover { background: #e8e8e8; }
+.xc-tool-color:hover {
+  background: var(--xc-rich-toolbar-hover, var(--ant-color-bg-text-hover, #e8e8e8));
+}
 /* 图标下方的当前色条：--color-bar 由模板按选区实际颜色绑定，纯展示 */
 .xc-tool-color::after {
   content: '';
@@ -89,7 +93,16 @@
   background: var(--color-bar, #000);
   pointer-events: none;
 }
-/* 颜色色板浮层：去掉 antd Dropdown 自带样式，由面板自己绘制（浅色主题） */
+/* 工具栏内「正文」标题下拉：antd 默认取容器色 + 容器边框，在暖夜橙棕工具栏上突兀；
+   用主题变量给深一档底色 + 亮一档边框，未定义该变量的主题回退原值 */
+.xc-rich-toolbar .ant-select-selector {
+  background: var(--xc-rich-toolbar-select-bg, var(--ant-color-bg-container, #fff)) !important;
+  border-color: var(--xc-rich-toolbar-select-border, var(--ant-color-border, #d9d9d9)) !important;
+}
+.xc-rich-toolbar .ant-select:hover .ant-select-selector {
+  border-color: var(--xc-rich-toolbar-select-border, var(--ant-color-border, #d9d9d9)) !important;
+}
+/* 颜色色板浮层：去掉 antd Dropdown 自带样式，由面板自己绘制（跟随主题） */
 .xc-color-dropdown {
   padding: 0 !important;
   background: transparent !important;
@@ -108,11 +121,11 @@
   box-sizing: border-box;
   width: 290px;
   padding: 10px 11px 8px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--ant-color-border-secondary, #d9d9d9);
   border-radius: 6px;
-  background: #fff;
+  background: var(--ant-color-bg-container, #fff);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.85));
   font-size: 12px;
   user-select: none;
 }
@@ -126,15 +139,15 @@
   gap: 10px;
   width: 100%;
   padding: 6px 8px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--ant-color-border-secondary, #d9d9d9);
   border-radius: 4px;
-  background: #fafafa;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--ant-color-bg-layout, #fafafa);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.85));
   font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
-.xc-color-auto:hover { background: #f0f0f0; }
+.xc-color-auto:hover { background: var(--ant-color-fill-quaternary, #f0f0f0); }
 .xc-color-auto.is-active { border-color: var(--xc-primary); background: var(--xc-primary-bg); }
 .xc-color-auto-swatch {
   flex: none;
@@ -150,7 +163,7 @@
 }
 .xc-color-label {
   margin: 10px 0 6px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
   font-size: 12px;
 }
 .xc-color-grid {
@@ -184,9 +197,9 @@
   margin-top: 9px;
   padding: 6px 8px 0;
   border: none;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--ant-color-border-secondary, #e5e5e5);
   background: transparent;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
   font-size: 12px;
   text-align: left;
   cursor: pointer;
@@ -203,11 +216,11 @@
   box-sizing: border-box;
   width: 220px;
   padding: 10px 11px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--ant-color-border-secondary, #d9d9d9);
   border-radius: 6px;
-  background: #fff;
+  background: var(--ant-color-bg-container, #fff);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.85));
   font-size: 12px;
   user-select: none;
 }
@@ -216,11 +229,11 @@
   left: auto;
   right: calc(100% + 8px);
 }
-.xc-color-picker-title { margin-bottom: 8px; color: rgba(0, 0, 0, 0.45); }
+.xc-color-picker-title { margin-bottom: 8px; color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45)); }
 .xc-color-sv {
   position: relative;
   height: 132px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--ant-color-border-secondary, #d9d9d9);
   border-radius: 3px;
   cursor: crosshair;
   touch-action: none;
@@ -239,7 +252,7 @@
   position: relative;
   height: 12px;
   margin-top: 10px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--ant-color-border-secondary, #d9d9d9);
   border-radius: 3px;
   cursor: pointer;
   touch-action: none;
@@ -266,7 +279,7 @@
   flex: none;
   width: 28px;
   height: 28px;
-  border: 1px solid rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--ant-color-border-secondary, rgba(0, 0, 0, 0.25));
   border-radius: 3px;
 }
 .xc-color-picker-hex {
@@ -274,10 +287,10 @@
   min-width: 0;
   height: 28px;
   padding: 0 6px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--ant-color-border-secondary, #d9d9d9);
   border-radius: 3px;
-  background: #fff;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--ant-color-bg-container, #fff);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.85));
   font-family: monospace;
   font-size: 12px;
   outline: none;
@@ -289,24 +302,28 @@
   gap: 8px;
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--ant-color-border-secondary, #e5e5e5);
 }
 .xc-color-picker-actions button {
   padding: 2px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--ant-color-border-secondary, #d9d9d9);
   border-radius: 4px;
-  background: #fff;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--ant-color-bg-container, #fff);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.85));
   font-size: 12px;
   cursor: pointer;
 }
-.xc-color-picker-actions button:hover { background: #f0f0f0; color: var(--xc-primary); }
+.xc-color-picker-actions button:hover { background: var(--ant-color-fill-quaternary, #f0f0f0); color: var(--xc-primary); }
 .xc-color-picker-actions button.is-primary {
   border-color: var(--xc-primary);
   background: var(--xc-primary);
   color: #fff;
 }
-.xc-color-picker-actions button.is-primary:hover { background: #4096ff; }
+/* 跟随主题主色，hover 只提亮一档，避免八套主题下都回退到经典蓝 */
+.xc-color-picker-actions button.is-primary:hover {
+  background: var(--xc-primary);
+  filter: brightness(1.12);
+}
 
 .xc-rich-file { display: none; }
 .xc-rich-editor .tiptap {
@@ -315,22 +332,23 @@
   outline: none;
   font-size: 14px;
   line-height: 1.8;
-  color: #333;
+  /* 仅默认字色随主题；用户显式设置的颜色是节点内联 style，不会被这里覆盖 */
+  color: var(--ant-color-text, #333);
   word-break: break-word;
 }
 .xc-rich-footer {
   display: flex;
   justify-content: space-between;
   padding: 6px 12px;
-  border-top: 1px solid #f0f0f0;
-  color: #999;
+  border-top: 1px solid var(--ant-color-border, #f0f0f0);
+  color: var(--ant-color-text-tertiary, #999);
   font-size: 12px;
 }
 .xc-rich-editor .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: #bbb;
+  color: var(--ant-color-text-quaternary, #bbb);
   pointer-events: none;
 }
 .xc-rich-editor .tiptap p,
@@ -346,7 +364,7 @@
 .xc-rich-editor .tiptap h5,
 .xc-rich-view h5 { font-size: 14px; margin: 10px 0 6px; }
 .xc-rich-editor .tiptap h6,
-.xc-rich-view h6 { font-size: 13px; margin: 10px 0 6px; color: #666; }
+.xc-rich-view h6 { font-size: 13px; margin: 10px 0 6px; color: var(--ant-color-text-secondary, #666); }
 .xc-rich-editor .tiptap ul,
 .xc-rich-editor .tiptap ol,
 .xc-rich-view ul,
@@ -355,22 +373,22 @@
 .xc-rich-view blockquote {
   margin: 0 0 8px;
   padding: 4px 12px;
-  border-left: 3px solid #d9d9d9;
-  color: #666;
+  border-left: 3px solid var(--ant-color-border-secondary, #d9d9d9);
+  color: var(--ant-color-text-secondary, #666);
 }
 .xc-rich-editor .tiptap pre,
 .xc-rich-view pre {
   padding: 10px 12px;
-  background: #f6f8fa;
+  background: var(--ant-color-fill-quaternary, #f6f8fa);
   border-radius: 4px;
   overflow-x: auto;
 }
 .xc-rich-editor .tiptap code,
-.xc-rich-view code { background: #f6f8fa; padding: 1px 4px; border-radius: 3px; }
+.xc-rich-view code { background: var(--ant-color-fill-quaternary, #f6f8fa); padding: 1px 4px; border-radius: 3px; }
 .xc-rich-editor .tiptap hr,
-.xc-rich-view hr { border: none; border-top: 1px solid #e5e5e5; margin: 12px 0; }
+.xc-rich-view hr { border: none; border-top: 1px solid var(--ant-color-border-secondary, #e5e5e5); margin: 12px 0; }
 .xc-rich-editor .tiptap img,
 .xc-rich-view img { max-width: 100%; height: auto; }
 .xc-rich-editor .tiptap a,
 .xc-rich-view a { color: var(--xc-primary); }
-.xc-rich-view { font-size: 14px; line-height: 1.8; color: #333; word-break: break-word; }
+.xc-rich-view { font-size: 14px; line-height: 1.8; color: var(--ant-color-text, #333); word-break: break-word; }

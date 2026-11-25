@@ -13,9 +13,10 @@ public class DiskInfoVO {
     /**
      * 磁盘基本信息
      */
-    private String name;              // 磁盘名称
-    private String path;              // 磁盘路径
-    private String type;              // 磁盘类型
+    private String scope;             // 口径：disk=物理磁盘汇总，partition=分区明细
+    private String name;              // 磁盘/分区名称（分区为盘符，如 C:）
+    private String path;              // 磁盘/分区路径（分区为挂载点）
+    private String type;              // 磁盘/分区类型（分区为文件系统，如 NTFS）
 
     /**
      * 磁盘空间信息

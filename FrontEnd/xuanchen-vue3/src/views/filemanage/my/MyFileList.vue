@@ -65,6 +65,17 @@
         </template>
       </div>
       <!-- 整行拖拽上传区：点击选文件 / 拖入上传到当前文件夹；列表区域不再接收拖放 -->
+      <div class="upload-options">
+        <a-checkbox v-model:checked="recognizeEnabled">识别图片/扫描 PDF 文字</a-checkbox>
+        <template v-if="recognizeEnabled">
+          <span class="upload-options-label">识别后：</span>
+          <a-select v-model:value="recognizeTarget" size="small" style="width: 190px"
+            :options="recognizeTargetOptions" />
+          <a-select v-if="recognizeTarget === 'fileAndKb'" v-model:value="recognizeKbId" size="small"
+            style="width: 170px" placeholder="选择知识库" show-search
+            :options="kbOptions" :filter-option="filterKbOption" />
+        </template>
+      </div>
       <div class="upload-drop-wrapper" @dragenter="onDragEnter" @dragover="onDragOver" @dragleave="onDragLeave"
         @drop="onDrop">
         <a-upload :show-upload-list="false" :before-upload="handleBeforeUpload" :custom-request="handleUpload"
@@ -76,11 +87,11 @@
         </a-upload>
       </div>
       <XCListPage ref="listRef" :url="url" :columns="columns" :query-form-items="queryFormItems"
-        :query-params="queryParams" :selection="false" export-title="我的文件">
+        :query-params="queryParams" :selection="false" export-title="我的文件" @loaded="onListLoaded">
         <!-- 类型/大小/存储列 -->
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'ext'">
-            <a-tag color="blue">{{ String(record.ext).toUpperCase() }}</a-tag>
+            <a-tag class="xc-file-ext-tag">{{ String(record.ext).toUpperCase() }}</a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'fileSize'">
             {{ formatFileSize(record.fileSize as number) }}
@@ -88,34 +99,66 @@
           <template v-else-if="column.dataIndex === 'storageType'">
             {{ storageTypeText(record.storageType as number) }}
           </template>
+          <template v-else-if="column.dataIndex === 'ocrStatus'">
+            <template v-if="isOcrSupported(record.ext)">
+              <a-tag v-if="ocrRecords[record.id]?.status === 'done'" color="green">已识别</a-tag>
+              <a-tag v-else-if="ocrRecords[record.id]?.status === 'processing'" color="blue">识别中</a-tag>
+              <a-tag v-else-if="ocrRecords[record.id]?.status === 'failed'" color="red">失败</a-tag>
+              <span v-else class="ocr-na">…</span>
+            </template>
+            <span v-else class="ocr-na">—</span>
+          </template>
         </template>
 
-        <!-- 操作列：预览 / 协同编辑(仅 Office) / 下载 / 共享 / 删除（进回收站） -->
+        <!-- 操作列：预览 + 更多（识别/协同/下载/共享/删除收进下拉菜单） -->
         <template #operation="{ record }">
           <a @click="handlePreview(record as FileInfoRecord)">
             <EyeOutlined /> 预览
           </a>
-          <template v-if="isCoEditable(record.ext)">
-            <a-divider type="vertical"></a-divider>
-            <a @click="handleCoEdit(record as FileInfoRecord)">
-              <EditOutlined /> 协同编辑
+          <a-divider type="vertical"></a-divider>
+          <a-dropdown>
+            <a @click.prevent>
+              更多 <DownOutlined class="more-caret" />
             </a>
-          </template>
-          <a-divider type="vertical"></a-divider>
-          <a @click="handleDownload(record as FileInfoRecord)">
-            <DownloadOutlined /> 下载
-          </a>
-          <a-divider type="vertical"></a-divider>
-          <a @click="handleOpenShare(record as FileInfoRecord)">
-            <ShareAltOutlined /> 共享
-          </a>
-          <a-divider type="vertical"></a-divider>
-          <a-popconfirm title="删除后可在回收站恢复，确定删除吗？" placement="left"
-            @confirm="() => handleDelete(record.id)">
-            <a>
-              <DeleteOutlined /> 删除
-            </a>
-          </a-popconfirm>
+            <template #overlay>
+              <a-menu>
+                <template v-if="isOcrSupported(record.ext)">
+                  <template v-if="ocrRecords[record.id]?.status === 'done'">
+                    <a-menu-item key="ocr-view" @click="handleViewOcr(record as FileInfoRecord)">
+                      <FileTextOutlined /> 识别文字
+                    </a-menu-item>
+                    <a-menu-item key="ocr-redo" @click="confirmRetryOcr(record as FileInfoRecord)">
+                      <RedoOutlined /> 重新识别
+                    </a-menu-item>
+                  </template>
+                  <a-menu-item v-else-if="ocrRecords[record.id]?.status === 'failed'" key="ocr-retry"
+                    @click="handleRetryOcr(record as FileInfoRecord)">
+                    <RedoOutlined /> 重新识别
+                  </a-menu-item>
+                  <a-menu-item v-else-if="ocrRecords[record.id]?.status !== 'processing'" key="ocr-run"
+                    @click="handleRetryOcr(record as FileInfoRecord)">
+                    <FileTextOutlined /> 识别
+                  </a-menu-item>
+                  <a-menu-item v-else key="ocr-busy" disabled>
+                    <FileTextOutlined /> 识别中
+                  </a-menu-item>
+                </template>
+                <a-menu-item v-if="isCoEditable(record.ext)" key="coedit"
+                  @click="handleCoEdit(record as FileInfoRecord)">
+                  <EditOutlined /> 协同编辑
+                </a-menu-item>
+                <a-menu-item key="download" @click="handleDownload(record as FileInfoRecord)">
+                  <DownloadOutlined /> 下载
+                </a-menu-item>
+                <a-menu-item key="share" @click="handleOpenShare(record as FileInfoRecord)">
+                  <ShareAltOutlined /> 共享
+                </a-menu-item>
+                <a-menu-item key="delete" danger @click="confirmDelete(record as FileInfoRecord)">
+                  <DeleteOutlined /> 删除
+                </a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
         </template>
       </XCListPage>
     </div>
@@ -135,7 +178,8 @@
     <div class="preview-body">
       <a-spin v-if="previewLoading" class="preview-spin" />
       <template v-else>
-        <img v-if="previewKind === 'image'" :src="previewSrc" class="preview-image" :alt="previewName" />
+        <XCImageViewer v-if="previewKind === 'image' && !previewShowImageTranscript" :src="previewSrc"
+          :alt="previewName" class="preview-image-viewer" />
         <div v-else-if="previewKind === 'text'" class="preview-text-wrap">
           <div class="preview-text-bar">
             <span class="preview-text-label">编码</span>
@@ -166,12 +210,51 @@
         </div>
         <XCCadViewer v-else-if="previewKind === 'cad'" :url="previewSrc" class="preview-cad" />
         <XCOfficeViewer v-else-if="previewKind === 'office'" :file-id="previewFileId" class="preview-office" />
-        <XCVideoPlayer v-else-if="previewKind === 'video'" :src="previewSrc" class="preview-video" />
-        <audio v-else-if="previewKind === 'audio'" :src="previewSrc" class="preview-audio" controls
-          controlslist="nodownload" preload="metadata"></audio>
+        <!-- 视频/音频/OCR 图片：播放器（渲染区）在上、识别文字面板在下 -->
+        <div v-else-if="previewKind === 'video' || previewKind === 'audio' || previewShowImageTranscript"
+          class="media-layout with-transcript" :class="{ 'audio-only': previewKind === 'audio' }">
+          <div class="media-player-wrap">
+            <XCVideoPlayer v-if="previewKind === 'video'" ref="previewVideoPlayerRef" :src="previewSrc"
+              class="preview-video" @timeupdate="onPreviewVideoTime" />
+            <audio v-else-if="previewKind === 'audio'" ref="previewAudioRef" :src="previewSrc" class="preview-audio"
+              controls controlslist="nodownload" preload="metadata" @timeupdate="onPreviewAudioTime"></audio>
+            <XCImageViewer v-else :src="previewSrc" :alt="previewName" class="preview-image-viewer" />
+          </div>
+          <div class="transcript-panel">
+            <div class="transcript-bar">
+              <span class="transcript-title">识别文字</span>
+              <a-tag v-if="previewOcrStatus === 'processing'" color="processing">识别中</a-tag>
+              <a-tag v-else-if="previewOcrStatus === 'failed'" color="error">识别失败</a-tag>
+              <a v-if="previewOcrStatus === 'failed'" @click="handlePreviewRetry(false)">重新识别</a>
+              <a v-else-if="previewOcrStatus === 'done'" @click="handlePreviewRetry(true)">重新识别</a>
+              <a v-else-if="previewOcrStatus" @click="handlePreviewRetry(false)">识别</a>
+            </div>
+            <a-spin v-if="previewTranscriptLoading" class="transcript-loading" />
+            <div v-else ref="previewTranscriptLinesRef" class="transcript-lines">
+              <template v-if="previewTranscriptLines.length">
+                <div v-for="(line, idx) in previewTranscriptLines" :key="line.key" class="transcript-line"
+                  :class="{ active: idx === previewActiveLineIndex }" :data-key="line.key" @click="line.seek()">
+                  <span class="transcript-time">[{{ line.time }}]</span>
+                  <span class="transcript-text">{{ line.text }}</span>
+                </div>
+              </template>
+              <pre v-else-if="previewOcrText" class="transcript-plain">{{ previewOcrText }}</pre>
+              <div v-else class="transcript-empty">暂无识别文字</div>
+            </div>
+          </div>
+        </div>
         <iframe v-else :src="previewSrc" class="preview-frame"></iframe>
         <XCWatermark :text="watermarkText" />
       </template>
+    </div>
+  </XCModal>
+
+  <!-- OCR 识别文本弹窗 -->
+  <XCModal v-model:open="ocrVisible" :title="`识别文字 - ${ocrCurrentName}`" :width="860"
+    hide-footer destroy-on-close>
+    <div class="ocr-text-wrap">
+      <a-spin v-if="ocrLoading" class="ocr-loading" />
+      <pre v-else class="ocr-text">{{ ocrText }}</pre>
     </div>
   </XCModal>
 
@@ -232,12 +315,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { message } from 'ant-design-vue';
+import { Modal, message } from 'ant-design-vue';
 import {
-  DeleteOutlined, DownloadOutlined, EditOutlined, EyeOutlined, FileTextOutlined, FolderOpenOutlined,
-  FolderOutlined, LinkOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, ShareAltOutlined,
+  DeleteOutlined, DownOutlined, DownloadOutlined, EditOutlined, EyeOutlined, FileTextOutlined, FolderOpenOutlined,
+  FolderOutlined, LinkOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, RedoOutlined, ShareAltOutlined,
   StopOutlined, UploadOutlined,
 } from '@ant-design/icons-vue';
 
@@ -246,15 +329,19 @@ import XCModal from '@/components/xuanchen/XCModal.vue';
 import XCCadViewer from '@/components/xuanchen/XCCadViewer.vue';
 import XCOfficeViewer from '@/components/xuanchen/XCOfficeViewer.vue';
 import XCVideoPlayer from '@/components/xuanchen/XCVideoPlayer.vue';
+import XCImageViewer from '@/components/xuanchen/XCImageViewer.vue';
 import XCWatermark from '@/components/xuanchen/XCWatermark.vue';
 import { useAuthStore } from '@/stores';
 import { computeFileMd5 } from '@/utils/fileMd5';
+import { formatDurationMs as previewMs } from '@/utils/timeFormat';
+import { getMarkdownRenderer, MD_EXTS } from '@/utils/markdown';
 import {
   chunkCompleteApi, chunkInitApi, createFolderApi, createShareApi, deleteFileInfoApi, deleteFolderApi,
-  getFileTextApi, getFileUrlApi, getFolderTreeApi, getMySharesApi, renameFolderApi,
-  revokeShareApi, uploadChunkApi,
+  getFileTextApi, getFileUrlApi, getFolderTreeApi, getMediaTranscriptApi, getMySharesApi, getOcrTextApi, renameFolderApi,
+  retryOcrApi, revokeShareApi, uploadChunkApi,
 } from '../filemanage.api';
-import type { FileInfoRecord, FolderRecord, ShareRecord } from '../filemanage.api';
+import type { FileInfoRecord, FolderRecord, MediaTranscriptRecord, OcrTextRecord, ShareRecord } from '../filemanage.api';
+import { getAction } from '@/utils/httpAction';
 import {
   columns, formatFileSize, isAudioExt, isImageExt, isOfficeExt, isTextExt, isVideoExt, queryParams, queryFormItems, storageTypeText,
 } from '../filemanage.data';
@@ -312,6 +399,123 @@ const uploadQueue = ref<UploadTask[]>([]);
 const uploadTotal = ref(0);
 const uploadCurrent = ref(0);
 
+//---------------------------- OCR 识别（图片/扫描 PDF） ----------------------------
+/** 默认开：上传图片/扫描件自动识别文字，仅存文件中心 */
+const recognizeEnabled = ref(true);
+const recognizeTarget = ref<'file' | 'fileAndKb'>('file');
+const recognizeKbId = ref<string | undefined>(undefined);
+const recognizeTargetOptions = [
+  { label: '仅保存到文件中心', value: 'file' },
+  { label: '同时保存到知识库', value: 'fileAndKb' },
+];
+interface KbOption { label: string; value: string }
+const kbOptions = ref<KbOption[]>([]);
+const filterKbOption = (input: string, option: KbOption) => option.label.toLowerCase().includes(input.toLowerCase());
+const loadKbOptions = async () => {
+  try {
+    const res = await getAction<Array<{ id: string; kbName: string }>>('/ai/kb/list', { pageNo: 1, pageSize: 200 });
+    if (res.code === 200 && Array.isArray(res.data)) {
+      kbOptions.value = res.data
+        .filter(kb => kb.kbName && kb.id)
+        .map(kb => ({ label: kb.kbName, value: kb.id }));
+      if (!recognizeKbId.value && kbOptions.value.length) {
+        recognizeKbId.value = kbOptions.value[0].value;
+      }
+    }
+  } catch {
+    // 知识库列表加载失败不阻塞上传
+  }
+};
+
+/** 支持 OCR 的扩展名（与后端 OCR_EXTS 保持一致） */
+const OCR_EXTS = new Set([
+  'jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp', 'pdf',
+  'mp4', 'mov', 'webm', 'ogg', 'mp3', 'wav', 'flac', 'm4a',
+]);
+const isOcrSupported = (ext: unknown): boolean =>
+  typeof ext === 'string' && OCR_EXTS.has(ext.toLowerCase());
+
+/** 列表每行的识别状态（渲染时惰性加载，去重集合防同页重复请求） */
+const ocrRecords = reactive<Record<string, OcrTextRecord>>({});
+const ocrLoadingIds = new Set<string>();
+const ocrPollTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const ocrPollRounds = new Map<string, number>();
+/** 拉取状态并刷新视图；识别中最多轮询 20 次（约 60 秒），完成后自动停 */
+const refreshOcrStatus = async (fileId: string): Promise<OcrTextRecord | null> => {
+  try {
+    const res = await getOcrTextApi(fileId);
+    if (res.code === 200 && res.data) {
+      ocrRecords[fileId] = res.data;
+      const rounds = ocrPollRounds.get(fileId) ?? 0;
+      if (res.data.status === 'processing' && rounds < 20) {
+        ocrPollRounds.set(fileId, rounds + 1);
+        ocrPollTimers.set(fileId, setTimeout(() => void refreshOcrStatus(fileId), 3000));
+      } else {
+        ocrPollTimers.delete(fileId);
+      }
+      return res.data;
+    }
+  } catch {
+    // 状态和查看入口属于辅助信息，失败不影响主流程
+  }
+  return null;
+};
+/** 列表加载完成后批量拉取识别状态：不在模板渲染期间发请求，也不会因重渲染重复触发 */
+const onListLoaded = (rows: Record<string, unknown>[]) => {
+  rows.forEach((row) => {
+    const fileId = String(row.id ?? '');
+    // 只处理支持 OCR 且尚未发起加载的行，避免翻页/轮询期间重复请求
+    if (!fileId || !isOcrSupported(row.ext) || ocrRecords[fileId] || ocrLoadingIds.has(fileId)) return;
+    ocrLoadingIds.add(fileId);
+    void refreshOcrStatus(fileId).finally(() => ocrLoadingIds.delete(fileId));
+  });
+};
+const ocrVisible = ref(false);
+const ocrLoading = ref(false);
+const ocrText = ref('');
+const ocrCurrentName = ref('');
+const handleViewOcr = async (record: FileInfoRecord) => {
+  ocrCurrentName.value = record.originalName;
+  ocrVisible.value = true;
+  ocrLoading.value = true;
+  try {
+    const res = await getOcrTextApi(record.id);
+    ocrText.value = res.data?.ocrText || '';
+  } finally {
+    ocrLoading.value = false;
+  }
+};
+const handleRetryOcr = async (record: FileInfoRecord, force = false) => {
+  try {
+    const res = await retryOcrApi(record.id, undefined, force);
+    if (res.code === 200) {
+      message.success(force ? '已重新提交识别' : '已提交识别');
+      ocrPollRounds.set(record.id, 0);
+      await refreshOcrStatus(record.id);
+    } else {
+      message.error(res.msg || '提交识别失败');
+    }
+  } catch {
+    // httpAction 已统一提示网络异常
+  }
+};
+
+/** 下拉菜单里 popconfirm 会一点确认即关菜单，确认类操作统一 Modal.confirm */
+const confirmRetryOcr = (record: FileInfoRecord) => {
+  Modal.confirm({
+    title: '重新识别',
+    content: '重新识别会覆盖已有文本，确定继续吗？',
+    onOk: () => handleRetryOcr(record, true),
+  });
+};
+const confirmDelete = (record: FileInfoRecord) => {
+  Modal.confirm({
+    title: '删除文件',
+    content: '删除后可在回收站恢复，确定删除吗？',
+    onOk: () => handleDelete(record.id),
+  });
+};
+
 /** 上传单个文件（分片 init → 分片 → complete），错误均在内部消化，不中断队列 */
 const uploadOne = async (task: UploadTask) => {
   const file = task.file;
@@ -320,6 +524,8 @@ const uploadOne = async (task: UploadTask) => {
     //1、init：秒传命中直接完成；命中断点续传返回已传分片
     const md5 = await computeFileMd5(file);
     const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+    const recognizeMode = recognizeEnabled.value ? recognizeTarget.value : 'none';
+    const kbId = recognizeTarget.value === 'fileAndKb' ? recognizeKbId.value : undefined;
     const initRes = await chunkInitApi({
       fileName: file.name,
       fileSize: file.size,
@@ -328,6 +534,8 @@ const uploadOne = async (task: UploadTask) => {
       folderId: task.folderId,
       totalChunks,
       chunkSize: CHUNK_SIZE,
+      recognizeMode,
+      kbId: kbId || '',
     });
     if (initRes.code !== 200 || !initRes.data) {
       message.error(initRes.msg || `「${file.name}」上传初始化失败`);
@@ -335,6 +543,7 @@ const uploadOne = async (task: UploadTask) => {
     }
     if (initRes.data.instant && initRes.data.file) {
       message.success(`「${initRes.data.file.name}」已秒传至「${task.folderName}」`);
+      void refreshOcrStatus(initRes.data.file.id);
       listRef.value?.loadData();
       return;
     }
@@ -360,9 +569,10 @@ const uploadOne = async (task: UploadTask) => {
       uploadPercent.value = Math.round(((i + 1) / totalChunks) * 100);
     }
     //3、complete：服务端合并 + MD5 复核 + 落存储
-    const completeRes = await chunkCompleteApi(uploadId);
+    const completeRes = await chunkCompleteApi(uploadId, kbId);
     if (completeRes.code === 200 && completeRes.data?.file) {
       message.success(`「${completeRes.data.file.name}」已上传至「${task.folderName}」`);
+      void refreshOcrStatus(completeRes.data.file.id);
       listRef.value?.loadData();
     } else {
       message.error(completeRes.msg || `「${file.name}」上传完成处理失败`);
@@ -673,7 +883,19 @@ const previewVisible = ref(false);
 const previewLoading = ref(false);
 const previewSrc = ref('');
 const previewName = ref('');
+/** 当前预览文件扩展名（识别面板可见性判断用） */
+const previewExt = ref('');
 const previewKind = ref<'image' | 'frame' | 'text' | 'markdown' | 'cad' | 'office' | 'video' | 'audio'>('frame');
+
+/** 媒体预览中的识别文字/时间轴：点句跳转 + 进度轮询 + 失败重试 */
+const previewVideoPlayerRef = ref<InstanceType<typeof XCVideoPlayer> | null>(null);
+const previewAudioRef = ref<HTMLAudioElement | null>(null);
+const previewOcrStatus = ref<OcrTextRecord['status'] | ''>('');
+const previewOcrText = ref('');
+const previewTranscriptLines = ref<Array<{ key: string; time: string; text: string; startMs: number; seek: () => void }>>([]);
+const previewTranscriptLoading = ref(false);
+let previewTranscriptTimer: ReturnType<typeof setTimeout> | null = null;
+let previewTranscriptRounds = 0;
 
 /** 文本预览：内容由后端解码后返回，编码可手动切换（自动识别失败时兜底） */
 const previewText = ref('');
@@ -684,61 +906,14 @@ const textTruncated = ref(false);
 const textLoading = ref(false);
 
 /** Markdown 渲染版预览：复用文本预览的数据链路（/fileinfo/text），仅多一层渲染 */
-const MD_EXTS = ['md', 'markdown'];
 const mdViewMode = ref<'render' | 'source'>('render');
 const mdRenderLoading = ref(false);
 const mdHtml = ref('');
 
-/** markdown-it + highlight.js 体积不小，首次打开 md 预览才动态加载（懒加载单例） */
-let mdRendererPromise: Promise<(src: string) => string> | null = null;
-const getMdRenderer = () => {
-  mdRendererPromise ??= (async () => {
-    const [{ default: MarkdownIt }, { default: hljs }] = await Promise.all([
-      import('markdown-it'),
-      import('highlight.js/lib/common'),
-    ]);
-    await import('highlight.js/styles/github.css');
-    //独立 escape（不引用 md.utils：在 md 自身初始化器里引用 md 会造成循环推断，
-    //vue-tsc 会把 md 推断成 any 并连锁报 TS7022/TS7006）
-    const escapeHtml = (s: string) =>
-      s.replace(/[&<>"']/g, (c) =>
-        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string,
-      );
-    const md = new MarkdownIt({
-      //html:false：内嵌 HTML 一律转义展示（防 XSS），与 AI 助手组件同款安全姿势；
-      //linkify 自动把裸 URL 变链接，markdown-it 内置对 javascript: 等危险协议的校验
-      html: false,
-      linkify: true,
-      breaks: false,
-      highlight: (str, lang) => {
-        if (lang && hljs.getLanguage(lang)) {
-          try {
-            return `<pre class="hljs"><code>${hljs.highlight(str, { language: lang, ignoreIllegals: true }).value}</code></pre>`;
-          } catch {
-            //语言解析异常时退回纯文本展示
-          }
-        }
-        return `<pre class="hljs"><code>${escapeHtml(str)}</code></pre>`;
-      },
-    });
-    //外链新窗口打开并断开 opener（防 Tab-nabbing）
-    const fallbackLinkOpen: import('markdown-it').RendererRule = (tokens, idx, opts, _env, self) =>
-      self.renderToken(tokens, idx, opts);
-    const defaultLinkOpen = md.renderer.rules.link_open ?? fallbackLinkOpen;
-    md.renderer.rules.link_open = (tokens, idx, opts, env, self) => {
-      tokens[idx].attrSet('target', '_blank');
-      tokens[idx].attrSet('rel', 'noopener noreferrer');
-      return defaultLinkOpen(tokens, idx, opts, env, self);
-    };
-    return (src: string) => md.render(src);
-  })();
-  return mdRendererPromise;
-};
-
 const renderMarkdown = async () => {
   mdRenderLoading.value = true;
   try {
-    const render = await getMdRenderer();
+    const render = await getMarkdownRenderer();
     mdHtml.value = render(previewText.value);
   } catch (e) {
     console.error('[MyFileList] Markdown 渲染失败', e);
@@ -765,6 +940,105 @@ const watermarkText = computed(() => {
 
 const CAD_EXTS = ['dwg', 'dxf'];
 const SVG_EXTS = ['svg'];
+
+/** 图片预览是否带「识别文字」面板：仅 OCR 可识别的位图（svg 无识别链路） */
+const previewShowImageTranscript = computed(() =>
+  previewKind.value === 'image' && !SVG_EXTS.includes(previewExt.value));
+
+/** 毫秒 → mm:ss（与后端时间轴一致） */
+/** 点文稿跳到对应播放位置 */
+const previewSeek = (ms: number) => {
+  if (previewKind.value === 'video') {
+    previewVideoPlayerRef.value?.seek(ms);
+  } else if (previewAudioRef.value) {
+    previewAudioRef.value.currentTime = Math.max(0, ms / 1000);
+  }
+};
+
+/** 播放联动：当前播放位置对应的行下标（最后一个 startMs <= 播放位置的行），-1 表示未开始 */
+const previewTranscriptLinesRef = ref<HTMLElement | null>(null);
+const previewActiveLineIndex = ref(-1);
+const updatePreviewActiveLine = (posMs: number) => {
+  const lines = previewTranscriptLines.value;
+  let idx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startMs <= posMs) idx = i;
+    else break;
+  }
+  if (idx === previewActiveLineIndex.value) return;
+  previewActiveLineIndex.value = idx;
+  if (idx < 0 || !previewTranscriptLinesRef.value) return;
+  const el = previewTranscriptLinesRef.value.querySelector(`[data-key="${CSS.escape(lines[idx].key)}"]`);
+  el?.scrollIntoView({ block: 'nearest' });
+};
+const onPreviewAudioTime = () => {
+  if (previewAudioRef.value) updatePreviewActiveLine(previewAudioRef.value.currentTime * 1000);
+};
+const onPreviewVideoTime = (seconds: number) => updatePreviewActiveLine(seconds * 1000);
+const clearPreviewTranscriptTimer = () => {
+  if (previewTranscriptTimer) {
+    clearTimeout(previewTranscriptTimer);
+    previewTranscriptTimer = null;
+  }
+};
+watch(previewVisible, (open) => {
+  if (!open) clearPreviewTranscriptTimer();
+});
+onUnmounted(clearPreviewTranscriptTimer);
+
+/** 预览弹窗内拉取识别状态和时间轴，processing 每 3 秒轮询，最多 60 轮 */
+const applyPreviewTranscript = async (fileId: string) => {
+  const [ocrRes, segRes] = await Promise.all([
+    getOcrTextApi(fileId),
+    getMediaTranscriptApi(fileId),
+  ]);
+  if (ocrRes.code === 200) {
+    previewOcrStatus.value = ocrRes.data?.status ?? '';
+    previewOcrText.value = ocrRes.data?.ocrText ?? '';
+  }
+  if (segRes.code === 200 && Array.isArray(segRes.data)) {
+    previewTranscriptLines.value = segRes.data.map((row: MediaTranscriptRecord) => ({
+      key: `${row.fileId}-${row.seq}`,
+      time: previewMs(row.startMs),
+      text: row.content,
+      startMs: row.startMs,
+      seek: () => previewSeek(row.startMs),
+    }));
+  }
+};
+const pollPreviewTranscript = async (fileId: string) => {
+  try {
+    await applyPreviewTranscript(fileId);
+    if (previewOcrStatus.value === 'processing' && previewTranscriptRounds < 60) {
+      previewTranscriptRounds += 1;
+      previewTranscriptTimer = setTimeout(() => void pollPreviewTranscript(fileId), 3000);
+      return;
+    }
+  } catch {
+    // 查询失败不打断预览
+  }
+  previewTranscriptLoading.value = false;
+};
+const loadPreviewTranscript = (fileId: string) => {
+  clearPreviewTranscriptTimer();
+  previewOcrStatus.value = '';
+  previewOcrText.value = '';
+  previewTranscriptLines.value = [];
+  previewActiveLineIndex.value = -1;
+  previewTranscriptRounds = 0;
+  previewTranscriptLoading.value = true;
+  void pollPreviewTranscript(fileId);
+};
+const handlePreviewRetry = async (force = false) => {
+  if (!previewFileId.value) return;
+  const res = await retryOcrApi(previewFileId.value, undefined, force);
+  if (res.code === 200) {
+    message.success('已提交识别，识别中…');
+    void loadPreviewTranscript(previewFileId.value);
+  } else {
+    message.error(res.msg || '提交识别失败');
+  }
+};
 
 const loadTextPreview = async (id: string, switching = false) => {
   if (switching) {
@@ -809,6 +1083,7 @@ const handlePreview = async (record: FileInfoRecord) => {
     return;
   }
   previewName.value = record.originalName;
+  previewExt.value = record.ext;
   previewFileId.value = record.id;
   previewVisible.value = true;
   previewLoading.value = true;
@@ -864,6 +1139,7 @@ const handlePreview = async (record: FileInfoRecord) => {
       const res = await getFileUrlApi(record.id, true);
       if (res.code === 200 && res.data) {
         previewSrc.value = res.data;
+        loadPreviewTranscript(record.id);
       } else {
         previewVisible.value = false;
         message.error(res.msg || '获取预览地址失败');
@@ -880,6 +1156,8 @@ const handlePreview = async (record: FileInfoRecord) => {
     const res = await getFileUrlApi(record.id, true);
     if (res.code === 200 && res.data) {
       previewSrc.value = res.data;
+      //OCR 可识别图片：预览页内嵌识别文字面板（与媒体一致）
+      if (previewShowImageTranscript.value) loadPreviewTranscript(record.id);
     } else {
       previewVisible.value = false;
       message.error(res.msg || '获取预览地址失败');
@@ -1010,6 +1288,7 @@ const handleRevokeShare = async (id: string) => {
 onMounted(() => {
   //queryParams.folderId 默认 '0'（data.ts），与树默认选中"我的文件"根节点一致
   loadFolders();
+  loadKbOptions();
   // 拖偏到页面其它位置时阻止浏览器直接打开文件（不接收上传）
   window.addEventListener('dragover', preventWindowFileDrop);
   window.addEventListener('drop', preventWindowFileDrop);
@@ -1018,6 +1297,8 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('dragover', preventWindowFileDrop);
   window.removeEventListener('drop', preventWindowFileDrop);
+  ocrPollTimers.forEach(timer => clearTimeout(timer));
+  ocrPollTimers.clear();
 });
 </script>
 
@@ -1077,7 +1358,7 @@ onUnmounted(() => {
 }
 
 .folder-tool:hover {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .tree-drop-hint {
@@ -1108,7 +1389,7 @@ onUnmounted(() => {
 }
 
 .location-icon {
-  color: #1677ff;
+  color: var(--xc-primary);
 }
 
 .location-label {
@@ -1125,6 +1406,52 @@ onUnmounted(() => {
 
 .location-current {
   font-weight: 600;
+}
+
+/* 上传识别选项行：默认开，图片/扫描 PDF 上传后自动识别文字 */
+.upload-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--color-text-secondary, #595959);
+}
+
+.upload-options-label {
+  color: var(--color-text-tertiary, #8c8c8c);
+}
+
+.ocr-na {
+  color: var(--color-text-tertiary, #bfbfbf);
+}
+
+/* 更多下拉箭头：小号右置，与知识库列表/文档弹窗同款 */
+.more-caret {
+  margin-left: 2px;
+  font-size: 11px;
+  vertical-align: 1px;
+}
+
+.ocr-text-wrap {
+  min-height: 260px;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.ocr-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ocr-loading {
+  display: block;
+  padding: 24px;
+  text-align: center;
 }
 
 /* 整行拖拽上传区：点击选文件 / 拖入上传，拖入时自身高亮（列表区域不再接收拖放） */
@@ -1150,10 +1477,10 @@ onUnmounted(() => {
   min-height: 56px;
   padding: 12px 16px;
   /* 默认即展示 hover 配色：主题主色虚线 + 主色淡底 + 主色文字 */
-  border: 1px dashed var(--xc-primary, #1677ff);
+  border: 1px dashed var(--xc-primary, var(--xc-primary));
   border-radius: 6px;
   background: var(--xc-primary-bg, #e6f4ff);
-  color: var(--xc-primary, #1677ff);
+  color: var(--xc-primary, var(--xc-primary));
   font-size: 14px;
   cursor: pointer;
   transition: box-shadow 0.15s;
@@ -1181,13 +1508,13 @@ onUnmounted(() => {
 
 /* 文件拖到树节点上时的投放高亮 */
 .folder-title.tree-drop-active {
-  background: rgba(22, 119, 255, 0.16);
-  outline: 1px dashed #1677ff;
+  background: var(--xc-primary-bg);
+  outline: 1px dashed var(--xc-primary);
 }
 
 .folder-title.tree-drop-active .folder-name::after {
   content: '（放到这里）';
-  color: #1677ff;
+  color: var(--xc-primary);
   font-size: 12px;
 }
 
@@ -1232,13 +1559,16 @@ onUnmounted(() => {
   text-align: center;
 }
 
+/* 🔴 预览区颜色一律走 --xc-* / --ant-* 桥接变量（App.vue 按主题写入 :root），
+   与共享组件 XCFilePreviewModal.vue 保持一致；此前硬编码浅色，暗色主题下残留大片白底。
+   唯一豁免是 Markdown 代码高亮块的"纸面"底色（highlight.js 语法色固定为亮色配色）。 */
 .preview-body {
   position: relative;
   height: 70vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f5f5;
+  background: var(--ant-color-bg-layout);
   overflow: hidden;
 }
 
@@ -1246,10 +1576,10 @@ onUnmounted(() => {
   margin: auto;
 }
 
-.preview-image {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+/* 图片查看器：占满预览区，内部自适应缩放 + 缩放/平移/旋转交互 */
+.preview-image-viewer {
+  width: 100%;
+  height: 100%;
 }
 
 .preview-frame {
@@ -1269,6 +1599,104 @@ onUnmounted(() => {
   width: min(560px, 90%);
 }
 
+/* 媒体 + 识别文字面板（颜色走 --xc-* 主题变量） */
+.media-layout {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.media-player-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* 音频：原生控件只有一条控制栏——播放器区收缩为控件自然高度贴顶，
+   识别面板占其余全部高度（🔴 面板必须 min-height:0：否则其自动最小高度=全部文字
+   内容高度，会把布局撑到超出预览区，把播放器裁出可视区）。
+   min-height:70vh 兜底非全屏弹窗（height:100% 对 auto 父高不生效，flex:1 会塌缩） */
+.media-layout.audio-only {
+  min-height: 70vh;
+}
+.media-layout.audio-only .media-player-wrap {
+  flex: none;
+}
+.media-layout.audio-only .preview-audio {
+  margin: 16px 0;
+}
+.media-layout.audio-only .transcript-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+.transcript-panel {
+  flex: none;
+  height: 260px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--xc-border);
+  background: var(--xc-bg-container);
+}
+.transcript-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--xc-border);
+  color: var(--xc-text-main);
+}
+.transcript-title {
+  font-weight: 600;
+}
+.transcript-loading,
+.transcript-empty {
+  margin: auto;
+  color: var(--xc-text-sub);
+  font-size: 13px;
+}
+.transcript-lines {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 14px;
+}
+.transcript-line {
+  display: flex;
+  gap: 10px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--xc-text-main);
+  line-height: 1.6;
+}
+.transcript-line:hover {
+  background: var(--xc-primary-bg);
+}
+
+/* 播放联动：当前播放位置对应的句子高亮 */
+.transcript-line.active {
+  background: var(--xc-primary-bg);
+}
+
+.transcript-line.active .transcript-time {
+  font-weight: 600;
+}
+.transcript-time {
+  flex: none;
+  color: var(--xc-primary);
+  font-variant-numeric: tabular-nums;
+}
+.transcript-plain {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--xc-text-main);
+  line-height: 1.6;
+}
+
 .preview-office {
   width: 100%;
   height: 100%;
@@ -1286,7 +1714,7 @@ onUnmounted(() => {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background: #fff;
+  background: var(--xc-bg-container);
 }
 
 .preview-text-bar {
@@ -1294,11 +1722,11 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--xc-border);
 }
 
 .preview-text-label {
-  color: #666;
+  color: var(--xc-text-sub);
   font-size: 13px;
 }
 
@@ -1310,7 +1738,7 @@ onUnmounted(() => {
 }
 
 .preview-text-meta {
-  color: #999;
+  color: var(--xc-text-muted);
   font-size: 12px;
 }
 
@@ -1320,7 +1748,7 @@ onUnmounted(() => {
   margin: 0;
   padding: 12px 16px;
   overflow: auto;
-  color: #333;
+  color: var(--xc-text-main);
   font-family: Consolas, Monaco, 'Courier New', monospace;
   font-size: 13px;
   line-height: 1.6;
@@ -1335,7 +1763,7 @@ onUnmounted(() => {
   min-height: 0;
   padding: 16px 28px 32px;
   overflow: auto;
-  color: #333;
+  color: var(--xc-text-main);
   font-size: 14px;
   line-height: 1.75;
   word-break: break-word;
@@ -1351,12 +1779,12 @@ onUnmounted(() => {
 .preview-markdown :deep(h1) {
   font-size: 1.7em;
   padding-bottom: 0.3em;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--xc-border);
 }
 .preview-markdown :deep(h2) {
   font-size: 1.4em;
   padding-bottom: 0.3em;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--xc-border);
 }
 .preview-markdown :deep(h3) {
   font-size: 1.2em;
@@ -1379,14 +1807,17 @@ onUnmounted(() => {
 .preview-markdown :deep(blockquote) {
   margin: 0.8em 0;
   padding: 4px 16px;
-  color: #666;
-  border-left: 4px solid #d9d9d9;
-  background: #fafafa;
+  color: var(--xc-text-sub);
+  border-left: 4px solid var(--xc-border);
+  background: var(--ant-color-fill-quaternary);
 }
+/* 代码块"纸面"豁免：highlight.js 用亮色语法配色（token 色固定），
+   底色随主题变暗会让语法色糊进背景，故保留亮色纸面 + 深色文字，明暗主题都可读。 */
 .preview-markdown :deep(code) {
   padding: 2px 5px;
   border-radius: 4px;
   background: #f2f2f3;
+  color: #24292f;
   font-family: Consolas, Monaco, 'Courier New', monospace;
   font-size: 0.9em;
 }
@@ -1414,10 +1845,10 @@ onUnmounted(() => {
 .preview-markdown :deep(th),
 .preview-markdown :deep(td) {
   padding: 6px 14px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--xc-border);
 }
 .preview-markdown :deep(th) {
-  background: #fafafa;
+  background: var(--ant-color-fill-quaternary);
   font-weight: 600;
 }
 .preview-markdown :deep(img) {
@@ -1426,7 +1857,7 @@ onUnmounted(() => {
 .preview-markdown :deep(hr) {
   margin: 1.2em 0;
   border: none;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--xc-border);
 }
 
 .share-form {

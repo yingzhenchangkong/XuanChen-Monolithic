@@ -76,6 +76,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 |  |--定时任务（启停 / 手动执行 / cron 与策略配置 / 死信重放 / 耗时统计）
 |--日志管理
 |  |--登录日志 / 操作日志 / 接口日志 / 代码生成日志 / 定时任务日志
+|  |--AI用量看板（对话用量/反馈质量统计卡 + 按日趋势与用户 TOP）/ AI审计日志（按用户/动作/模块筛选、动作分布与活跃用户统计）/ AI配额管理（按日用量与使用率、用户用量 TOP）
 |--文件中心
 |  |--我的文件（文件夹、上传/秒传/分片续传、在线预览：图片/PDF/文本/Markdown/CAD/Office/视频/音频）
 |  |--回收站 / 配额管理 / 文件分享 / 协同编辑
@@ -93,7 +94,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 |--待办事项（个人待办：类型 / 优先级 / 截止时间 / 已逾期提醒，独立于审批任务）
 |--通知公告（发布通知 / 通知管理 / 通知列表）
 |--代码生成器（项目预设 / 代码生成 / 生成日志）
-|--AI 知识库（知识库管理：文档上传/录入/导入、原文件预览、解析 / 检索测试）
+|--AI 知识库（知识库管理：可见性(公开/私有)、共享协作者(可编辑/只读)、文档上传/录入/导入、原文件预览、解析 / 检索测试；提示词模板：内置 3 套角色设定，可增删改/启停/设为默认，助手「角色」下拉切换）
 |--回收站（各业务模块通用：还原 / 彻底删除）
 ```
 
@@ -147,7 +148,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 |  |--xuanchen-monolithic.sql 数据库脚本（68 张表全量 dump）
 |  |--db/ 多数据库 DDL（schema.json 单一真源 + gen_ddl.py 生成 MySQL/MariaDB/PostgreSQL/达梦/SQL Server/Oracle/Kingbase/H2 八库 V1__init/seed + sql_dialect_lint.py 方言扫描）
 |  |--多租户改造方案.md 专题方案文档
-|  |--archive/ 归档专题文档（定时任务说明 / 多数据库适配说明 / 数据大屏说明 / 前端目录结构说明 / 知识库说明）
+|  |--archive/ 归档专题文档（定时任务说明 / 多数据库适配说明 / 数据大屏说明 / 文件中心说明 / 日志说明 / 前端目录结构说明 / AI说明）
 |  |--docker-compose.yml 本地中间件编排
 |  |--系统截图/ 55 张系统功能截图（见第八节）
 ```
@@ -161,16 +162,16 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 | **xuanchen-boot** | 启动入口，聚合各业务模块、提供主类与 `application.yml` |
 | **xuanchen-common** | 公共基座：统一返回体 `Result`、全局异常 `GlobalExceptionHandler` + `BusinessException`、MyBatis-Plus 配置、AOP 切面（字典翻译/操作日志）、WebSocket 服务端、fesod Excel 导入导出、**统一业务缓存框架**（`common/cache`：13 个缓存域版本号广播 + `CacheInvalidationAspect` 写后失效 + 定时全量对齐）、**定时任务调度底座**（`common/job`：`JobDispatcher` 全局唯一 1s tick + `sys_job` 表 DB CAS 抢占 + `JobRunner` 统一模板（分布式锁/执行日志/超时取消/失败重试/死信登记）+ `@XcJob` 注解注册 + 独立线程池）、**多数据库适配**（`common/db`：`DbVendor`/`DbDialect` SPI，MySQL + MariaDB + PostgreSQL + 达梦 + SQL Server + Oracle + Kingbase + H2 八库内置实现，upsert/分页/方言改写；`SqlServerLimitInterceptor` / `OracleLimitInterceptor` 改写历史 LIMIT，Oracle 11g/12c、Kingbase oracle/pg 由配置切换，H2 以 `MODE=MySQL` 复用 MySQL 分支）、Redis/IP/密码等工具 |
 | **xuanchen-auth** | 认证授权：登录登出、注册、滑块验证码、邮箱验证码找回密码、JWT 过滤器（sb3 为 Shiro Realm，sb4 为 Spring Security 过滤链） |
-| **xuanchen-system** | 核心业务：账号 `sys_account`、角色、菜单、字典、参数、通知、待办 `sys_todo`（类型由字典驱动）、首页工作台（汇总 `/dashboard/summary` 60s 缓存 + 日历 `/dashboard/calendar` 三类事项聚合）、**定时任务**（`sys_job`/`log_job` 两表 + `SysJobController`：任务列表/编辑启停/手动执行/运行日志/清理/死信批量重放/近 N 天耗时统计，管理页 `/system/job` 仅 admin）；单向依赖 masterdata 完成账号绑定人员的存在性校验 |
+| **xuanchen-system** | 核心业务：账号 `sys_account`、角色、菜单、字典、参数、通知、待办 `sys_todo`（类型由字典驱动）、首页工作台（汇总 `/dashboard/summary` 60s 缓存 + 日历 `/dashboard/calendar` 三类事项聚合）、**定时任务**（`sys_job`/`log_job` 两表 + `SysJobController`：任务列表/编辑启停/手动执行/运行日志/清理/死信批量重放/近 N 天耗时统计，管理页 `/system/job` 仅 admin，专题文档见 [定时任务说明](Documents/archive/定时任务说明.md)）；单向依赖 masterdata 完成账号绑定人员的存在性校验 |
 | **xuanchen-masterdata** | 主数据：部门 `md_dept`（部门负责人）、人员 `md_person`（档案/导入导出/回收站）、岗位 `md_post`、人员—部门 `md_person_dept` 与人员—岗位 `md_person_post` 关系；对外 REST 为 `/masterdata/dept`、`/masterdata/person`、`/masterdata/post`、`/masterdata/persondept`、`/masterdata/personpost`（权限标识仍为 `system:*`） |
 | **xuanchen-monitor** | 服务器、Redis 缓存、在线用户（强制下线）、登录日志、操作日志、接口日志、代码生成日志 |
-| **xuanchen-filemanage** | 文件中心：文件/文件夹、MD5 秒传、分片上传（Redis 管理分块，TTL 24h，流式合并支持大文件）、文件分享、配额、回收站、类型白名单/魔数校验（媒体类单文件上限 1GB，普通文件 50MB，均可配）；在线预览（图片/PDF/文本/Markdown/CAD/Office/视频/音频）；存储抽象 `StorageService`（本地 / MinIO 双实现，本地目录经 `XUANCHEN_UPLOAD_PATH` 配置，默认程序所在磁盘根目录 `xcuploads`）；ONLYOFFICE 在线 Office 协同（JWT 回调鉴权、协作者权限） |
+| **xuanchen-filemanage** | 文件中心：文件/文件夹、MD5 秒传、分片上传（Redis 管理分块，TTL 24h，流式合并支持大文件）、文件分享、配额、回收站、类型白名单/魔数校验（媒体类单文件上限 1GB，普通文件 50MB，均可配）；在线预览（图片/PDF/文本/Markdown/CAD/Office/视频/音频）；存储抽象 `StorageService`（本地 / MinIO 双实现，本地目录经 `XUANCHEN_UPLOAD_PATH` 配置，默认程序所在磁盘根目录 `xcuploads`）；ONLYOFFICE 在线 Office 协同（JWT 回调鉴权、协作者权限）。专题文档见 [文件中心说明](Documents/archive/文件中心说明.md) |
 | **xuanchen-businessprocess** | 审批流程：**自研 BPM 引擎**（非 Flowable）+ 前端 bpmn-js 设计器；BPMN2.0 XML 解析（JDK DOM，零第三方依赖）+ `xc` 扩展命名空间；多 token 推进（并行网关分叉/汇聚、token 状态 JSON 持久化、行锁保证并发正确）、或签/会签、SpEL 条件表达式、审批人规则（用户/角色/自选/部门负责人/直属上级 N 级/表单字段）、转办/驳回/催办/抄送/委托；**服务节点**：`BpmNodeHandler` SPI + 注册表白名单（设计器只可选不可填类名），进入/审批通过/驳回等阶段可同步同事务或提交后异步执行后端处理器，执行记录 `bpm_node_log`；任务经 WebSocket 实时推送（工作台「待我审批」卡片 / 流程待办页 / 小铃铛呈现，`sys_todo` 已与审批任务解耦，不再镜像）；另含**项目计划**：`gantt_project/gantt_task/gantt_link` 三表（项目 / 父子任务与里程碑 / 依赖关系），前端 dhtmlx-gantt 渲染 |
 | **xuanchen-online** | 在线协同文档：在线 Word/Excel/PPT（POI 生成空白文档落库文件中心，编辑复用 ONLYOFFICE），协作者表 `file_collaborator`（可编辑/只读）；在线绘图、思维导图 |
 | **xuanchen-report** | 报表中心：多数据源（口令 AES 加密入库）、数据集（`SqlGuard` 仅允许单条 SELECT 防注入）、报表模板与报表设计/查看 |
-| **xuanchen-visualization** | 数据可视化大屏：大屏 `vis_screen`（含 `screen_type`：0 二维 / 1 三维 / 2 混合）、数据集 `vis_dataset`（SQL 只许单条 SELECT，max-rows=2000）；配置 `ScreenConfig` v2（`mode` + `scene` 与 `widgets[]` 平级，v1 老屏自动回退 2D 零迁移）；前端全屏设计器与展示页——2D 组件走 DOM+ECharts 叠层，3D 场景由 `SceneManager` + `Screen3DLayer`（three.js WebGL）做底层画布，点位标注经相机投影与 2D 层联动 |
+| **xuanchen-visualization** | 数据可视化大屏：大屏 `vis_screen`（含 `screen_type`：0 二维 / 1 三维 / 2 混合）、数据集 `vis_dataset`（SQL 只许单条 SELECT，max-rows=2000）；配置 `ScreenConfig` v2（`mode` + `scene` 与 `widgets[]` 平级，v1 老屏自动回退 2D 零迁移）；前端全屏设计器与展示页——2D 组件走 DOM+ECharts 叠层，3D 场景由 `SceneManager` + `Screen3DLayer`（three.js WebGL）做底层画布，点位标注经相机投影与 2D 层联动。专题文档见 [数据大屏说明](Documents/archive/数据大屏说明.md) |
 | **xuanchen-api** | 接口服务：API 定义/编排引擎（步骤定义 `StepDef` + 模板求值 `TemplateEval`）、模拟数据 `api_data`、定时调度（已收编统一调度底座：扫描器任务 + `apiSchedule:<id>`/`apiCollect:<id>` 镜像任务双写，灰度开关切换）、调用日志 `api_log`，对外公开分发入口 `/open/api/{apiCode}`（匿名放行） |
-| **xuanchen-ai** | AI 助手与知识库：LangChain4j + Ollama 对话模型（可在配置的多模型清单中自选），pgvector 向量库 + Apache Tika 文档解析实现知识库 RAG 检索问答；多轮 Query 改写、知识库范围自选、知识库文档原文件预览、每日配额 / 操作审计（`log_ai`）/ 健康检查、消息复制·重新生成·反馈 |
+| **xuanchen-ai** | AI 助手与知识库：LangChain4j + Ollama 对话模型（可在配置的多模型清单中自选），pgvector 向量库 + Apache Tika 文档解析实现知识库 RAG 检索问答；多轮 Query 改写、知识库范围自选、RAG 上下文预算治理、知识库文档原文件预览、消息复制·重新生成·反馈；每日配额 / 操作审计（`log_ai`）含后台管理页（日志管理菜单下「AI用量看板」「AI审计日志」「AI配额管理」，看板消费 `/monitor/ai/{quota,audit,feedback}/stats`，反馈质量来自 `ai_message.feedback` 聚合并 JOIN `ai_session` 取用户）；`/ai/health` 健康检查。轻量检索门禁（`AiLexicalGate` 字符 bigram 覆盖率做域外拒答与精排，零外部依赖，默认开启）；知识库协作权限（可见性公开/私有 + 协作者可编辑/只读，三档读/写/管理权限贯穿列表、检索、文档与问答，`ai_kb_collaborator`）；提示词模板 `ai_prompt_template`（助手角色设定可配置，模板只覆盖系统提示词首段、RAG 引用规则固定，回退链 指定模板→默认模板→`system-prompt` 配置→硬编码）。文件中心上传图片/扫描版 PDF 默认自动 OCR（`file_ocr_text` 存识别全文，可仅存文件中心或同时入知识库，一次识别两处复用）；专题文档见 [AI说明](Documents/archive/AI说明.md) |
 | **xuanchen-generator** | 代码生成器：多数据源管理（口令 AES-GCM 加密入库、接口返回掩码）、表/字段 UI 配置、Freemarker 模板一键生成前后端 CRUD 代码（含 `CREATE TABLE IF NOT EXISTS` 建表 DDL） |
 
 ### 5.1 核心技术栈（两版共有）
@@ -205,8 +206,11 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 - JSON 统一 Jackson 3（`tools.jackson.*`），注解兼容 `com.fasterxml.jackson.annotation.*`
 - 敏感配置（数据库口令、MinIO、邮件、AI 模型地址等）一律环境变量注入，仓库内不内置真实口令
 - 回收站逻辑：列表数据逻辑删除入站，支持还原（自定义 SQL，规避 `@TableLogic` 过滤）与彻底物理删除（级联清理关系表）
+- **统一日志体系**（详见 [`Documents/archive/日志说明.md`](Documents/archive/日志说明.md)）：SLF4J 门面 + logback 实现，双端配置同构——文件日志落「程序所在磁盘根目录 `/xclogs`」（`LOG_PATH` 可覆盖），app.log 按天 gzip 滚动保留 30 天（异步写）、error.log 只收 ERROR 保留 60 天（同步写）、控制台彩色输出并压第三方噪音到 WARN；`TraceIdFilter` 为每个请求生成 16 位 traceId 写入 MDC（响应头 `X-Trace-Id` 回写，可串联整条请求链）；数据库业务日志 7 张表（`log_login` 登录 / `log_operation` 操作审计·敏感字段脱敏 / `log_job` 任务台账 / `log_api` 接口调用 / `log_ai` AI 审计 / `log_generator` 代码生成 / `log_bpm_node` 审批服务节点）；预留 Log4j2 切换能力（默认不启用，换依赖即自动加载休眠的 `log4j2-spring.xml`）
 
 ## 六、前端工程 xuanchen-vue3（两套后端通用）
+
+> 前端目录结构与工程约定详见 [`Documents/archive/前端目录结构说明.md`](Documents/archive/前端目录结构说明.md)。
 
 ### 6.1 技术栈与工程化
 
@@ -226,7 +230,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 - **首页工作台**：欢迎横幅（未读公告 / 待办 / 待审批实时计数）；未读公告、我的待办、待我审批三面板全量定高滚动展示——公告点标题弹窗预览正文并自动标已读、待办列表项就地完成/编辑/删除（类型与优先级标签竖排）、审批点标题就地弹审批弹窗（同意/驳回/转办，与待办列表页同一组件）；**工作日历**按日聚合通知公告 / 我的待办 / 待我审批三类事项，点选日期查看当日事项，支持日历内新增待办、就地审批（已办结转只读展示）、公告点击即标已读；报表 / 文件中心 / 在线文档卡片点击名称就地全屏预览（报表渲染含参数查询/导出，文件走轻量预览器，在线文档内嵌编辑器）；快捷菜单按用户菜单自定义勾选
 - **认证页**：登录、注册、忘记密码、滑块验证组件、强制修改密码页
 - **系统管理**：账号管理、人员管理（档案 + 部门/岗位分配弹窗）、角色（含分配菜单/用户）、菜单、部门（部门树+部门负责人）、岗位（含分配用户）、字典、参数配置、通知公告
-- **系统监控**：服务器监控、缓存监控、在线用户、定时任务（列表/编辑 cron 与重试策略/手动执行/启停/死信批量重放/近 7 天耗时统计）
+- **系统监控**：服务器监控、缓存监控、在线用户、定时任务（列表/编辑 cron 与重试策略/手动执行/启停/死信批量重放/近 7 天耗时统计，详见 [定时任务说明](Documents/archive/定时任务说明.md)）
 - **日志管理**：登录日志、操作日志、接口日志、代码生成日志、定时任务日志（原「执行日志」，归入本组）
 - **开发工具**：数据源管理、代码生成（表配置、字段 UI 配置）
 - **业务中心**：审批流程（定义/设计/申请/待办/已办/我发起的/委托）、文件中心（我的文件/分享/配额/回收站/在线预览）、协同文档（在线 Word/Excel/PPT/绘图/思维导图/甘特图，项目维护与甘特排期统一入口）、报表中心（数据源/数据集/模板/设计/查看）、可视化大屏（2D / 3D / 混合形态设计与展示）、接口服务（接口/数据/日志）、AI 助手（对话可切换模型与知识库检索范围 / 知识库）
@@ -265,6 +269,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 
 - **单一事实源**：所有主题定义集中在 `src/themes/index.ts`——`THEMES` 注册表（key / 名称 / antd token / CSS 变量）、路由判定 `isRouteDark` / `isAuthRoute`、图表取色 `getChartPalette`；`App.vue` 是全站唯一的 `a-config-provider`，业务页与认证页禁止嵌套不同 `algorithm` 的 Provider（实测局部 Provider 卸载会污染全局主题）。
 - **ant-design-vue 4.2.6 兼容**：顶层 `ThemeConfig.token` 只接受 AliasToken，`siderBg` / `darkItem*` 等 React antd 5 组件 token 无效，`theme.cssVar` 亦不可用。因此侧栏、顶栏配色改由注册表输出 `--xc-sider-*` / `--xc-header-*`，配合根节点 `html[data-xc-theme]` 与限定到 `.ant-layout-sider` / `.ant-layout-header` 的非 scoped 样式覆盖（不动 `theme.components.Layout`，避免连带影响其他布局区域）；`--ant-color-*` 中性色由注册表桥接写入 `:root` 以兼容历史样式引用。
+- **提示框随主题**：`a-alert type="info"` 的背景/边框/图标由注册表 `infoTokens()` 按主题强调色显式覆盖 `colorInfoBg` / `colorInfoBorder` / `colorInfo`——antd-vue 4.2.6 把 `colorInfo` 当固定种子 `#1677ff`，不覆盖时全部浅色主题都是同一浅蓝底、全部暗色主题都是同一深蓝底（切主题无变化）；成功/警告/危险语义色保持 antd 默认。认证页找回密码弹窗沿用 `AUTH_THEME` 的经典蓝浅底，不受此覆盖影响。
 - **路由级覆盖**：大屏设计器 `/visualization/designer` 与展示页 `/visualization/viewer` 强制暗色（主色 `#40a9ff`，不随用户主题变化）；登录 / 注册 / 强制改密固定水墨亮色背景（水墨画 + 半透明白卡片，不随用户主题变化），但强调色为经典蓝 `#0958D9`（`AUTH_ACCENT`，hover `#1677FF` / active `#003EB3`），经 `AUTH_THEME.token` 与 `--xc-auth-accent*` 变量下发，裸 `<a>`（忘记密码 / 立即注册）与滑块按钮均引用该变量。
 - **账号维度持久化**：`sys_account.theme`（`varchar(32)`）保存偏好，切换调用 `POST /auth/theme`，登录 / 刷新 / 改密由 `UserInfo.theme` 下发还原；双端白名单统一为 `classic` / `ink` / `inkDark` / `tech` / `eyeGreen` / `purple` / `warm` / `warmDark`（后端 `AuthServiceImpl.ALLOWED_THEMES` 与前端 `THEMES` 注册表保持一致），存量库升级脚本见 `Documents/theme-upgrade-20261119.sql`。
 - **编辑器联动**：ONLYOFFICE `/office/config?theme` 接收当前主题，`inkDark` / `tech` 映射为 `theme-dark`，其余映射为 `theme-light`。
@@ -277,6 +282,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 - 初始化：执行 `Documents/xuanchen-monolithic.sql` 全量导入（已含定时任务两表 DDL、8 个内置任务与菜单授权）
 - 多数据库：默认 MySQL；设 `XC_DB_PROFILE=mariadb|pg|dm|sqlserver|oracle|kingbase|h2` 切换 MariaDB / PostgreSQL / 达梦 DM8 / SQL Server / Oracle / KingbaseES / H2（boot 自动激活 `application-db-*.yml`），八库建库脚本在 `Documents/db/{mysql,mariadb,postgresql,dm,sqlserver,oracle,kingbase,h2}/`（init 建表 + seed 种子数据，按 init → seed 顺序手工执行）；分页方言按 JDBC URL 自动识别（Oracle/Kingbase 显式指定 DbType），业务 SQL 经 `SqlGuard` 方言适配，SQL Server/Oracle 历史 `LIMIT` 由 `SqlServerLimitInterceptor` / `OracleLimitInterceptor` 改写。Oracle 版本由 `XC_DB_ORACLE_MODE=11g|12c` 切换，Kingbase 兼容模式由 `XC_DB_KINGBASE_MODE=oracle|pg` 切换；H2 连接串必须带 `MODE=MySQL`（`jdbc:h2:mem:xuanchen;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1`），仅用于本地/测试。部署速查与两个配置红线见 [`Documents/archive/多数据库适配说明.md`](Documents/archive/多数据库适配说明.md) 第 2 节（🔴 禁止把 `db-*` 追加到 `SPRING_PROFILES_ACTIVE`，禁止在 dev/prod 配置里回写 `driver-class-name`）。达梦/金仓需先装驱动到私服并以 `-Pdb-dm` / `-Pdb-kingbase` 打包；SQL Server/Oracle/MariaDB/H2 驱动由 Boot BOM 管理（SQL Server 2017+ 支持 STRING_AGG）
 - 启动：运行 `xuanchen-boot` 模块主类（默认端口 `SERVER_PORT:8080`，可用环境变量覆盖）
+- 日志：自动写入「程序所在磁盘根目录 `/xclogs`」（环境变量 `LOG_PATH` 可覆盖）——`app.log` 全量按天滚动、`error.log` 只收 ERROR，详见 [`Documents/archive/日志说明.md`](Documents/archive/日志说明.md)
 - 编译注意：JDK 23+ 默认 `-proc:none`，命令行编译需加 `-Dmaven.compiler.proc=full`（否则 Lombok 失效）
 
 #### 内置账号（本地/演示环境）
@@ -292,6 +298,14 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 > **安全提示**：以上为本地开发与演示专用的固定弱口令，任何非本地环境部署前必须逐个改密（登录后到「修改密码」自助修改，或由 admin 在账号管理中重置）。
 >
 > `Documents/db/` 下的八库种子脚本（`V1__seed.sql`）由 `gen_ddl.py` 从主 dump 生成；若改用它们初始化，请先重新生成以同步上述账号数据与密码。
+
+#### 音视频识别（文件中心 / AI 知识库）
+
+`mp4/mov/webm/ogg/mp3/wav/flac/m4a` 上传后自动转写为文字（文件中心展示逐句时间轴，知识库分块向量化），引擎为 JavaCV 抽轨 + Vosk 离线中文识别，数据不出内网。**模型不随包内置**：首次使用前把 `vosk-model-small-cn-0.22`（约 40MB）放到 `models/vosk/vosk-model-small-cn-0.22`（或设环境变量 `AI_ASR_MODEL_PATH` 指向其目录），重启后生效；模型缺失只影响媒体识别，可稍后放置并在前端点「重新识别」。详见 `Documents/archive/AI说明.md` 第 10.4 节。
+
+> **JDK 24+ 原生库告警**：Vosk 经 JNA 加载本地库，JDK24+ 启动会打 `WARNING: A restricted method ... System::load`（不影响功能，未来版本将默认拦截）。消除方式：`mvn spring-boot:run` 已在 `xuanchen-boot` 的插件配置中内置 `--enable-native-access=ALL-UNNAMED -Djna.encoding=UTF-8`；IDE 启动请在 Run Configuration 的 VM options 加同样参数；`java -jar` 部署用 `java --enable-native-access=ALL-UNNAMED -jar xuanchen-boot.jar`。JDK17（sb3）无此告警。日志中出现 `Info: avformat_open_input rejected some options` 为 JavaCV 已知噪音（容器层不认 sample_rate/channels，重采样在 swr 层完成，识别结果不受影响），可忽略。
+>
+> **中文乱码**：JNA 把 Vosk 返回的 UTF-8 JSON 转 Java String 时按 `jna.encoding` 解码，Windows 中文平台默认 GBK 会导致识别文字乱码。引擎加载时已通过静态块自动设置 `jna.encoding=UTF-8`（三种启动方式均生效），也可在 VM options 显式加 `-Djna.encoding=UTF-8`；修复前产生的乱码记录需点「重新识别」覆盖。
 
 #### 数据库支持清单
 
@@ -324,7 +338,7 @@ docker run -d --name minio \
 | 组件 | 用途 | 说明 |
 |---|---|---|
 | **ONLYOFFICE DocumentServer** | 在线 Office 预览 / 协同编辑 / 在线 Word-Excel-PPT | 配置 `xuanchen.office.ds-url` 与 `xuanchen.office.jwt-secret`（后端与 DS `local.json` 两侧一致） |
-| **MariaDB / PostgreSQL / 达梦 / SQL Server / Oracle / Kingbase / H2** | 主库切换（多数据库适配） | `XC_DB_PROFILE=mariadb|pg|dm|sqlserver|oracle|kingbase|h2` 切换；PG 开箱即用，达梦/金仓驱动需装私服（`-Pdb-dm` / `-Pdb-kingbase`），SQL Server/Oracle/MariaDB/H2 以 `-Pdb-sqlserver` / `-Pdb-oracle` / `-Pdb-mariadb` / `-Pdb-h2` 打包（驱动由 Boot BOM 管理）；Oracle 11g/12c 由 `XC_DB_ORACLE_MODE` 切换、Kingbase oracle/pg 由 `XC_DB_KINGBASE_MODE` 切换；H2 连接串须带 `MODE=MySQL`（本地测试库，非生产）；详见多数据库适配说明 |
+| **MariaDB / PostgreSQL / 达梦 / SQL Server / Oracle / Kingbase / H2** | 主库切换（多数据库适配） | `XC_DB_PROFILE=mariadb|pg|dm|sqlserver|oracle|kingbase|h2` 切换；PG 开箱即用，达梦/金仓驱动需装私服（`-Pdb-dm` / `-Pdb-kingbase`），SQL Server/Oracle/MariaDB/H2 以 `-Pdb-sqlserver` / `-Pdb-oracle` / `-Pdb-mariadb` / `-Pdb-h2` 打包（驱动由 Boot BOM 管理）；Oracle 11g/12c 由 `XC_DB_ORACLE_MODE` 切换、Kingbase oracle/pg 由 `XC_DB_KINGBASE_MODE` 切换；H2 连接串须带 `MODE=MySQL`（本地测试库，非生产）；详见 [多数据库适配说明](Documents/archive/多数据库适配说明.md) |
 | **Ollama + PostgreSQL(pgvector)** | AI 助手对话 / 知识库 RAG | LangChain4j 对接，模型与向量库地址经 yml/环境变量配置 |
 
 > CAD 预览由前端 WASM 直接解析渲染（DWG 走 LibreDWG、DXF 内置解析器），不依赖任何服务端转换工具；Office 预览走 ONLYOFFICE 原格式（无转 PDF 兜底链路）。
@@ -391,7 +405,7 @@ docker run -d --name minio \
 4. **账号与人员解耦**：登录凭证（`sys_account`）与人事档案（`md_person` 主数据）分离建模，1 人员可关联 N 账号，职责边界清晰。
 5. **工程规范统一**：前后端均有明确的分层约定与可复用抽象（Result/全局异常、useList/通用组件、常量收敛、类型声明完备），两套后端严格同构，改一处必同步另一处。
 6. **运维可观测**：操作/登录/接口/生成/定时任务/AI 操作（`log_ai`）日志、在线用户、服务器与 Redis 监控齐备；AI 助手另带每日配额与 `/ai/health` 健康探针；定时任务统一调度（DB CAS 抢占防重复执行、执行台账、失败重试、死信批量重放、耗时统计），通知与审批任务支持 WebSocket 实时触达。
-7. **多数据库可移植**：MySQL / MariaDB / PostgreSQL / 达梦 DM8 / SQL Server / Oracle / KingbaseES / H2 八库适配（方言 SPI + 分页方言 + DDL 单一真源生成 + SQL Server/Oracle LIMIT 改写 + Oracle 11g/12c、Kingbase oracle/pg 配置切换），切换仅需 `XC_DB_PROFILE` 一个环境变量；八方言 SQL 由 lint 守卫纳入 CI（详见多数据库适配说明，真库回归待补）。
+7. **多数据库可移植**：MySQL / MariaDB / PostgreSQL / 达梦 DM8 / SQL Server / Oracle / KingbaseES / H2 八库适配（方言 SPI + 分页方言 + DDL 单一真源生成 + SQL Server/Oracle LIMIT 改写 + Oracle 11g/12c、Kingbase oracle/pg 配置切换），切换仅需 `XC_DB_PROFILE` 一个环境变量；八方言 SQL 由 lint 守卫纳入 CI（详见 [多数据库适配说明](Documents/archive/多数据库适配说明.md)，真库回归待补）。
 8. **可扩展的代码生成**：数据源加密托管 + 模板化生成，新增业务模块可低成本产出标准 CRUD（含建表 DDL）。
 9. **技术栈新**：新版采用 Spring Boot 4 + Java 25、Vite 8、Vue 3、ant-design-vue 4，适合作为现代 Java/Vue 技术栈的学习与二开底座；旧版则为 JDK 17 保守环境提供兼容选择。
 10. **多主题一致体验**：内置经典 / 水墨 / 墨夜 / 科技 / 护眼 / 绛紫 / 暖阳 / 暖夜 8 套主题，注册表单点定义、全局唯一 Provider，侧栏 / 顶栏 / 图表 / ONLYOFFICE 编辑器统一跟随，偏好按账号持久化；大屏与认证页按路由强制专属主题。

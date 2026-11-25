@@ -9,7 +9,7 @@
           </template>返回
         </a-button>
         <a-input v-model:value="apiName" size="small" class="doc-name-input" :maxlength="100" />
-        <a-tag color="blue">/open/api/{{ apiCode }}</a-tag>
+        <a-tag class="xc-tag-primary">/open/api/{{ apiCode }}</a-tag>
         <a-tag :color="statusColor">{{ statusText }}</a-tag>
       </div>
       <div class="toolbar-right">
@@ -638,6 +638,13 @@ const handleBack = () => {
 
 .doc-name-input {
   width: 220px;
+}
+
+/* 主色标签：antd 预设 blue 是固定色，不随主题切换，改用注册表桥接的主题变量 */
+.xc-tag-primary {
+  color: var(--xc-primary, #1677ff);
+  background: var(--xc-primary-bg, #e6f4ff);
+  border-color: var(--xc-primary, #1677ff);
 }
 
 .body {

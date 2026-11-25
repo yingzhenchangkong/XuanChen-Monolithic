@@ -6,8 +6,7 @@ import org.apache.ibatis.executor.Executor;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.mapping.SqlCommandType;
 import org.apache.ibatis.plugin.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -43,9 +42,8 @@ import java.util.regex.Pattern;
  */
 @Component
 @Intercepts({@Signature(type = Executor.class, method = "update", args = {MappedStatement.class, Object.class})})
+@Slf4j
 public class MybatisInterceptor implements Interceptor {
-
-    private static final Logger log = LoggerFactory.getLogger(MybatisInterceptor.class);
 
     private static final String CREATE_BY = "createBy";
     private static final String CREATE_TIME = "createTime";

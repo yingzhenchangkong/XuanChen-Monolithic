@@ -1,7 +1,6 @@
 package com.xuanchen.businessprocess.handler;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -21,9 +20,8 @@ import java.util.Map;
  * @date 2026-10-23
  */
 @Component
+@Slf4j
 public class BpmHandlerRegistry {
-
-    private static final Logger log = LoggerFactory.getLogger(BpmHandlerRegistry.class);
 
     private final Map<String, BpmBusinessHandler> handlers = new LinkedHashMap<>();
 

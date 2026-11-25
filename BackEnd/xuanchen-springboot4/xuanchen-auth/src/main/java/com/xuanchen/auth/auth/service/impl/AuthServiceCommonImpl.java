@@ -187,6 +187,10 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
             return null;
         }
         Object metaObj = redisUtil.get(AuthConst.PREFIX_USER_TOKEN + token);
+        if (!(metaObj instanceof String s) || !s.startsWith("{")) {
+            // 兼容旧版双键会话：token 键的值是 token 字符串，元数据在 PREFIX_ONLINE_META_ 键
+            metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+        }
         if (metaObj instanceof String meta && meta.startsWith("{")) {
             try {
                 Object sessionId = JsonUtils.parseToMap(meta).get("sessionId");
@@ -278,12 +282,17 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
             }
             String token = tokenObj.toString();
             Object metaObj = redisUtil.get(AuthConst.PREFIX_USER_TOKEN + token);
+            if (!(metaObj instanceof String s) || !s.startsWith("{")) {
+                // 兼容旧版双键会话
+                metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+            }
             String sessionId = null;
             boolean belongsToUser;
             if (metaObj instanceof String meta && meta.startsWith("{")) {
                 try {
                     Map<String, Object> metaMap = JsonUtils.parseToMap(meta);
-                    belongsToUser = userName.equals(metaMap.get("username"));
+                    Object metaUser = metaMap.get("username") != null ? metaMap.get("username") : metaMap.get("userName");
+                    belongsToUser = userName.equals(metaUser);
                     sessionId = metaMap.get("sessionId") == null ? null : metaMap.get("sessionId").toString();
                 } catch (Exception ignored) {
                     belongsToUser = false;
@@ -300,6 +309,7 @@ public class AuthServiceCommonImpl implements IAuthServiceCommon {
                 continue;
             }
             redisUtil.del(AuthConst.PREFIX_USER_TOKEN + token);
+            redisUtil.del(AuthConst.PREFIX_ONLINE_META + token); // 清理历史双键残留
             redisUtil.del(indexKey);
             removed.add(new KickedSession(sessionId, token));
         }

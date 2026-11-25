@@ -97,10 +97,11 @@ export const columns = [
   },
   { title: '文件名', dataIndex: 'originalName', align: 'left', ellipsis: true },
   { title: '类型', dataIndex: 'ext', align: 'center', width: 90 },
+  { title: '识别', dataIndex: 'ocrStatus', align: 'center', width: 90 },
   { title: '大小', dataIndex: 'fileSize', align: 'right', width: 110 },
   { title: '存储', dataIndex: 'storageType', align: 'center', width: 90 },
   { title: '上传时间', dataIndex: 'createTime', align: 'center', width: 90 },
-  { title: '操作', dataIndex: 'operation', align: 'center', width: 150, fixed: 'right' as const },
+  { title: '操作', dataIndex: 'operation', align: 'center', width: 160, fixed: 'right' as const },
 ];
 
 /** 回收站列定义 */

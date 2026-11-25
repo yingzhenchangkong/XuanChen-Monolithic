@@ -98,14 +98,12 @@ xuanchen:
     trusted-proxies: ${XUANCHEN_TRUSTED_PROXIES:}
   captcha:
     # 滑块验证码 JWT 签名密钥：生产/多实例环境必须通过环境变量 XUANCHEN_CAPTCHA_SECRET 注入固定值；
-    # 留空时每次启动随机生成（重启后旧验证码 token 全部失效，且多实例之间互不通用）。
-    # prod profile 下该项为必填（见 application-prod.yml）
-    secret: ${XUANCHEN_CAPTCHA_SECRET:}
+    # 默认值为本地开发密钥（含 XuanChen 标识）；prod profile 下该项为必填（见 application-prod.yml）
+    secret: ${XUANCHEN_CAPTCHA_SECRET:XuanChen.Captcha.Signing.2026}
   jwt:
     # 登录态 JWT 服务端签名密钥（不再使用用户密码哈希）：生产/多实例必须通过环境变量
-    # XUANCHEN_JWT_SECRET 注入固定高强度随机串；留空时每次启动随机生成（重启后所有登录态失效）。
-    # prod profile 下该项为必填（见 application-prod.yml）
-    secret: ${XUANCHEN_JWT_SECRET:}
+    # XUANCHEN_JWT_SECRET 注入固定高强度随机串；默认值为本地开发密钥；prod 下为必填（见 application-prod.yml）
+    secret: ${XUANCHEN_JWT_SECRET:XuanChen.Jwt.Signing.Secret.2026}
   crypto:
     # 代码生成器-数据源连接密码的 AES 加密密钥（AES-256-GCM，SHA-256 派生）。
     # 与 JWT 不同，该密钥用于持久化数据加解密：多实例必须一致，且严禁随机生成

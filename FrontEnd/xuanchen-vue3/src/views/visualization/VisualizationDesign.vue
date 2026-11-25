@@ -321,7 +321,7 @@ onMounted(loadData);
 }
 
 .bs-card {
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--xc-border);
   border-radius: 6px;
   overflow: hidden;
   transition: box-shadow 0.2s;
@@ -396,7 +396,7 @@ onMounted(loadData);
 .bs-card-code {
   margin-top: 2px;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
 }
 
 .bs-card-meta {
@@ -406,7 +406,7 @@ onMounted(loadData);
   gap: 8px;
   margin-top: 6px;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub);
 }
 
 .bs-card-publish {
@@ -420,7 +420,7 @@ onMounted(loadData);
 }
 
 .bs-card-publish.is-empty {
-  color: rgba(0, 0, 0, 0.3);
+  color: var(--xc-text-muted);
 }
 
 .bs-card-remark {
@@ -432,7 +432,7 @@ onMounted(loadData);
 }
 
 .bs-card-remark.is-empty {
-  color: rgba(0, 0, 0, 0.25);
+  color: var(--xc-text-muted);
 }
 
 .bs-card-actions {

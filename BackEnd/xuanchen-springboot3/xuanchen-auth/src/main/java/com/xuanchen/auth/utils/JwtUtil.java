@@ -29,7 +29,8 @@ public class JwtUtil {
     /**
      * token 过期时间 1天
      */
-    public static final long EXPIRE_TIME = 1000 * 60 * 60 * 24; //24小时
+    public static final long EXPIRE_SECONDS = 60L * 60 * 24; // 24小时（与 sb4 同口径）
+    public static final long EXPIRE_TIME = EXPIRE_SECONDS * 1000;
 
     /**
      * 验证码 token 有效期（秒）

@@ -27,4 +27,9 @@ public interface IAiSessionService extends IService<AiSession> {
      * 删除会话及其全部消息
      */
     void deleteWithMessages(String sessionId, String userName);
+
+    /**
+     * 管理端强制删除会话及其消息（跳过归属校验）
+     */
+    void deleteWithMessagesAsAdmin(String sessionId);
 }

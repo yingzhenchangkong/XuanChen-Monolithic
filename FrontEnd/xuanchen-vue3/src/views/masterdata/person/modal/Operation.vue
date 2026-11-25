@@ -37,7 +37,7 @@
               </a-col>
               <a-col :span="12">
                 <a-form-item name="gender" label="性别" :labelCol="labelCol" :wrapperCol="wrapperCol">
-                  <a-select v-model:value="model.gender" style="width: 100%" :options="genderOptions"
+                  <a-select v-model:value="model.gender" style="width: 100%" :options="personDicts.gender"
                     placeholder="请选择性别" allowClear />
                 </a-form-item>
               </a-col>
@@ -77,13 +77,13 @@
           </a-col>
           <a-col :span="8">
             <a-form-item name="maritalStatus" label="婚姻状况" :labelCol="labelCol" :wrapperCol="wrapperCol">
-              <a-select v-model:value="model.maritalStatus" style="width: 100%" :options="maritalOptions"
+              <a-select v-model:value="model.maritalStatus" style="width: 100%" :options="personDicts.maritalStatus"
                 placeholder="请选择婚姻状况" allowClear />
             </a-form-item>
           </a-col>
           <a-col :span="8">
             <a-form-item name="education" label="学历" :labelCol="labelCol" :wrapperCol="wrapperCol">
-              <a-select v-model:value="model.education" style="width: 100%" :options="educationOptions"
+              <a-select v-model:value="model.education" style="width: 100%" :options="personDicts.education"
                 placeholder="请选择学历" allowClear />
             </a-form-item>
           </a-col>
@@ -128,13 +128,13 @@
           </a-col>
           <a-col :span="8">
             <a-form-item name="personType" label="人员类型" :labelCol="labelCol" :wrapperCol="wrapperCol">
-              <a-select v-model:value="model.personType" style="width: 100%" :options="personTypeOptions"
+              <a-select v-model:value="model.personType" style="width: 100%" :options="personDicts.personType"
                 placeholder="请选择人员类型" allowClear />
             </a-form-item>
           </a-col>
           <a-col :span="8">
             <a-form-item name="status" label="人员状态" :labelCol="labelCol" :wrapperCol="wrapperCol">
-              <a-select v-model:value="model.status" style="width: 100%" :options="personStatusOptions"
+              <a-select v-model:value="model.status" style="width: 100%" :options="personDicts.personStatus"
                 placeholder="请选择人员状态" allowClear />
             </a-form-item>
           </a-col>
@@ -172,13 +172,7 @@ import type { Rule } from 'ant-design-vue/es/form';
 import XCModal from '@/components/xuanchen/XCModal.vue';
 import XCUploadImage from '@/components/xuanchen/XCUploadImage.vue';
 import { validateIdCardApi, validateMobileApi, validateEmailApi, saveOrUpdate } from '../person.api';
-import {
-  genderOptions,
-  maritalOptions,
-  educationOptions,
-  personTypeOptions,
-  personStatusOptions,
-} from '../person.data';
+import { personDicts, loadPersonDicts } from '../person.data';
 import type { PersonRecord, PersonSaveParams } from '../person.types';
 import type { DeptRecord } from '../../dept/dept.types';
 import { getDeptTreeApi } from '../../dept/dept.api';
@@ -241,6 +235,8 @@ const optionsLoaded = ref(false);
 const loadOptions = async () => {
   if (optionsLoaded.value) return;
   optionsLoaded.value = true;
+  // 5 组字典（含标签色）由 person.data.ts 统一加载，数组引用不变，下拉随字典刷新
+  await loadPersonDicts();
   try {
     deptTree.value = await getDeptTreeApi();
   } catch {

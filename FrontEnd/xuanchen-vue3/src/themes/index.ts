@@ -36,7 +36,7 @@ export interface XcTheme {
  */
 export const XC_VAR_PRIMARY = '--xc-primary';
 export const XC_VAR_PRIMARY_BG = '--xc-primary-bg';
-/** 卡片/面板容器底色（普通页面的自定义卡片；编辑器/预览的"文档白底"豁免不用它） */
+/** 卡片/面板容器底色（普通页面的自定义卡片 + 富文本编辑器/阅读态外壳，2026-11-20 起编辑器也随主题切换） */
 export const XC_VAR_BG_CONTAINER = '--xc-bg-container';
 /** 卡片描边 */
 export const XC_VAR_BORDER = '--xc-border';
@@ -72,6 +72,22 @@ export const XC_VAR_HEADER_BG = '--xc-header-bg';
 export const XC_VAR_HEADER_TEXT = '--xc-header-text';
 export const XC_VAR_HEADER_BORDER = '--xc-header-border';
 
+/**
+ * 富文本工具栏配色（发布通知等页面）。
+ * 默认不定义：rich-content.css 回退到 --ant-color-* / --xc-primary，其他主题外观不变；
+ * 暖夜按墨夜 / 科技同款逻辑：取 layout 背景（比编辑区容器深一档）+ 浅色图标 + 半透明 hover，
+ * 激活态才用主题强调色（亮琥珀），下拉回到容器色，避免整条高饱和橙棕显深。
+ */
+export const XC_VAR_RICH_TOOLBAR_BG = '--xc-rich-toolbar-bg';
+export const XC_VAR_RICH_TOOLBAR_TEXT = '--xc-rich-toolbar-text';
+export const XC_VAR_RICH_TOOLBAR_HOVER = '--xc-rich-toolbar-hover';
+export const XC_VAR_RICH_TOOLBAR_SEP = '--xc-rich-toolbar-sep';
+export const XC_VAR_RICH_TOOLBAR_ACTIVE_BG = '--xc-rich-toolbar-active-bg';
+export const XC_VAR_RICH_TOOLBAR_ACTIVE_TEXT = '--xc-rich-toolbar-active-text';
+/** 工具栏内「正文」标题下拉：深一档底色 + 亮一档边框，与工具栏同色系 */
+export const XC_VAR_RICH_TOOLBAR_SELECT_BG = '--xc-rich-toolbar-select-bg';
+export const XC_VAR_RICH_TOOLBAR_SELECT_BORDER = '--xc-rich-toolbar-select-border';
+
 /** 水墨主色（系统中水墨主题用）：白字对比度约 13.8:1（WCAG AAA） */
 export const INK_COLOR = '#2A2E35';
 export const INK_COLOR_HOVER = '#454B54';
@@ -96,9 +112,12 @@ export const XC_VAR_AUTH_ACCENT_ACTIVE = '--xc-auth-accent-active';
 
 /**
  * --ant-color-* 兼容桥接：ant-design-vue 4.2.6 不支持 theme.cssVar（静默忽略、不生成变量），
- * 但 8 个编辑器/甘特图文件里有 120+ 处 var(--ant-color-xxx, 亮色 fallback) 用法，
+ * 但编辑器/甘特图等文件里有 120+ 处 var(--ant-color-xxx, 亮色 fallback) 用法（含 rich-content.css），
  * 在墨夜下因 fallback 全是浅色而残留白块。这里按主题把中性色桥接到 :root，
  * 让那些写法无需逐个改动即可随主题切换。语义色（error/success）不在此列，保持 antd 默认。
+ * 🔴 各主题可在自己的 cssVars 里 spread 之后覆盖这些键实现按主题着色
+ * （如 --ant-color-fill-quaternary：科技=海军蓝 #1F3A5E、暖夜=暖棕 #3E3327），
+ * 必须放在 ...LIGHT/DARK_SHARED_VARS 之后，否则被共用值覆盖。
  * 🔴 若将来升级到会生成 --ant-color-* 的 antd 版本，可移除本桥接（inline :root 值优先，不冲突）。
  */
 const ANT_BRIDGE_LIGHT: Record<string, string> = {
@@ -167,6 +186,9 @@ const DARK_SHARED_VARS: Record<string, string> = {
   [XC_VAR_CHART_SPLIT]: 'rgba(255, 255, 255, 0.10)',
   [XC_VAR_CHART_AXIS]: 'rgba(255, 255, 255, 0.20)',
   [XC_VAR_CHART_TRACK]: 'rgba(255, 255, 255, 0.12)',
+  // 滚动条（basic.css 全局细条样式消费）：暗色用白色低透明度，替代系统默认白轨宽条
+  '--xc-scrollbar-thumb': 'rgba(255, 255, 255, 0.20)',
+  '--xc-scrollbar-thumb-hover': 'rgba(255, 255, 255, 0.32)',
   ...ANT_BRIDGE_DARK,
   ...HEADER_VARS_DARK,
 };
@@ -187,30 +209,38 @@ const INK_DARK_SIDER_VARS: Record<string, string> = {
   [XC_VAR_SIDER_SELECTED_BG]: INK_COLOR_HOVER,
 };
 
-/** 科技：深海军蓝底 + 青蓝强调色，侧栏与顶栏同底色形成一体感 */
+/** 科技：深海军蓝底 + 青蓝强调色（原"侧栏与顶栏同底色一体感"改为与墨夜/暖夜同构的明度分层，用户 2026-11-25 选定） */
 const TECH_BG = '#0D1E33';
-const TECH_SURFACE = '#122943';
-// 🔴 边框不能贴着背景明度走：#1B3A5C 对容器 #122943 对比仅约 1.4:1，输入框/表格边框全部隐形；
-// #285c9d（种子推导）又偏艳。#3D628F 是降饱和钢蓝（hsl 215,40%,40%），对容器约 2.3:1，
+// 容器色 = antd 暗色算法对种子的派生值（colorBgContainer = 种子 lighten(+8)），
+// 自定义面板/富文本外壳与 antd 卡片严格同色（暖夜 #342A21 即同构做法，墨夜结构参照 2026-11-25）
+const TECH_SURFACE = '#153153';
+// 🔴 边框不能贴着背景明度走：#1B3A5C 对容器对比仅约 1.4:1，输入框/表格边框全部隐形；
+// #285c9d（种子推导）又偏艳。#3D628F 是降饱和钢蓝（hsl 215,40%,40%），对容器约 2.1:1，
 // 既不刺眼也勾得出轮廓。次级边框（表格内线）稍暗一档。
 const TECH_BORDER = '#3D628F';
 const TECH_BORDER_SECONDARY = '#2A4A6E';
 const TECH_PRIMARY = '#22D3EE';
 
 const TECH_SIDER_VARS: Record<string, string> = {
-  [XC_VAR_SIDER_BG]: TECH_BG,
-  [XC_VAR_SIDER_SUBMENU_BG]: '#0A1728',
+  // 同墨夜（#1E2126 vs #141414）/ 暖夜（#2B2218 vs #1B1611）同构：侧栏比页面底色亮一档做层次；
+  // 原与内容区同色 #0D1E33 边界完全消失（用户反馈），先试过分界线后改为明度差方案
+  [XC_VAR_SIDER_BG]: '#152A45',
+  [XC_VAR_SIDER_SUBMENU_BG]: '#0F2440',
   [XC_VAR_SIDER_HOVER_BG]: '#163A5F',
   [XC_VAR_SIDER_SELECTED_BG]: '#0E4E6E',
 };
 
 const TECH_HEADER_VARS: Record<string, string> = {
-  [XC_VAR_HEADER_BG]: TECH_BG,
+  // 顶栏取容器色（=卡片同色），标签栏行/页面底保持种子色：形成"顶栏+卡片一体 / 底座一体"
+  // 的双段结构（用户 2026-11-25 参照截图格式：1=顶栏=卡片、2=标签栏=页底）
+  [XC_VAR_HEADER_BG]: TECH_SURFACE,
   [XC_VAR_HEADER_TEXT]: 'rgba(255, 255, 255, 0.88)',
-  [XC_VAR_HEADER_BORDER]: TECH_BORDER,
+  // 顶栏底线用次级边框：参考墨夜 #303030 的低调分界（对底色 ~1.75:1），
+  // 原主边框 #3D628F 达 ~2.4:1，横贯全宽的一条线过抢（用户 2026-11-25 参考墨夜微调）
+  [XC_VAR_HEADER_BORDER]: TECH_BORDER_SECONDARY,
 };
 
-/** 护眼：豆沙绿容器/顶栏 + 深绿主色/侧栏（编辑器"文档白底"仍豁免不染绿，走 ANT_BRIDGE_LIGHT） */
+/** 护眼：豆沙绿容器/顶栏 + 深绿主色/侧栏（编辑器外壳也随主题染成豆沙绿，用户显式设置的正文颜色不变） */
 const EYE_GREEN_CONTAINER = '#F4F8EF';
 const EYE_GREEN_BORDER = '#DCE5D8';
 const EYE_GREEN_SIDER_VARS: Record<string, string> = {
@@ -260,27 +290,62 @@ const WARM_DARK_SURFACE = '#342A21';
 const WARM_DARK_BORDER = '#463A2E';
 const WARM_DARK_ACCENT = '#E8A33D';
 const WARM_DARK_SIDER_VARS: Record<string, string> = {
-  [XC_VAR_SIDER_BG]: '#1E1913',
-  [XC_VAR_SIDER_SUBMENU_BG]: '#191410',
-  [XC_VAR_SIDER_HOVER_BG]: '#33291F',
+  // 侧栏明确亮暖一档，向容器 #342A21 的暖棕靠拢（同 ~35° 色相），消除"冷左暖右"割裂；
+  // 前两版 #1E1913/#251D14 与页面底色 #1B1611 只差几个色阶，肉眼无感知（用户 2026-11-25 二次反馈）
+  [XC_VAR_SIDER_BG]: '#2B2218',
+  [XC_VAR_SIDER_SUBMENU_BG]: '#241C13',
+  [XC_VAR_SIDER_HOVER_BG]: '#3B2F22',
   [XC_VAR_SIDER_SELECTED_BG]: '#4A3A28',
 };
 const WARM_DARK_HEADER_VARS: Record<string, string> = {
-  [XC_VAR_HEADER_BG]: WARM_DARK_BG,
+  // 顶栏取容器色（=卡片 #342A21 同色），与科技同构：顶栏+卡片一体，标签栏行/页面底保持种子色
+  [XC_VAR_HEADER_BG]: WARM_DARK_SURFACE,
   [XC_VAR_HEADER_TEXT]: 'rgba(255, 248, 240, 0.88)',
-  [XC_VAR_HEADER_BORDER]: WARM_DARK_BORDER,
+  // 顶栏底线单独收淡一档（#463A2E 对底色 ~1.5:1 → #3A2F24 ~1.35:1），
+  // 参考墨夜 #303030 的"刚能看出"分界；全局 --xc-border 仍用 WARM_DARK_BORDER 不动
+  [XC_VAR_HEADER_BORDER]: '#3A2F24',
+};
+
+/**
+ * info 类提示（a-alert type="info" 等）的别名 token。
+ * 🔴 antd-vue 4.2.6 把 colorInfo 当固定种子 #1677ff，不随 colorPrimary 推导：
+ * 结果所有浅色主题共用 #e6f4ff 浅蓝底、所有暗色主题共用 #111a2c 深蓝底，
+ * 切主题时提示背景纹丝不动（用户 2026-11-20 反馈）。这里按主题强调色显式覆盖
+ * 背景/边框/图标三色（ThemeConfig.token 类型是 Partial<AliasToken>，支持别名覆盖）。
+ * 成功/警告/危险语义色仍保持 antd 默认，不在此列。
+ */
+const infoTokens = (icon: string, bg: string, border: string) => ({
+  colorInfo: icon,
+  colorInfoBg: bg,
+  colorInfoBorder: border,
+});
+
+/**
+ * 经典侧栏变量 = antd 暗色菜单默认值（Menu theme='dark' 源码硬编码：
+ * colorItemBg #001529 / colorSubItemBg #000c17 / hover 为暗色算法白色 alpha 0.12 填充 /
+ * 选中色 = colorPrimary 默认蓝）。
+ * 🔴 侧栏 CSS 选择器已通用化为 html[data-xc-theme]（同顶栏，不枚举主题 key——
+ * 曾枚举漏护眼/绛紫/暖阳/暖夜 4 主题残留 antd 默认深蓝），经典也必须定义全套变量兜底，
+ * 否则 var() 未定义时 background 回落 transparent 穿底。
+ */
+const CLASSIC_SIDER_VARS: Record<string, string> = {
+  [XC_VAR_SIDER_BG]: '#001529',
+  [XC_VAR_SIDER_SUBMENU_BG]: '#000c17',
+  [XC_VAR_SIDER_HOVER_BG]: 'rgba(255, 255, 255, 0.12)',
+  [XC_VAR_SIDER_SELECTED_BG]: '#1677ff',
 };
 
 export const THEMES: XcTheme[] = [
   {
     key: 'classic',
     name: '经典',
-    // 空 token = antd 默认蓝，保持升级兼容；不定义侧栏变量，视觉完全交回 antd
+    // 空 token = antd 默认蓝，保持升级兼容；侧栏变量 = antd 默认值，视觉完全等同原生
     token: {},
     cssVars: {
       [XC_VAR_PRIMARY]: '#1677ff',
       [XC_VAR_PRIMARY_BG]: '#e6f4ff',
       ...LIGHT_SHARED_VARS,
+      ...CLASSIC_SIDER_VARS,
     },
   },
   {
@@ -292,11 +357,13 @@ export const THEMES: XcTheme[] = [
       colorPrimaryActive: INK_COLOR_ACTIVE,
       colorLink: INK_COLOR,
       colorLinkHover: INK_COLOR_HOVER,
+      ...infoTokens(INK_COLOR, '#ECEDEF', '#D3D5D9'),
     },
     cssVars: {
       [XC_VAR_PRIMARY]: INK_COLOR,
       [XC_VAR_PRIMARY_BG]: '#ECEDEF',
       ...LIGHT_SHARED_VARS,
+      '--ant-color-fill-quaternary': '#EFF1F3',
       ...INK_SIDER_VARS,
     },
   },
@@ -313,11 +380,13 @@ export const THEMES: XcTheme[] = [
       // 链接用蓝灰而非纯灰：与正文白区分出可点性（#141414 底上 9.1:1）
       colorLink: '#9DB9D6',
       colorLinkHover: '#BCD2E8',
+      ...infoTokens('#A6ADB8', '#2A2E35', '#454B54'),
     },
     cssVars: {
       [XC_VAR_PRIMARY]: '#A6ADB8',
       [XC_VAR_PRIMARY_BG]: '#2A2E35',
       ...DARK_SHARED_VARS,
+      '--ant-color-fill-quaternary': '#2A2E35',
       ...INK_DARK_SIDER_VARS,
     },
   },
@@ -342,6 +411,7 @@ export const THEMES: XcTheme[] = [
       // 种子推导的 colorBorder #285c9d 偏艳，压到与 --xc-border / 面板边框同一语言
       colorBorder: TECH_BORDER,
       colorBorderSecondary: TECH_BORDER_SECONDARY,
+      ...infoTokens(TECH_PRIMARY, '#0E3A47', '#0E7490'),
     },
     cssVars: {
       ...DARK_SHARED_VARS,
@@ -358,6 +428,8 @@ export const THEMES: XcTheme[] = [
       '--ant-color-bg-layout': TECH_BG,
       '--ant-color-border': TECH_BORDER,
       '--ant-color-border-secondary': TECH_BORDER_SECONDARY,
+      // 容器(#153153)上的海军蓝填充（hover/选中底），比容器亮一档，替代共用灰 #2a2a2a
+      '--ant-color-fill-quaternary': '#1F3A5E',
       ...TECH_SIDER_VARS,
       ...TECH_HEADER_VARS,
     },
@@ -373,6 +445,7 @@ export const THEMES: XcTheme[] = [
       colorPrimaryActive: '#256528',
       colorLink: '#2E7D32',
       colorLinkHover: '#43A047',
+      ...infoTokens('#2E7D32', '#E3F0E4', '#B7D8B9'),
     },
     cssVars: {
       [XC_VAR_PRIMARY]: '#2E7D32',
@@ -383,6 +456,7 @@ export const THEMES: XcTheme[] = [
       [XC_VAR_CHART_AXIS]: 'rgba(47, 93, 58, 0.24)',
       [XC_VAR_CHART_TRACK]: 'rgba(47, 93, 58, 0.10)',
       ...LIGHT_SHARED_VARS,
+      '--ant-color-fill-quaternary': '#EAF1E6',
       ...EYE_GREEN_SIDER_VARS,
       ...EYE_GREEN_HEADER_VARS,
     },
@@ -396,11 +470,13 @@ export const THEMES: XcTheme[] = [
       colorPrimaryActive: '#463D9E',
       colorLink: '#534AB7',
       colorLinkHover: '#6B62C9',
+      ...infoTokens('#534AB7', '#EEEDFE', '#C5C0F5'),
     },
     cssVars: {
       [XC_VAR_PRIMARY]: '#534AB7',
       [XC_VAR_PRIMARY_BG]: '#EEEDFE',
       ...LIGHT_SHARED_VARS,
+      '--ant-color-fill-quaternary': '#F1F0FA',
       ...PURPLE_SIDER_VARS,
       ...PURPLE_HEADER_VARS,
     },
@@ -414,6 +490,7 @@ export const THEMES: XcTheme[] = [
       colorPrimaryActive: '#93440A',
       colorLink: '#B45309',
       colorLinkHover: '#D97706',
+      ...infoTokens('#B45309', '#FAEEDA', '#E8C896'),
     },
     cssVars: {
       [XC_VAR_PRIMARY]: '#B45309',
@@ -424,6 +501,7 @@ export const THEMES: XcTheme[] = [
       [XC_VAR_CHART_AXIS]: 'rgba(96, 70, 40, 0.24)',
       [XC_VAR_CHART_TRACK]: 'rgba(96, 70, 40, 0.10)',
       ...LIGHT_SHARED_VARS,
+      '--ant-color-fill-quaternary': '#F7F1E7',
       ...WARM_SIDER_VARS,
       ...WARM_HEADER_VARS,
     },
@@ -444,6 +522,7 @@ export const THEMES: XcTheme[] = [
       // 种子推导边框偏浅（#6c5844），压到与 --xc-border 同一语言
       colorBorder: WARM_DARK_BORDER,
       colorBorderSecondary: '#2C241C',
+      ...infoTokens(WARM_DARK_ACCENT, '#3A2E1F', '#6B522E'),
     },
     cssVars: {
       ...DARK_SHARED_VARS,
@@ -461,8 +540,20 @@ export const THEMES: XcTheme[] = [
       '--ant-color-bg-layout': WARM_DARK_BG,
       '--ant-color-border': WARM_DARK_BORDER,
       '--ant-color-border-secondary': '#2C241C',
+      // 比容器(#342A21)浅一档的暖棕填充，替代共用灰 #2a2a2a
+      '--ant-color-fill-quaternary': '#3E3327',
       ...WARM_DARK_SIDER_VARS,
       ...WARM_DARK_HEADER_VARS,
+      // 工具栏对齐墨夜 / 科技：layout 底 + 浅字 + 半透明 hover，激活态才用强调色；
+      // 比之前整条 #9C4A0B 高饱和橙棕更轻，且下拉回到容器色同款层次
+      [XC_VAR_RICH_TOOLBAR_BG]: WARM_DARK_BG,
+      [XC_VAR_RICH_TOOLBAR_TEXT]: 'rgba(255, 248, 240, 0.88)',
+      [XC_VAR_RICH_TOOLBAR_HOVER]: 'rgba(255, 255, 255, 0.08)',
+      [XC_VAR_RICH_TOOLBAR_SEP]: '#2C241C',
+      [XC_VAR_RICH_TOOLBAR_ACTIVE_BG]: '#3A2E1F',
+      [XC_VAR_RICH_TOOLBAR_ACTIVE_TEXT]: WARM_DARK_ACCENT,
+      [XC_VAR_RICH_TOOLBAR_SELECT_BG]: WARM_DARK_SURFACE,
+      [XC_VAR_RICH_TOOLBAR_SELECT_BORDER]: WARM_DARK_BORDER,
     },
   },
 ];
@@ -549,6 +640,20 @@ export const getChartPalette = (themeKey: string) => {
     splitLine: vars[XC_VAR_CHART_SPLIT],
     axisLine: vars[XC_VAR_CHART_AXIS],
     gaugeTrack: vars[XC_VAR_CHART_TRACK],
+  };
+};
+
+/**
+ * CAD 查看器主题：MlCadViewer 只认 light/dark 两态 + packed 24-bit RGB 背景色，
+ * 从主题注册表的 --xc-bg-container 直接派生，避免再维护一份明暗/背景色映射。
+ * 背景取容器色（与卡片/文本预览内容区同色），暗色主题下不再残留白底画布。
+ */
+export const getCadViewerTheme = (themeKey: string): { theme: 'light' | 'dark'; background: number } => {
+  const t = getThemeByKey(themeKey);
+  const hex = t.cssVars[XC_VAR_BG_CONTAINER]?.replace('#', '') ?? 'ffffff';
+  return {
+    theme: t.dark ? 'dark' : 'light',
+    background: Number.parseInt(hex, 16),
   };
 };
 

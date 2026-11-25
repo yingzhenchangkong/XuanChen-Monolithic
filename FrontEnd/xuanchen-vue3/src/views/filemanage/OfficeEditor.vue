@@ -140,7 +140,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #f5f6f8;
+  background: var(--ant-color-bg-layout);
+  /* 兜底：顶栏标题等纯 HTML 文字随主题，暗色下不能继承 body 深色 */
+  color: var(--xc-text-main);
 
   &.is-embedded {
     height: 100%;
@@ -154,8 +156,8 @@ onBeforeUnmount(() => {
   gap: 8px;
   height: 48px;
   padding: 0 12px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--ant-color-bg-container);
+  border-bottom: 1px solid var(--xc-border);
   flex-shrink: 0;
 }
 

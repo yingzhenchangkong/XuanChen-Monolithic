@@ -20,11 +20,20 @@ spring:
       # 本地 Redis 默认无口令；启用了 requirepass 时设置 SPRING_REDIS_PASSWORD
       password: ${SPRING_REDIS_PASSWORD:}
 
-# 仅本地开发：把 MyBatis 执行的 SQL、参数与结果行数直接打印到控制台；
-# prod profile 不包含此项，生产环境不会输出 SQL
+# 仅本地开发：SQL 日志能力挂在 dev profile。
+# 注意用 Slf4jImpl 而非 StdOutImpl：后者直写 System.out，绕过日志框架，级别拦不住、
+# 文件里也收不到——是"控制台被 SQL 刷屏看不到异常"的元凶。Slf4jImpl 把 SQL 记为
+# mapper 接口名 logger 的 DEBUG，root INFO 下默认不打印；需要看 SQL 时放开下面的 level：
 mybatis-plus:
   configuration:
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# 临时看 SQL（三选一，改完重启）：
+# logging:
+#   level:
+#     com.xuanchen: debug                                          # 全部 mapper（量很大，慎用）
+#     com.xuanchen.monitor.loglogin.mapper: debug                  # 单个 mapper
+#     com.xuanchen.common.api.DictApi.mapper: debug
 
 xuanchen:
   security:
@@ -32,7 +41,7 @@ xuanchen:
     trusted-proxies: ${XUANCHEN_TRUSTED_PROXIES:127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
   cors:
     # 允许跨域访问的精确来源（前端 Vite dev server），逗号分隔；可被环境变量覆盖
-    allowed-origins: ${XUANCHEN_CORS_ALLOWED_ORIGINS:http://localhost:8060,http://127.0.0.1:8060}
+    allowed-origins: ${XUANCHEN_CORS_ALLOWED_ORIGINS:http://localhost:8060,http://127.0.0.1:8060,http://localhost:8081,http://127.0.0.1:8081,http://localhost:5173,http://127.0.0.1:5173}
   crypto:
     # 仅本地开发使用的数据源密码 AES 密钥，禁止用于生产；可被环境变量覆盖
     datasource-key: ${XUANCHEN_DATASOURCE_SECRET:dev-only-xuanchen-datasource-key-do-not-use-in-prod}

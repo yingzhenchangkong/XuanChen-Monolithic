@@ -1,5 +1,5 @@
 -- XuanChen 初始化脚本（由 Documents/db/gen_ddl.py 生成，请勿手工修改）
--- 目标数据库：h2  |  表数量：68
+-- 目标数据库：h2  |  表数量：75
 -- 说明：主键为应用层雪花 ID（varchar(32)），不使用自增/序列；
 --       时间由应用层写入；json/长文本统一映射为长文本类型。
 -- H2 注意：仅供本地开发/测试使用；建库连接串必须带 MODE=MySQL（见 application-db-h2.yml）；
@@ -52,6 +52,7 @@ CREATE TABLE ai_kb (
   chunk_size integer NULL DEFAULT 500,
   chunk_overlap integer NULL DEFAULT 50,
   status integer NULL DEFAULT 1,
+  visibility integer NULL DEFAULT 1,
   del_flag integer NULL DEFAULT 0,
   create_by varchar(32) NULL DEFAULT NULL,
   create_time timestamp NULL DEFAULT NULL,
@@ -67,12 +68,56 @@ COMMENT ON COLUMN ai_kb.embed_model IS '向量化模型（入库时的模型，�
 COMMENT ON COLUMN ai_kb.chunk_size IS '分块大小（字符）';
 COMMENT ON COLUMN ai_kb.chunk_overlap IS '分块重叠（字符）';
 COMMENT ON COLUMN ai_kb.status IS '状态(1启用0停用)';
+COMMENT ON COLUMN ai_kb.visibility IS '可见性(1公开-全员可见可用 2私有-仅属主与协作者)';
 COMMENT ON COLUMN ai_kb.del_flag IS '删除标志(0正常1删除)';
 COMMENT ON COLUMN ai_kb.create_by IS '创建人';
 COMMENT ON COLUMN ai_kb.create_time IS '创建时间';
 COMMENT ON COLUMN ai_kb.update_by IS '更新人';
 COMMENT ON COLUMN ai_kb.update_time IS '更新时间';
 CREATE INDEX idx_ai_kb_idx_ai_kb_name ON ai_kb (kb_name);
+
+CREATE TABLE ai_kb_snapshot (
+  id varchar(32) NOT NULL,
+  kb_id varchar(32) NOT NULL,
+  snapshot_name varchar(100) NULL DEFAULT NULL,
+  config_json clob NULL,
+  doc_json clob NULL,
+  doc_count integer NULL DEFAULT 0,
+  remark varchar(500) NULL DEFAULT NULL,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE ai_kb_snapshot IS 'AI知识库快照（配置+文档清单，回滚走重新解析）';
+COMMENT ON COLUMN ai_kb_snapshot.id IS '主键（雪花）';
+COMMENT ON COLUMN ai_kb_snapshot.kb_id IS '所属知识库id（ai_kb.id）';
+COMMENT ON COLUMN ai_kb_snapshot.snapshot_name IS '快照名称';
+COMMENT ON COLUMN ai_kb_snapshot.config_json IS '知识库配置快照(JSON)：名称/描述/向量模型/分块参数/状态/可见性';
+COMMENT ON COLUMN ai_kb_snapshot.doc_json IS '文档清单快照(JSON数组)：fileId/fileName/fileType/md5，不复制文件本体';
+COMMENT ON COLUMN ai_kb_snapshot.doc_count IS '快照时文档数量';
+COMMENT ON COLUMN ai_kb_snapshot.remark IS '备注';
+COMMENT ON COLUMN ai_kb_snapshot.create_by IS '创建人';
+COMMENT ON COLUMN ai_kb_snapshot.create_time IS '创建时间';
+CREATE INDEX idx_ai_kb_snapshot_idx_ai_kbsnap_kb ON ai_kb_snapshot (kb_id);
+
+CREATE TABLE ai_kb_collaborator (
+  id varchar(32) NOT NULL,
+  kb_id varchar(32) NOT NULL,
+  username varchar(64) NOT NULL,
+  permission tinyint NOT NULL DEFAULT 2,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE ai_kb_collaborator IS 'AI知识库协作成员';
+COMMENT ON COLUMN ai_kb_collaborator.id IS '主键（雪花）';
+COMMENT ON COLUMN ai_kb_collaborator.kb_id IS '知识库id（ai_kb.id）';
+COMMENT ON COLUMN ai_kb_collaborator.username IS '协作者登录名';
+COMMENT ON COLUMN ai_kb_collaborator.permission IS '协作权限（1=可编辑，2=只读）';
+COMMENT ON COLUMN ai_kb_collaborator.create_by IS '创建者（知识库属主）';
+COMMENT ON COLUMN ai_kb_collaborator.create_time IS '创建时间';
+CREATE UNIQUE INDEX idx_ai_kb_collaborator_uk_kb_collab ON ai_kb_collaborator (kb_id, username);
+CREATE INDEX idx_ai_kb_collaborator_idx_kb_collab_user ON ai_kb_collaborator (username);
 
 CREATE TABLE ai_message (
   id varchar(32) NOT NULL,
@@ -81,6 +126,11 @@ CREATE TABLE ai_message (
   content clob NULL,
   refs clob NULL,
   feedback integer NULL DEFAULT 0,
+  input_tokens integer NULL DEFAULT NULL,
+  output_tokens integer NULL DEFAULT NULL,
+  first_token_ms integer NULL DEFAULT NULL,
+  total_ms integer NULL DEFAULT NULL,
+  model_id varchar(64) NULL DEFAULT NULL,
   create_time timestamp NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
@@ -91,8 +141,41 @@ COMMENT ON COLUMN ai_message.role IS '角色(user用户/assistant助手)';
 COMMENT ON COLUMN ai_message.content IS '消息内容（Markdown）';
 COMMENT ON COLUMN ai_message.refs IS '引用列表（命中的文档名/分块摘要/分块id）';
 COMMENT ON COLUMN ai_message.feedback IS '用户反馈：0无/1赞/-1踩';
+COMMENT ON COLUMN ai_message.input_tokens IS '本轮输入token数（Ollama prompt_eval_count）';
+COMMENT ON COLUMN ai_message.output_tokens IS '本轮输出token数（Ollama eval_count）';
+COMMENT ON COLUMN ai_message.first_token_ms IS '首token延迟（毫秒，用户消息落库后开始计时）';
+COMMENT ON COLUMN ai_message.total_ms IS '整轮流式总耗时（毫秒）';
+COMMENT ON COLUMN ai_message.model_id IS '实际使用的对话模型标识';
 COMMENT ON COLUMN ai_message.create_time IS '创建时间';
 CREATE INDEX idx_ai_message_idx_ai_msg_session ON ai_message (session_id);
+
+CREATE TABLE ai_prompt_template (
+  id varchar(32) NOT NULL,
+  template_name varchar(100) NOT NULL,
+  template_desc varchar(500) NULL DEFAULT NULL,
+  prompt_content clob NULL,
+  is_default tinyint NULL DEFAULT 0,
+  status integer NULL DEFAULT 1,
+  del_flag integer NULL DEFAULT 0,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  update_by varchar(32) NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE ai_prompt_template IS 'AI提示词模板（助手角色设定）';
+COMMENT ON COLUMN ai_prompt_template.id IS '主键（雪花）';
+COMMENT ON COLUMN ai_prompt_template.template_name IS '模板名称';
+COMMENT ON COLUMN ai_prompt_template.template_desc IS '用途说明';
+COMMENT ON COLUMN ai_prompt_template.prompt_content IS '角色设定文本（覆盖系统提示词首段；RAG 引用规则由后端拼接不可覆盖）';
+COMMENT ON COLUMN ai_prompt_template.is_default IS '是否默认(1是0否；全局最多一条，助手未选模板时使用)';
+COMMENT ON COLUMN ai_prompt_template.status IS '状态(1启用0停用)';
+COMMENT ON COLUMN ai_prompt_template.del_flag IS '删除标志(0正常1删除)';
+COMMENT ON COLUMN ai_prompt_template.create_by IS '创建人';
+COMMENT ON COLUMN ai_prompt_template.create_time IS '创建时间';
+COMMENT ON COLUMN ai_prompt_template.update_by IS '更新人';
+COMMENT ON COLUMN ai_prompt_template.update_time IS '更新时间';
+CREATE INDEX idx_ai_prompt_template_idx_ai_prompt_name ON ai_prompt_template (template_name);
 
 CREATE TABLE ai_quota (
   id varchar(32) NOT NULL,
@@ -100,6 +183,7 @@ CREATE TABLE ai_quota (
   quota_date varchar(10) NOT NULL,
   used_count integer NULL DEFAULT 0,
   limit_count integer NULL DEFAULT 0,
+  rule_scope varchar(16) NULL DEFAULT NULL,
   create_time timestamp NULL DEFAULT NULL,
   update_time timestamp NULL DEFAULT NULL,
   PRIMARY KEY (id)
@@ -110,9 +194,51 @@ COMMENT ON COLUMN ai_quota.username IS '用户';
 COMMENT ON COLUMN ai_quota.quota_date IS '配额日期（yyyy-MM-dd）';
 COMMENT ON COLUMN ai_quota.used_count IS '当日已用对话次数';
 COMMENT ON COLUMN ai_quota.limit_count IS '当日上限（冗余存储）';
+COMMENT ON COLUMN ai_quota.rule_scope IS '额度来源维度：USER/ROLE/DEPT/GLOBAL/ADMIN/YML';
 COMMENT ON COLUMN ai_quota.create_time IS '创建时间';
 COMMENT ON COLUMN ai_quota.update_time IS '更新时间';
 CREATE UNIQUE INDEX idx_ai_quota_uk_ai_quota_user_date ON ai_quota (username, quota_date);
+
+CREATE TABLE ai_quota_rule (
+  id varchar(32) NOT NULL,
+  scope_type integer NOT NULL,
+  scope_value varchar(64) NOT NULL,
+  daily_limit integer NULL DEFAULT 0,
+  priority integer NULL DEFAULT 0,
+  status tinyint NULL DEFAULT 1,
+  remark varchar(200) NULL DEFAULT NULL,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  update_by varchar(32) NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE ai_quota_rule IS 'AI差异化配额规则';
+COMMENT ON COLUMN ai_quota_rule.id IS '主键';
+COMMENT ON COLUMN ai_quota_rule.scope_type IS '维度：1=用户 2=角色 3=部门 99=全局';
+COMMENT ON COLUMN ai_quota_rule.scope_value IS '对象：username/role_code/dept_code，全局固定GLOBAL';
+COMMENT ON COLUMN ai_quota_rule.daily_limit IS '每日上限，0=不限量';
+COMMENT ON COLUMN ai_quota_rule.priority IS '排序（仅展示，命中取最严格与此无关）';
+COMMENT ON COLUMN ai_quota_rule.status IS '状态（1启用，0停用）';
+COMMENT ON COLUMN ai_quota_rule.remark IS '备注';
+COMMENT ON COLUMN ai_quota_rule.create_by IS '创建人';
+COMMENT ON COLUMN ai_quota_rule.create_time IS '创建时间';
+COMMENT ON COLUMN ai_quota_rule.update_by IS '更新人';
+COMMENT ON COLUMN ai_quota_rule.update_time IS '更新时间';
+CREATE UNIQUE INDEX idx_ai_quota_rule_uk_ai_quota_rule_scope ON ai_quota_rule (scope_type, scope_value);
+
+CREATE TABLE ai_config (
+  config_key varchar(64) NOT NULL,
+  config_value clob NULL,
+  update_by varchar(64) NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (config_key)
+);
+COMMENT ON TABLE ai_config IS 'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）';
+COMMENT ON COLUMN ai_config.config_key IS '配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines';
+COMMENT ON COLUMN ai_config.config_value IS '配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串';
+COMMENT ON COLUMN ai_config.update_by IS '最后修改人';
+COMMENT ON COLUMN ai_config.update_time IS '最后修改时间';
 
 CREATE TABLE ai_session (
   id varchar(32) NOT NULL,
@@ -691,6 +817,49 @@ CREATE INDEX idx_file_info_idx_file_info_biz ON file_info (biz_type);
 CREATE INDEX idx_file_info_idx_file_info_md5 ON file_info (md5);
 CREATE INDEX idx_file_info_idx_file_info_recycle ON file_info (username, delete_time);
 CREATE INDEX idx_file_info_idx_file_info_folder ON file_info (username, folder_id);
+
+CREATE TABLE file_ocr_text (
+  id varchar(32) NOT NULL,
+  file_name varchar(255) NULL DEFAULT NULL,
+  username varchar(64) NULL DEFAULT NULL,
+  status varchar(16) NOT NULL DEFAULT 'processing',
+  ocr_text clob NULL,
+  error_msg varchar(2000) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE file_ocr_text IS '文件 OCR 识别文本';
+COMMENT ON COLUMN file_ocr_text.id IS '主键（= file_info.id）';
+COMMENT ON COLUMN file_ocr_text.file_name IS '文件名冗余（列表展示）';
+COMMENT ON COLUMN file_ocr_text.username IS '上传人登录名（权限校验用）';
+COMMENT ON COLUMN file_ocr_text.status IS '识别状态：processing/done/failed';
+COMMENT ON COLUMN file_ocr_text.ocr_text IS '识别出的完整文本（done 时有值）';
+COMMENT ON COLUMN file_ocr_text.error_msg IS '失败原因（截断 2000 字符）';
+COMMENT ON COLUMN file_ocr_text.create_time IS '创建时间';
+COMMENT ON COLUMN file_ocr_text.update_time IS '更新时间';
+CREATE INDEX idx_file_ocr_text_idx_file_ocr_user ON file_ocr_text (username, create_time);
+CREATE INDEX idx_file_ocr_text_idx_file_ocr_status ON file_ocr_text (status);
+
+CREATE TABLE file_media_transcript (
+  id varchar(64) NOT NULL,
+  file_id varchar(32) NOT NULL,
+  seq integer NOT NULL DEFAULT 0,
+  start_ms bigint NOT NULL DEFAULT 0,
+  end_ms bigint NOT NULL DEFAULT 0,
+  content clob NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE file_media_transcript IS '音视频转写时间轴';
+COMMENT ON COLUMN file_media_transcript.id IS '主键（fileId + - + seq）';
+COMMENT ON COLUMN file_media_transcript.file_id IS '文件ID（= file_info.id）';
+COMMENT ON COLUMN file_media_transcript.seq IS '第几句（从1开始）';
+COMMENT ON COLUMN file_media_transcript.start_ms IS '开始时间（毫秒）';
+COMMENT ON COLUMN file_media_transcript.end_ms IS '结束时间（毫秒）';
+COMMENT ON COLUMN file_media_transcript.content IS '该句转写文本';
+COMMENT ON COLUMN file_media_transcript.create_time IS '创建时间';
+CREATE INDEX idx_file_media_transcript_idx_fmt_file ON file_media_transcript (file_id, seq);
 
 CREATE TABLE file_quota (
   id varchar(32) NOT NULL,

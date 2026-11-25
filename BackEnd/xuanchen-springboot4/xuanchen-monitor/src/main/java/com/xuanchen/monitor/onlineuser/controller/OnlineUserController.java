@@ -62,6 +62,10 @@ public class OnlineUserController {
         }
         String tokenKey = AuthConst.PREFIX_USER_TOKEN + token;
         Object metaObj = redisUtil.get(tokenKey);
+        if (!(metaObj instanceof String s) || !s.startsWith("{")) {
+            // 兼容旧版双键会话（值即 token 字符串，元数据在 META 键）
+            metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+        }
 
         // 解析会话元数据（用户名、来源 IP、会话ID）；元数据缺失/损坏时降级为从 token 解析用户名，
         // 保证刷新令牌撤销不会被"元数据问题"绕过
@@ -84,6 +88,7 @@ public class OnlineUserController {
 
         // 1、清理 token 元数据（含 token 已过期的兜底：直接按 key 删除）与 用户名-IP 索引
         redisUtil.del(tokenKey);
+        redisUtil.del(AuthConst.PREFIX_ONLINE_META + token); // 清理历史双键残留
         if (StringUtil.isNotEmpty(username) && StringUtil.isNotEmpty(ip)) {
             redisUtil.del(AuthConst.PREFIX_USER_BY_IP + username + "_" + ip);
         }

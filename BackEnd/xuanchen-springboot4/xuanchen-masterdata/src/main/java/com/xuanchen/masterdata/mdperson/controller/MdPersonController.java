@@ -84,7 +84,11 @@ public class MdPersonController {
     private static final int MAX_IMPORT_ERROR_DETAIL = 5;
     private static final Pattern ID_CARD_PATTERN = Pattern.compile("^[1-9]\\d{5}(18|19|20)\\d{2}((0[1-9])|(1[0-2]))(([0-2][1-9])|10|20|30|31)\\d{3}[0-9Xx]$");
     private static final Pattern MOBILE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
-    private static final Pattern ID_PATTERN = Pattern.compile("^[0-9a-fA-F]{32}$");
+    // md_person 主键为 MP ASSIGN_ID 雪花算法生成的 19 位纯数字串（如 2111587377011650562）。
+    // 全库各表主键均为雪花（DB 中出现的 32 位 hex 是 file_info.md5 内容指纹，并非主键）。
+    // 此校验只为拦截明显非法的入参：回收站还原/彻底删除对垃圾 ID 会影响 0 行却仍返回成功，
+    // 必须在这里 fail-fast 给出友好提示
+    private static final Pattern ID_PATTERN = Pattern.compile("^\\d{1,19}$");
     private static final Pattern EMAIL_PATTERN = Pattern.compile(AuthConst.EMAIL_REGEX);
 
     private final MdPersonMapper mdPersonMapper;
@@ -118,7 +122,7 @@ public class MdPersonController {
     }
 
     /**
-     * 校验并规范化 32 位主键参数
+     * 校验并规范化人员主键参数（雪花数字串，兼容 32 位 hex）
      */
     private List<String> parseIds(String ids) {
         if (StringUtil.isEmpty(ids)) {
@@ -472,7 +476,7 @@ public class MdPersonController {
     public Result<String> deleteBatch(@RequestParam(name = "ids", required = true) String ids) {
         List<String> idList = parseIds(ids);
         if (idList == null) {
-            return Result.badRequest("ids 参数非法（需为逗号分隔的32位人员ID，单次不超过 " + MAX_BATCH_IDS + " 条）！");
+            return Result.badRequest("ids 参数非法（需为逗号分隔的人员ID，单次不超过 " + MAX_BATCH_IDS + " 条）！");
         }
         mdPersonMapper.deleteByIds(idList);
         for (String id : idList) {
@@ -567,7 +571,7 @@ public class MdPersonController {
                     }
                 },
                 exportArtifactUploader::upload);
-        return Result.success(taskId);
+        return Result.success("导出任务已提交", taskId);
     }
 
     /**
@@ -882,7 +886,7 @@ public class MdPersonController {
     public Result<String> deleteRecycleBinBatch(@RequestParam(name = "ids") String ids) {
         List<String> idList = parseIds(ids);
         if (idList == null) {
-            return Result.badRequest("ids 参数非法（需为逗号分隔的32位人员ID，单次不超过 " + MAX_BATCH_IDS + " 条）！");
+            return Result.badRequest("ids 参数非法（需为逗号分隔的人员ID，单次不超过 " + MAX_BATCH_IDS + " 条）！");
         }
         purgePersons(idList);
         return Result.success("彻底删除成功！");
@@ -924,7 +928,7 @@ public class MdPersonController {
     public Result<String> revertRecycleBinBatch(@RequestBody Map<String, String> map) {
         List<String> idList = parseIds(map.get("ids"));
         if (idList == null) {
-            return Result.badRequest("ids 参数非法（需为逗号分隔的32位人员ID，单次不超过 " + MAX_BATCH_IDS + " 条）！");
+            return Result.badRequest("ids 参数非法（需为逗号分隔的人员ID，单次不超过 " + MAX_BATCH_IDS + " 条）！");
         }
         mdPersonMapper.revertRecycleBin(idList.toArray(new String[0]));
         return Result.success("还原成功！");

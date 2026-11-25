@@ -39,6 +39,7 @@
                dict_code       AS dictCode,
                dict_item_text  AS dictItemText,
                dict_item_value AS dictItemValue,
+               color,
                order_no        AS orderNo,
                status,
                del_flag        AS delFlag
@@ -51,6 +52,7 @@
                dict_code       AS dictCode,
                dict_item_text  AS dictItemText,
                dict_item_value AS dictItemValue,
+               color,
                order_no        AS orderNo,
                status,
                del_flag        AS delFlag

@@ -1,11 +1,14 @@
 package com.xuanchen.ai.config;
 
 import com.alibaba.druid.pool.DruidDataSource;
+import com.xuanchen.ai.kb.rag.SearXngWebSearchProvider;
+import com.xuanchen.ai.kb.rag.WebSearchProvider;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.ollama.OllamaEmbeddingModel;
 import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
+import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore.SearchMode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -92,28 +95,35 @@ public class AiAutoConfiguration {
     }
 
     /**
-     * 重排客户端（Ollama /api/rerank）。默认关闭，开启需先 ollama pull 重排模型。
-     * 未启用时 rerank() 直接返回 null，检索链路自动回退向量相似度排序。
+     * 联网搜索提供者（自建 SearXNG）。默认关闭，前端开关打开且配置 enabled=true 时才生效。
+     * 每次请求轮询一个引擎，避免固定打单一引擎被封 IP；失败自动熔断降级，不影响主问答链路。
      */
     @Bean
-    public OllamaRerankClient aiRerankClient(AiProperties props) {
-        AiProperties.Rerank r = props.getRerank();
-        return new OllamaRerankClient(r.getEnabled() != null && r.getEnabled(),
-                props.getChat().getBaseUrl(), r.getModel());
+    public WebSearchProvider webSearchProvider(AiProperties props) {
+        return new SearXngWebSearchProvider(props.getWebSearch());
     }
 
     /**
      * pgvector 向量存取：表结构与索引由 PgVectorEmbeddingStore 首次使用时自动创建，
      * 前提是目标库已启用 vector 扩展（部署脚本负责 CREATE EXTENSION vector）。
+     * <p>检索模式由 vector.search-mode 决定：vector=纯稠密；hybrid=向量+全文 RRF 融合。
+     * hybrid 会在建表时补一条基于 to_tsvector(textSearchConfig, text) 的 GIN 索引；
+     * 若表已存在（老库切换），需按 AI说明.md 手工补建该索引与中文分词扩展。</p>
      */
     @Bean
     public PgVectorEmbeddingStore aiEmbeddingStore(AiVectorDataSource vectorDataSource, AiProperties props) {
         AiProperties.Vector v = props.getVector();
+        SearchMode mode = "hybrid".equalsIgnoreCase(v.getSearchMode()) ? SearchMode.HYBRID : SearchMode.VECTOR;
+        log.info("AI 向量检索模式：{}，全文配置：{}", mode, v.getTextSearchConfig());
         return PgVectorEmbeddingStore.datasourceBuilder()
                 .datasource(vectorDataSource.getDataSource())
                 .table(v.getTable())
                 .dimension(v.getDimension())
                 .createTable(true)
+                .useIndex(Boolean.TRUE.equals(v.getUseIndex()))
+                .searchMode(mode)
+                .textSearchConfig(v.getTextSearchConfig() == null || v.getTextSearchConfig().isBlank()
+                        ? "simple" : v.getTextSearchConfig())
                 .build();
     }
 
@@ -128,6 +138,22 @@ public class AiAutoConfiguration {
         executor.setMaxPoolSize(2);
         executor.setQueueCapacity(100);
         executor.setThreadNamePrefix("ai-ingest-");
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * 音视频转写线程池：必须与 aiIngestExecutor 隔离。
+     * <p>一段 1GB 视频转写可达十分钟级，复用文档池会把普通文档解析堵死；
+     * core=1 也与 Vosk 模型串行推理匹配，queue=20 防止无限堆积。</p>
+     */
+    @Bean
+    public ThreadPoolTaskExecutor mediaTranscribeExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(20);
+        executor.setThreadNamePrefix("xc-media-asr-");
         executor.initialize();
         return executor;
     }

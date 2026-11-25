@@ -58,7 +58,7 @@ const handleBack = () => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #f5f6f7;
+  background: var(--ant-color-bg-layout, #f5f6f7);
 }
 
 .gdp-toolbar {
@@ -66,8 +66,10 @@ const handleBack = () => {
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e5e6eb;
+  background: var(--ant-color-bg-container, #fff);
+  /* 工具栏里的裸 <span> 不吃 antd 组件 token，必须显式给文字色，否则暗色主题下黑字压深底 */
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  border-bottom: 1px solid var(--xc-border, #e5e6eb);
   flex-shrink: 0;
 }
 

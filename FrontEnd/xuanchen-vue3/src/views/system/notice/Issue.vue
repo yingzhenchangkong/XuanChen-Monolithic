@@ -81,7 +81,7 @@
       <div :class="previewMode === 'mobile' ? 'preview-mobile' : 'preview-pc'">
         <h3 class="preview-title">{{ model.title || '（未填写标题）' }}</h3>
         <p class="preview-meta">发布人：当前管理员 · {{ nowText }}</p>
-        <XCRichContentView :html="previewData?.html" :nodes="previewMode === 'mobile' ? previewData?.nodes : undefined" />
+        <XCRichContentView :html="previewData?.html" :nodes="previewData?.nodes" />
       </div>
     </a-modal>
   </a-card>
@@ -356,9 +356,10 @@ const issueSubmit = async () => {
   max-width: 100%;
   margin: 0 auto;
   padding: 16px;
-  border: 8px solid #e5e5e5;
+  border: 8px solid var(--ant-color-border-secondary, #e5e5e5);
   border-radius: 20px;
-  background: #fff;
+  /* 阅读态文案已随主题变色，手机预览框必须同底色，避免暗色主题下浅字压白底 */
+  background: var(--ant-color-bg-container, #fff);
   min-height: 420px;
 }
 .preview-title {
@@ -367,7 +368,7 @@ const issueSubmit = async () => {
   margin-bottom: 8px;
 }
 .preview-meta {
-  color: #999;
+  color: var(--ant-color-text-tertiary, #999);
   font-size: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(128, 128, 128, 0.2);

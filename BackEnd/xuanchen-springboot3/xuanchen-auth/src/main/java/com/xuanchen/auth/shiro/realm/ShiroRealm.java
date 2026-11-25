@@ -136,14 +136,16 @@ public class ShiroRealm extends AuthorizingRealm {
         // 2.3、验证token是否超时失效 未失效时更新有效期为新时间
         //  直接取 Object 判空，禁止 String.valueOf(...)——null 会被转成字符串 "null"，
         //  导致判空条件永不成立（死代码），令牌在 Redis 中失效后只能靠后续验签兜底
-        Object cachedToken = redisUtil.get(AuthConst.PREFIX_USER_TOKEN + token);
-        if (cachedToken == null) {
+        Object cached = redisUtil.get(AuthConst.PREFIX_USER_TOKEN + token);
+        if (cached == null) {
             throw new JwtAuthException(JwtAuthException.Reason.SESSION_EXPIRED);
         }
-        String redisToken = String.valueOf(cachedToken);
-        //区分 JWT 过期与签名/篡改：过期提示用户重新登录，签名异常同时服务端告警
+        // 会话键的值已统一为元数据 JSON（历史为 token 字符串），Redis 只作会话存在性依据；
+        // 验签对象必须是请求携带的 token 本身（与 sb4 JwtAuthenticationFilter 同口径），
+        // 否则把 JSON 当 JWT 验会全量 401。
+        // 区分 JWT 过期与签名/篡改：过期提示用户重新登录，签名异常同时服务端告警
         JwtUtil.VerifyFailure verifyFailure =
-                JwtUtil.verifyFailureReason(redisToken, username);
+                JwtUtil.verifyFailureReason(token, username);
         if (verifyFailure != null) {
             throw new JwtAuthException(verifyFailure == JwtUtil.VerifyFailure.TOKEN_EXPIRED
                     ? JwtAuthException.Reason.TOKEN_EXPIRED

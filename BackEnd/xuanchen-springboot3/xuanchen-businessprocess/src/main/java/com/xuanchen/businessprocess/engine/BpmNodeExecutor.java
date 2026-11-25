@@ -12,8 +12,7 @@ import com.xuanchen.businessprocess.nodelog.entity.BpmNodeLog;
 import com.xuanchen.businessprocess.nodelog.mapper.BpmNodeLogMapper;
 import com.xuanchen.common.exception.BusinessException;
 import com.xuanchen.common.utils.JsonUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -27,7 +26,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -51,9 +49,8 @@ import java.util.regex.Pattern;
  * @date 2026-11-08
  */
 @Service
+@Slf4j
 public class BpmNodeExecutor {
-
-    private static final Logger log = LoggerFactory.getLogger(BpmNodeExecutor.class);
 
     /** 失败策略：中止 */
     public static final int FAIL_ABORT = 1;
@@ -397,7 +394,7 @@ public class BpmNodeExecutor {
                              String result, String error, Integer costMs, int retryCount) {
         try {
             BpmNodeLog entity = new BpmNodeLog();
-            entity.setId(UUID.randomUUID().toString().replace("-", ""));
+            // 主键交给 MP ASSIGN_ID（雪花）自动生成，与全库主键策略统一（原先手动塞 UUID）
             entity.setInstanceId(instance.getId());
             entity.setNodeKey(node.getKey());
             entity.setNodeName(node.getName());

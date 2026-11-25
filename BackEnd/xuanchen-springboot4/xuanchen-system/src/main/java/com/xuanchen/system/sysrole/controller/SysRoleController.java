@@ -27,6 +27,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 控制器-->角色
@@ -154,9 +156,17 @@ public class SysRoleController {
                     .doRead();
             List<SysRole> dataList = listener.getDataList();
             List<SysRole> listSysRole = new ArrayList<>();
+            // 批量预取已存在的role_code，避免逐行 getOne 造成 N+1 查询
+            Set<String> rolecodeSet = dataList.stream()
+                    .map(SysRole::getRoleCode)
+                    .filter(code -> code != null && !code.isBlank())
+                    .collect(Collectors.toSet());
+            Set<String> existSysRoleSet = rolecodeSet.isEmpty() ? java.util.Collections.emptySet()
+                    : sysRoleService.list(new QueryWrapper<SysRole>().in("role_code", rolecodeSet)).stream()
+                    .map(SysRole::getRoleCode)
+                    .collect(Collectors.toSet());
             for (SysRole sysRole : dataList) {
-                SysRole sysRoleTemp = sysRoleService.getOne(new QueryWrapper<SysRole>().eq("role_code", sysRole.getRoleCode()));
-                if (sysRoleTemp != null) {
+                if (existSysRoleSet.contains(sysRole.getRoleCode())) {
                     continue;
                 }
                 listSysRole.add(sysRole);

@@ -1,5 +1,5 @@
 <template>
-  <div class="bpm-designer">
+  <div class="bpm-designer xc-bpmn-themed">
     <!-- 顶部工具栏 -->
     <div class="bpm-designer-toolbar">
       <a-button @click="handleBack">
@@ -236,6 +236,7 @@ import { Modal, message } from 'ant-design-vue';
 import Modeler from 'bpmn-js/lib/Modeler';
 import 'bpmn-js/dist/assets/diagram-js.css';
 import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+import '@/components/xuanchen/businessprocess/bpmn/bpmn-theme.css';
 import {
   ArrowLeftOutlined, CompressOutlined, MinusCircleOutlined, PlusCircleOutlined,
   QuestionCircleOutlined, RedoOutlined, SaveOutlined, UndoOutlined,
@@ -244,6 +245,7 @@ import {
 import {
   XcModdleDescriptor, readHandlers, readRules, writeHandlers, writeRules,
 } from '@/components/xuanchen/businessprocess/bpmn/xcModdle';
+import { getBpmnRendererThemeConfig } from '@/components/xuanchen/businessprocess/bpmn/bpmnTheme';
 import type { XcHandlerItem } from '@/components/xuanchen/businessprocess/bpmn/xcModdle';
 import { XcPaletteModule, XcTranslateModule } from '@/components/xuanchen/businessprocess/bpmn/xcDesignerKit';
 import { approvalModeText } from '../businessprocess.data';
@@ -569,6 +571,9 @@ onMounted(async () => {
   if (!canvasRef.value || !definitionId) return;
   modeler = new Modeler({
     container: canvasRef.value,
+    // bpmn-js 把图形默认色以字面量写进 SVG，需按当前主题注入（浅色白底黑线 / 暗色深底亮线）
+    // 🔴 构造 options 本身就是 DI config，bpmnRenderer 必须平铺，不能包一层 config
+    bpmnRenderer: getBpmnRendererThemeConfig(),
     // bpmn-js 18 起键盘绑定为隐式（默认绑定到 document），显式 bindTo 会告警且失效
     additionalModules: [XcPaletteModule, XcTranslateModule],
     moddleExtensions: { xc: XcModdleDescriptor },
@@ -641,7 +646,9 @@ onBeforeUnmount(() => {
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: #f0f2f5;
+  background: var(--ant-color-bg-layout, #f0f2f5);
+  /* 全屏页无 antd 文字色兜底：纯文字元素继承根容器色，避免暗色主题下黑字 */
+  color: var(--xc-text-main);
   z-index: 100;
 }
 
@@ -655,6 +662,7 @@ onBeforeUnmount(() => {
 }
 
 .bpm-designer-title {
+  color: var(--xc-text-main);
   font-weight: 600;
   font-size: 15px;
 }
@@ -685,9 +693,7 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-.bpm-designer-canvas .djs-container {
-  background: #fafafa;
-}
+/* 画布底色由 bpmn-theme.css 的 --ant-color-bg-layout 统一提供，随主题切换 */
 
 .bpm-designer-panel {
   width: 320px;
@@ -718,7 +724,7 @@ onBeforeUnmount(() => {
 .bpm-panel-field>label {
   display: block;
   font-size: 12px;
-  color: #666;
+  color: var(--xc-text-sub);
   margin-bottom: 6px;
 }
 
@@ -761,11 +767,11 @@ onBeforeUnmount(() => {
 }
 
 .bpm-handler-card {
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--xc-border);
   border-radius: 6px;
   padding: 8px;
   margin-bottom: 8px;
-  background: #fafafa;
+  background: var(--xc-primary-bg);
 }
 
 .bpm-handler-head {
@@ -785,16 +791,17 @@ onBeforeUnmount(() => {
 .bpm-handler-label {
   flex: 0 0 64px;
   font-size: 12px;
-  color: #666;
+  color: var(--xc-text-sub);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .bpm-panel-hint code {
-  background: #f5f5f5;
+  background: var(--ant-color-fill-quaternary, #f5f5f5);
   border-radius: 3px;
   padding: 0 3px;
+  /* 语法片段保留语义红，不随主题变色 */
   color: #d4380d;
 }
 </style>

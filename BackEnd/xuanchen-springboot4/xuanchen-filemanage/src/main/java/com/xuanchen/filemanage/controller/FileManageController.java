@@ -186,7 +186,7 @@ public class FileManageController {
         } catch (IOException e) {
             return Result.error("文件保存失败，请重试！");
         }
-        return Result.success(dbRelativePath);
+        return Result.success("上传成功", dbRelativePath);
     }
 
     /**

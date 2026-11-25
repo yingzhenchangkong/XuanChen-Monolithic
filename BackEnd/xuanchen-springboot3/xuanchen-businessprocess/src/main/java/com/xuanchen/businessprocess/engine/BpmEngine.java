@@ -16,8 +16,7 @@ import com.xuanchen.businessprocess.record.entity.BpmRecord;
 import com.xuanchen.businessprocess.record.mapper.BpmRecordMapper;
 import com.xuanchen.businessprocess.task.entity.BpmTask;
 import com.xuanchen.businessprocess.task.mapper.BpmTaskMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,9 +43,8 @@ import com.xuanchen.businessprocess.support.mapper.BpmSupportMapper;
  * @date 2026-10-23
  */
 @Service
+@Slf4j
 public class BpmEngine {
-
-    private static final Logger log = LoggerFactory.getLogger(BpmEngine.class);
 
     /** 实例状态：审批中 */
     public static final int INSTANCE_RUNNING = 1;

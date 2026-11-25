@@ -103,7 +103,8 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   position: relative;
-  background: #fff;
+  /* 随主题：亮色=白（编辑器纸面一致），暗色=主题容器色，加载瞬间/边缘不露白 */
+  background: var(--ant-color-bg-container);
 }
 
 .office-placeholder {

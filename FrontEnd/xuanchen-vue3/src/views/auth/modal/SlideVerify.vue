@@ -40,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue';
+import { onBeforeUnmount, ref, reactive } from 'vue';
 import { message } from 'ant-design-vue';
 import { captchaGenerate, captchaVerify } from "@/views/auth/auth.api";
 import type { CaptchaConfig } from "@/views/auth/auth.types";
@@ -141,17 +141,33 @@ const onDrag = (e: DragEvent) => {
   sliderLeft.value = newLeft;
 }
 
-const stopDrag = async () => {
-  isDragging.value = false;
-
+/** 统一移除拖拽期间注册的全局监听（拖拽结束与组件卸载共用） */
+const removeDragListeners = () => {
   document.removeEventListener('mousemove', onDrag);
   document.removeEventListener('mouseup', stopDrag);
   document.removeEventListener('touchmove', onDrag);
   document.removeEventListener('touchend', stopDrag);
+};
+
+const stopDrag = async () => {
+  isDragging.value = false;
+  removeDragListeners();
 
   // 验证滑动位置
   await verifyCaptcha();
 }
+
+/** 验证成功后的延迟关闭定时器：卸载时一并清理，避免回调操作已卸载实例 */
+let closeTimer: ReturnType<typeof setTimeout> | null = null;
+
+onBeforeUnmount(() => {
+  removeDragListeners();
+  isDragging.value = false;
+  if (closeTimer) {
+    clearTimeout(closeTimer);
+    closeTimer = null;
+  }
+});
 
 const verifyCaptcha = async () => {
   if (!captchaId.value) return;
@@ -160,7 +176,8 @@ const verifyCaptcha = async () => {
     const res = await captchaVerify(captchaId.value, sliderLeft.value);
     if (res.code === 200) {
       captchaToken.value = res.data.captchaToken;
-      setTimeout(() => {
+      closeTimer = setTimeout(() => {
+        closeTimer = null;
         open.value = false;
         emit('childOK', captchaId.value, captchaToken.value);
       }, 500);

@@ -14,8 +14,10 @@ import com.xuanchen.ai.kb.service.IAiKbService;
 import com.xuanchen.ai.service.ILogAiService;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
+import jakarta.servlet.http.HttpServletRequest;
 import com.xuanchen.filemanage.entity.FileInfo;
 import com.xuanchen.filemanage.service.IFileInfoService;
+import com.xuanchen.filemanage.service.IFileOcrTextService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,7 +26,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.util.DigestUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -67,21 +68,27 @@ public class AiDocumentController {
 
     /**
      * AI 知识库支持解析的文档扩展名白名单（Apache Tika 可抽取文本并适合向量入库的格式）
-     * <p>文件中心允许的图片/压缩包/CAD 等格式虽能上传但无法被 Tika 抽取有效文本，
-     * 故在此单独拦截，前端提示与后端严格校验保持一致。</p>
+     * <p>图片格式由进程内 OCR 引擎识别（RapidOcr PP-OCRv4 ONNX，模型随 jar 内置，
+     * 配置见 application-ai.yml ocr 段）。压缩包/CAD 等仍在此拦截。</p>
      */
     private static final Set<String> KB_PARSEABLE_EXTS = Set.of(
-            "pdf",                                          // PDF
+            "pdf",                                          // PDF（含扫描件，走 OCR）
             "doc", "docx",                                  // Word
             "xls", "xlsx",                                  // Excel
             "ppt", "pptx",                                  // PowerPoint
-            "txt", "md", "markdown"                         // 纯文本/Markdown
+            "txt", "md", "markdown",                        // 纯文本/Markdown
+            "html", "htm", "xml",                           // 网页/XML
+            "eml", "msg",                                   // 邮件
+            "epub", "odt", "rtf",                           // 电子书/开放文档/富文本
+            "jpg", "jpeg", "png", "bmp", "gif", "webp",    // 图片（进程内 OCR 引擎识别）
+            "mp4", "mov", "webm", "ogg",                    // 视频（FFmpeg 抽轨 + Vosk 转写）
+            "mp3", "wav", "flac", "m4a"                     // 音频（Vosk 离线转写）
     );
 
     /**
      * 生成给用户的「支持格式列表」展示文案
      */
-    private static final String KB_PARSEABLE_DESC = "pdf、doc、docx、xls、xlsx、ppt、pptx、txt、md";
+    private static final String KB_PARSEABLE_DESC = "pdf、doc、docx、xls、xlsx、ppt、pptx、txt、md、html、xml、epub、odt、rtf、eml、msg、jpg、png（图片需 OCR）、mp4、mov、webm、ogg、mp3、wav、flac、m4a（音视频需 ASR）";
 
     @Autowired
     private IAiKbService kbService;
@@ -91,6 +98,8 @@ public class AiDocumentController {
     private AiIngestService ingestService;
     @Autowired
     private IFileInfoService fileInfoService;
+    @Autowired
+    private IFileOcrTextService ocrTextService;
     @Autowired
     private IAuthServiceCommon authServiceCommon;
     @Autowired
@@ -102,9 +111,15 @@ public class AiDocumentController {
     @GetMapping("/list")
     public Result<IPage<AiDocument>> list(AiDocument doc,
                                           @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
-                                          @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {
+                                          @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
+                                          HttpServletRequest request) {
         if (doc.getKbId() == null || doc.getKbId().isBlank()) {
             return Result.badRequest("缺少知识库ID！");
+        }
+        try {
+            kbService.requireVisible(doc.getKbId(), currentUser(request), isAdmin());
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
         }
         return Result.success(documentService.listDoc(new Page<>(pageNo, pageSize), doc));
     }
@@ -119,6 +134,10 @@ public class AiDocumentController {
         Result<String> kbCheck = checkKbUsable(kbId);
         if (kbCheck != null) {
             return kbCheck;
+        }
+        String authErr = checkWritable(kbId, request);
+        if (authErr != null) {
+            return Result.badRequest(authErr);
         }
         //0、知识库可解析格式校验（在文件中心收货之前拦截，避免产生孤儿 file_info 记录）
         String ext = extractExt(file.getOriginalFilename());
@@ -137,13 +156,22 @@ public class AiDocumentController {
         if (dup != null) {
             return Result.badRequest("上传失败：相同内容的文档「" + dup.getFileName() + "」已存在于本知识库，请勿重复上传！");
         }
-        FileInfo info = fileInfoService.upload(file, BIZ_TYPE, authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN")));
+        FileInfo info = fileInfoService.upload(file, BIZ_TYPE, currentUser(request));
+        // 图片/扫描 PDF：建 processing 记录，解析线程抽到文本后回写 file_ocr_text，
+        // 这样「我的文件 → 识别文字」与知识库问答看到的是同一次识别结果，不重复跑 OCR
+        if (isOcrExt(ext)) {
+            try {
+                ocrTextService.start(info.getId(), info.getOriginalName(), currentUser(request));
+            } catch (Exception e) {
+                log.warn("[OCR] 建立识别记录失败 fileId={}（不影响知识库解析）", info.getId(), e);
+            }
+        }
         AiDocument doc = buildDoc(kbId, info, md5);
         documentService.save(doc);
         // 上传即解析：失败可重试，状态前端轮询
         ingestService.submitParse(doc.getId());
-        auditService.log(authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN")),
-                "doc_upload", "ai-kb", doc.getId(), file.getOriginalFilename(), request.getRemoteAddr());
+        auditService.log(currentUser(request), "doc_upload", "ai-kb",
+                doc.getId(), file.getOriginalFilename(), request.getRemoteAddr());
         return Result.success("上传成功，解析中!");
     }
 
@@ -159,6 +187,10 @@ public class AiDocumentController {
         if (kbCheck != null) {
             return kbCheck;
         }
+        String authErr = checkWritable(dto.getKbId(), request);
+        if (authErr != null) {
+            return Result.badRequest(authErr);
+        }
         if (dto.getContent() == null || dto.getContent().isBlank()) {
             return Result.badRequest("正文内容不能为空！");
         }
@@ -171,7 +203,7 @@ public class AiDocumentController {
         if (title.length() > 100) {
             title = title.substring(0, 100);
         }
-        String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        String username = currentUser(request);
         byte[] bytes = dto.getContent().getBytes(StandardCharsets.UTF_8);
         String md5 = DigestUtils.md5DigestAsHex(bytes);
         AiDocument dup = findDuplicate(dto.getKbId(), md5);
@@ -199,10 +231,14 @@ public class AiDocumentController {
         if (kbCheck != null) {
             return kbCheck;
         }
+        String authErr = checkWritable(dto.getKbId(), request);
+        if (authErr != null) {
+            return Result.badRequest(authErr);
+        }
         if (dto.getFileIds() == null || dto.getFileIds().isEmpty()) {
             return Result.badRequest("请选择要导入的文件！");
         }
-        String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        String username = currentUser(request);
         List<AiDocument> toSave = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         for (String fileId : dto.getFileIds()) {
@@ -264,12 +300,15 @@ public class AiDocumentController {
         if (doc == null) {
             return Result.badRequest("文档不存在或已被删除！");
         }
+        String authErr = checkWritable(doc.getKbId(), request);
+        if (authErr != null) {
+            return Result.badRequest(authErr);
+        }
         if (isParsingFresh(doc)) {
             return Result.badRequest("正在解析中，请耐心等待（大文档为分钟级任务）！");
         }
         ingestService.submitParse(id);
-        String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
-        auditService.log(userName, "doc_parse", "ai-kb", id, null, request.getRemoteAddr());
+        auditService.log(currentUser(request), "doc_parse", "ai-kb", id, null, request.getRemoteAddr());
         return Result.success("已提交解析!");
     }
 
@@ -296,14 +335,17 @@ public class AiDocumentController {
                 skipped.add(doc.getFileName() + "(解析中，请稍后再试)");
                 continue;
             }
+            String authErr = checkWritable(doc.getKbId(), request);
+            if (authErr != null) {
+                return Result.badRequest(authErr);
+            }
             ingestService.submitParse(id);
             queued++;
         }
         if (queued == 0) {
             return Result.badRequest("没有可重新解析的文档：" + String.join("、", skipped));
         }
-        String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
-        auditService.log(userName, "doc_reparse", "ai-kb", null,
+        auditService.log(currentUser(request), "doc_reparse", "ai-kb", null,
                 "批量重解析 " + queued + " 个文档：" + String.join(",", ids), request.getRemoteAddr());
         String msg = "已提交 " + queued + " 个文档重新解析，解析中!";
         if (!skipped.isEmpty()) {
@@ -325,10 +367,14 @@ public class AiDocumentController {
         if (doc == null) {
             return Result.badRequest("文档不存在或已被删除！");
         }
+        String visibleErr = checkVisible(doc.getKbId(), request);
+        if (visibleErr != null) {
+            return Result.badRequest(visibleErr);
+        }
         try {
             String url = fileInfoService.getUrlInternal(doc.getFileId(), inline);
-            auditService.log(authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN")),
-                    "doc_preview", "ai-kb", doc.getId(), doc.getFileName(), request.getRemoteAddr());
+            auditService.log(currentUser(request), "doc_preview", "ai-kb",
+                    doc.getId(), doc.getFileName(), request.getRemoteAddr());
             return Result.success("获取成功!", url);
         } catch (IllegalArgumentException e) {
             return Result.badRequest(e.getMessage());
@@ -343,10 +389,15 @@ public class AiDocumentController {
      */
     @GetMapping("/textContent")
     public Result<Map<String, Object>> docText(@RequestParam("docId") String docId,
-                                               @RequestParam(name = "charset", required = false) String charset) {
+                                               @RequestParam(name = "charset", required = false) String charset,
+                                               HttpServletRequest request) {
         AiDocument doc = requireDocWithFile(docId);
         if (doc == null) {
             return Result.badRequest("文档不存在或已被删除！");
+        }
+        String visibleErr = checkVisible(doc.getKbId(), request);
+        if (visibleErr != null) {
+            return Result.badRequest(visibleErr);
         }
         try {
             return Result.success("获取成功!", fileInfoService.textContentInternal(doc.getFileId(), charset,
@@ -386,14 +437,54 @@ public class AiDocumentController {
      * 删除文档（逻辑删除 + 清理向量；MinIO 文件保留在文件中心）
      */
     @DeleteMapping("/delete")
-    public Result<String> delete(@RequestParam("id") String id) {
+    public Result<String> delete(@RequestParam("id") String id, HttpServletRequest request) {
         AiDocument doc = documentService.getById(id);
         if (doc == null) {
             return Result.badRequest("文档不存在或已被删除！");
         }
+        String authErr = checkWritable(doc.getKbId(), request);
+        if (authErr != null) {
+            return Result.badRequest(authErr);
+        }
         ingestService.removeVectors(id);
         documentService.removeById(id);
         return Result.success("删除成功!");
+    }
+
+    /**
+     * 写权限校验：失败返回错误 Result，成功返回 null
+     */
+    private String checkWritable(String kbId, HttpServletRequest request) {
+        try {
+            kbService.requireWritable(kbId, currentUser(request), isAdmin());
+            return null;
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+    }
+
+    /**
+     * 读（可见）权限校验：失败返回错误 Result，成功返回 null
+     */
+    private String checkVisible(String kbId, HttpServletRequest request) {
+        try {
+            kbService.requireVisible(kbId, currentUser(request), isAdmin());
+            return null;
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+    }
+
+    private String currentUser(HttpServletRequest request) {
+        return authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+    }
+
+    // sb4 鉴权走 Spring Security：与 sb3 Shiro hasRole("admin") 同构
+    private static boolean isAdmin() {
+        org.springframework.security.core.Authentication authentication =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_admin".equals(a.getAuthority()));
     }
 
     /**
@@ -408,6 +499,18 @@ public class AiDocumentController {
             return Result.badRequest("知识库已停用，请先启用再添加文档！");
         }
         return null;
+    }
+
+    /** 图片/PDF/音视频：解析时走 OCR 或 ASR，需要同步登记 file_ocr_text 供文件中心查看 */
+    private static boolean isOcrExt(String ext) {
+        if (ext == null) {
+            return false;
+        }
+        return switch (ext.toLowerCase(Locale.ROOT)) {
+            case "jpg", "jpeg", "png", "bmp", "gif", "webp", "pdf",
+                    "mp4", "mov", "webm", "ogg", "mp3", "wav", "flac", "m4a" -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -442,11 +545,11 @@ public class AiDocumentController {
         if (md5 == null || md5.isBlank()) {
             return null;
         }
+        // 不用 last("LIMIT 1")（方言写死）：uk(kb_id, md5) 语义上至多一行，getOne(false) 安全取首条
         return documentService.getOne(new LambdaQueryWrapper<AiDocument>()
                 .eq(AiDocument::getKbId, kbId)
                 .eq(AiDocument::getMd5, md5.toLowerCase())
-                .ne(AiDocument::getStatus, "failed")
-                .last("LIMIT 1"), false);
+                .ne(AiDocument::getStatus, "failed"), false);
     }
 
     /**

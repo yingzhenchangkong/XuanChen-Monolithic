@@ -233,16 +233,17 @@
   </a-modal>
 
   <!-- 新建/编辑弹窗 -->
-  <a-modal v-model:open="editOpen" :title="editId ? '编辑采集任务' : '新建采集任务'" :confirm-loading="saving" width="640px"
+  <a-modal v-model:open="editOpen" :title="editId ? '编辑采集任务' : '新建采集任务'" :confirm-loading="saving" width="800px"
     @ok="handleSave">
     <a-form layout="vertical">
+      <!-- 第 1 行：名称 / 来源 / 启用 -->
       <a-row :gutter="12">
-        <a-col :span="12">
+        <a-col :span="8">
           <a-form-item label="任务名称" required>
             <a-input v-model:value="editName" placeholder="如：设备指标采集" :maxlength="100" />
           </a-form-item>
         </a-col>
-        <a-col :span="12">
+        <a-col :span="8">
           <a-form-item label="采集来源" required>
             <a-radio-group v-model:value="editSourceType" :disabled="!!editId">
               <a-radio-button value="api">接口链路</a-radio-button>
@@ -250,86 +251,113 @@
             </a-radio-group>
           </a-form-item>
         </a-col>
-      </a-row>
-      <template v-if="editSourceType === 'api'">
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="来源接口（已发布）" required>
-              <a-select v-model:value="editApiCode" placeholder="选择已发布接口" show-search option-filter-prop="label"
-                :options="publishedOptions" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-      </template>
-      <template v-else>
-        <a-row :gutter="12">
-          <a-col :span="8">
-            <a-form-item label="工业协议" required>
-              <a-select v-model:value="editProtocol" :options="protocolOptions" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="16">
-            <a-form-item :label="endpointLabel" required
-              :help="protocolHelp[editProtocol] || ''">
-              <a-input v-model:value="editEndpoint" :placeholder="endpointLabel" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row v-if="editProtocol !== 'opcua'" :gutter="12">
-          <a-col v-if="editProtocol === 'modbus'" :span="8">
-            <a-form-item label="从站 unitId">
-              <a-input-number v-model:value="editUnitId" :min="1" :max="247" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <template v-if="editProtocol === 's7'">
-            <a-col :span="8">
-              <a-form-item label="机架 rack">
-                <a-input-number v-model:value="editRack" :min="0" :max="7" style="width: 100%" />
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item label="插槽 slot">
-                <a-input-number v-model:value="editSlot" :min="0" :max="31" style="width: 100%" />
-              </a-form-item>
-            </a-col>
-          </template>
-        </a-row>
-      </template>
-      <a-row :gutter="12">
-        <a-col :span="14">
-          <a-form-item label="采集周期（cron）" required help="Spring 6 位格式，工业直采支持秒级如 0/5 * * * * ?">
-            <a-input v-model:value="editCron" placeholder="0 0/30 * * * *">
-              <template #addonAfter>
-                <a @click="handlePreview">预览</a>
-              </template>
-            </a-input>
-          </a-form-item>
-        </a-col>
-        <a-col :span="10">
+        <a-col :span="8">
           <a-form-item label="启用">
             <a-switch v-model:checked="editEnabled" />
             <span v-if="cronNext" class="cron-next">{{ cronNext }}</span>
           </a-form-item>
         </a-col>
       </a-row>
+
+      <!-- 第 2 行：来源配置 + 采集周期 -->
+      <template v-if="editSourceType === 'api'">
+        <a-row :gutter="12">
+          <a-col :span="8">
+            <a-form-item label="来源接口（已发布）" required>
+              <a-select v-model:value="editApiCode" placeholder="选择已发布接口" show-search option-filter-prop="label"
+                :options="publishedOptions" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="16">
+            <a-form-item label="采集周期（cron）" required help="Spring 6 位格式，如 0 0/30 * * * *">
+              <a-input v-model:value="editCron" placeholder="0 0/30 * * * *">
+                <template #addonAfter>
+                  <a @click="handlePreview">预览</a>
+                </template>
+              </a-input>
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </template>
+      <template v-else>
+        <a-row :gutter="12">
+          <a-col :span="6">
+            <a-form-item label="工业协议" required>
+              <a-select v-model:value="editProtocol" :options="protocolOptions" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="10">
+            <a-form-item :label="endpointLabel" required :help="protocolHelp[editProtocol] || ''">
+              <a-input v-model:value="editEndpoint" :placeholder="endpointLabel" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item label="采集周期（cron）" required help="Spring 6 位格式，支持秒级如 0/5 * * * * ?">
+              <a-input v-model:value="editCron" placeholder="0/5 * * * * ?">
+                <template #addonAfter>
+                  <a @click="handlePreview">预览</a>
+                </template>
+              </a-input>
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </template>
+
+      <!-- 第 3 行：接口链路=游标配置；工业直采=协议参数+重试配置 -->
+      <template v-if="editSourceType === 'api'">
+        <a-row :gutter="12">
+          <a-col :span="8">
+            <a-form-item label="游标字段" help="结果行内字段名，留空=全量采集">
+              <a-input v-model:value="editCursorField" placeholder="如 id / update_time" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item label="游标入参名" help="留空=同游标字段">
+              <a-input v-model:value="editCursorParam" placeholder="默认同游标字段" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item label="游标当前值" help="成功后按结果最大值自动推进">
+              <a-input v-model:value="editCursorValue" placeholder="首采可留空" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </template>
+      <template v-else>
+        <a-row :gutter="12">
+          <a-col v-if="editProtocol === 'modbus'" :span="6">
+            <a-form-item label="从站 unitId">
+              <a-input-number v-model:value="editUnitId" :min="1" :max="247" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+          <a-col v-else-if="editProtocol === 's7'" :span="6">
+            <a-form-item label="机架 rack / 插槽 slot">
+              <div style="display: flex; gap: 4px">
+                <a-input-number v-model:value="editRack" :min="0" :max="7" placeholder="rack" style="flex: 1" />
+                <a-input-number v-model:value="editSlot" :min="0" :max="31" placeholder="slot" style="flex: 1" />
+              </div>
+            </a-form-item>
+          </a-col>
+          <a-col :span="retryFieldSpan">
+            <a-form-item label="失败重试次数">
+              <a-input-number v-model:value="editRetryMax" :min="0" :max="20" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="retryFieldSpan">
+            <a-form-item label="重试退避基数（秒）" help="指数递增，上限1小时">
+              <a-input-number v-model:value="editRetryBackoff" :min="1" :max="3600" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="retryFieldSpan">
+            <a-form-item label="数据保留天数" help="0=永久；仅清理 api_data 采集数据">
+              <a-input-number v-model:value="editTtlDays" :min="0" :max="3650" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </template>
+
+      <!-- 第 4 行：接口链路的重试配置 -->
       <a-row v-if="editSourceType === 'api'" :gutter="12">
-        <a-col :span="8">
-          <a-form-item label="游标字段" help="结果行内字段名，留空=全量采集">
-            <a-input v-model:value="editCursorField" placeholder="如 id / update_time" />
-          </a-form-item>
-        </a-col>
-        <a-col :span="8">
-          <a-form-item label="游标入参名" help="留空=同游标字段">
-            <a-input v-model:value="editCursorParam" placeholder="默认同游标字段" />
-          </a-form-item>
-        </a-col>
-        <a-col :span="8">
-          <a-form-item label="游标当前值" help="成功后按结果最大值自动推进">
-            <a-input v-model:value="editCursorValue" placeholder="首采可留空" />
-          </a-form-item>
-        </a-col>
-      </a-row>
-      <a-row :gutter="12">
         <a-col :span="8">
           <a-form-item label="失败重试次数">
             <a-input-number v-model:value="editRetryMax" :min="0" :max="20" style="width: 100%" />
@@ -346,6 +374,7 @@
           </a-form-item>
         </a-col>
       </a-row>
+
       <a-form-item label="备注">
         <a-input v-model:value="editRemark" placeholder="任务用途说明" :maxlength="255" @press-enter="handleSave" />
       </a-form-item>
@@ -394,47 +423,13 @@ import type {
   IndustrialProtocolConfig,
   OpenDocRecord,
 } from '../designer.api';
+import { columns, queryFormItems, queryParams } from './collect.data';
 
 const listRef = ref();
 
 const url = {
   list: getCollectListUrl,
 };
-
-const queryParams = reactive<Record<string, unknown>>({
-  keyword: '',
-  pageNo: 1,
-  pageSize: 10,
-});
-
-const queryFormItems = reactive([
-  {
-    name: 'keyword',
-    label: '关键字',
-    type: 'input' as const,
-    placeholder: '按任务名称/接口编码搜索',
-  },
-]);
-
-const columns = [
-  {
-    title: '#',
-    dataIndex: '',
-    key: 'rowIndex',
-    align: 'center',
-    width: 60,
-    customRender: ({ index }: { index: number }) => index + 1,
-  },
-  { title: '任务名称', dataIndex: 'name', align: 'left', ellipsis: true },
-  { title: '来源接口', dataIndex: 'apiCode', align: 'left', width: 170, ellipsis: true },
-  { title: '周期(cron)', dataIndex: 'cron', align: 'left', width: 140, ellipsis: true },
-  { title: '状态', dataIndex: 'enabled', key: 'enabled', align: 'center', width: 80 },
-  { title: '游标', key: 'cursor', align: 'center', width: 180, ellipsis: true },
-  { title: '下次执行', dataIndex: 'nextRunTime', align: 'center', width: 170 },
-  { title: '上次执行', dataIndex: 'lastRunTime', align: 'center', width: 170 },
-  { title: '健康', key: 'fail', align: 'center', width: 90 },
-  { title: '操作', dataIndex: 'operation', align: 'center', width: 240, fixed: 'right' as const },
-];
 
 // ---------- 统计卡片 ----------
 const activeTab = ref('tasks');
@@ -578,6 +573,8 @@ const addressExampleMap: Record<string, string> = {
 };
 const addressExample = computed(() => addressExampleMap[editProtocol.value] ?? '');
 const endpointLabel = computed(() => (editProtocol.value === 'opcua' ? '连接串 endpoint' : '主机地址 endpoint'));
+/** 工业直采重试字段列宽：opcua 无额外协议参数，三列铺满；modbus/s7 需与协议参数同行 */
+const retryFieldSpan = computed(() => (editProtocol.value === 'opcua' ? 8 : 6));
 
 const protocolLabel = (record: ApiCollectRecord) => {
   if (record.sourceType !== 'industrial') return record.apiCode;

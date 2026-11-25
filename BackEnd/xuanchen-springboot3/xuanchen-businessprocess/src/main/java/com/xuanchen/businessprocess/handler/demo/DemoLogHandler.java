@@ -3,8 +3,7 @@ package com.xuanchen.businessprocess.handler.demo;
 import com.xuanchen.businessprocess.handler.BpmNodeContext;
 import com.xuanchen.businessprocess.handler.BpmNodeHandler;
 import com.xuanchen.businessprocess.handler.BpmParamSpec;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -21,9 +20,8 @@ import java.util.Map;
  * @date 2026-11-08
  */
 @Component
+@Slf4j
 public class DemoLogHandler implements BpmNodeHandler {
-
-    private static final Logger log = LoggerFactory.getLogger(DemoLogHandler.class);
 
     @Override
     public String code() {

@@ -33,6 +33,12 @@ export interface AiRefItem {
   kbId?: string;
   docId?: string;
   fileName?: string;
+  /** web = 联网搜索来源，缺省/undefined = 知识库来源 */
+  source?: 'web' | 'kb';
+  /** 联网来源的网页链接 */
+  url?: string;
+  /** 命中的搜索引擎（bing/360search/...） */
+  engine?: string;
 }
 
 enum ApiUrl {
@@ -93,6 +99,10 @@ export interface AiChatReq {
   model?: string;
   /** 重新生成：待替换的助手消息 id */
   regenerateAssistantId?: string;
+  /** 本次是否联网搜索（需后端总开关开启才生效） */
+  webSearch?: boolean;
+  /** 提示词模板id（角色设定；空/无效回退默认模板或配置） */
+  promptId?: string;
 }
 
 /** 消息反馈（点赞/点踩）请求体 */
@@ -109,12 +119,13 @@ export const sendChatApi = (data: AiChatReq): Promise<Result<null>> => postActio
 export const sendFeedbackApi = (data: AiFeedbackReq): Promise<Result<null>> =>
   postAction('/ai/message/feedback', data);
 
-/** AI 健康状态（后端组件可达性：Ollama 对话/向量模型 + 向量库 + 重排配置） */
+/** AI 健康状态（后端组件可达性：Ollama 对话/向量模型 + 向量库 + 联网搜索） */
 export interface AiHealthStatus {
   ollamaChat: 'up' | 'down';
   ollamaEmbed: 'up' | 'down';
   vector: 'up' | 'down';
-  rerank: { enabled: boolean; model: string };
+  /** 联网搜索（自建 SearXNG）状态 */
+  webSearch?: { enabled: boolean; available?: boolean; engine?: string; provider?: string };
   allUp: boolean;
   time: string;
 }

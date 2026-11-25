@@ -70,7 +70,7 @@ public class GenProjectProfile implements Serializable {
      * 删除状态（0正常，1已删除）
      */
     @TableLogic
-    private Boolean delFlag;
+    private Integer delFlag;
     /**
      * 创建者
      */

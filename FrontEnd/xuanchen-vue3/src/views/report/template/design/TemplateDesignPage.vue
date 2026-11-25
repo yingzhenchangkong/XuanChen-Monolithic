@@ -98,6 +98,8 @@ const handleBack = () => {
   gap: 10px;
   padding: 10px 16px;
   background: var(--ant-color-bg-container, #fff);
+  /* 顶栏里的裸 <span> 不吃 antd 组件 token，必须显式给文字色，否则暗色主题下黑字压深底 */
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
   border-bottom: 1px solid var(--xc-border, #e5e6eb);
   flex-shrink: 0;
 }
@@ -107,8 +109,8 @@ const handleBack = () => {
 }
 
 .tdp-code {
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.45));
   font-size: 12px;
-  opacity: 0.6;
 }
 
 .tdp-actions {

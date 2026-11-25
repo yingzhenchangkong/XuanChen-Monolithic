@@ -3,6 +3,7 @@ package com.xuanchen.monitor.logoperation.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.xuanchen.common.aspect.annotation.Dict;
 import lombok.Data;
 import org.apache.fesod.sheet.annotation.ExcelIgnore;
 import org.apache.fesod.sheet.annotation.ExcelProperty;
@@ -33,7 +34,15 @@ public class LogOperation implements Serializable {
      */
     @ExcelProperty("操作用户")
     @ColumnWidth(20)
+    // 字典翻译：登录名 → sys_account.nick_name（昵称），DictAspect 批量回填到 userName_dictText
+    @Dict(dictTable = "sys_account", dicCode = "user_name", dicText = "nick_name")
     private String userName;
+    /**
+     * 操作用户对应的昵称（字典翻译回填，非数据库字段）
+     */
+    @ExcelIgnore
+    @TableField(exist = false)
+    private String userName_dictText;
     /**
      * 模块
      */

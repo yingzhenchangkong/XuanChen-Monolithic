@@ -47,6 +47,74 @@
             <artifactId>xuanchen-filemanage</artifactId>
         </dependency>
 
+        <!-- ============ OCR（知识库图片/扫描件识别兜底） ============
+             RapidOcr-Java：纯 Java 调 RapidOCR（PaddleOCR 模型 ONNX 化），
+             进程内 JNI 推理，替代 Tesseract（无需系统安装/Docker 包装脚本）。
+             引擎 API：InferenceEngine.getInstance(Model.ONNX_PPOCR_V4).runOcr(path)。
+             双平台捆绑（用户决策）：显式引入 Windows + Linux x86_64 native（各含
+             RapidOcr JNI 库，经依赖传递共享 rapidocr-onnx-models 模型包 ~27MB），
+             一次打包任何 x86 服务器都能跑；不引 rapidocr-onnx-platform（它按构建机
+             OS 只选一个平台）。版本 0.0.7/1.2.2 为 Maven Central 最新，Apache 2.0。 -->
+        <dependency>
+            <groupId>io.github.mymonstercat</groupId>
+            <artifactId>rapidocr</artifactId>
+            <version>0.0.7</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.mymonstercat</groupId>
+            <artifactId>rapidocr-onnx-windows-x86_64</artifactId>
+            <version>1.2.2</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.mymonstercat</groupId>
+            <artifactId>rapidocr-onnx-linux-x86_64</artifactId>
+            <version>1.2.2</version>
+        </dependency>
+
+        <!-- ============ 音视频转写（Vosk 离线 ASR + JavaCV FFmpeg 抽轨） ============
+             Vosk jar 自带 JNI，但中文模型（约 40MB）不随包内置：部署时放到
+             xuanchen.ai.asr.model-path 指向目录即可，全程离线不出内网。
+             JavaCV native 显式捆绑 Windows + Linux x86_64，与 RapidOcr 同范式。 -->
+        <dependency>
+            <groupId>com.alphacephei</groupId>
+            <artifactId>vosk</artifactId>
+            <version>${vosk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>javacv</artifactId>
+            <version>${javacv.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>ffmpeg</artifactId>
+            <version>${ffmpeg.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>ffmpeg</artifactId>
+            <version>${ffmpeg.version}</version>
+            <classifier>linux-x86_64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>ffmpeg</artifactId>
+            <version>${ffmpeg.version}</version>
+            <classifier>windows-x86_64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>javacpp</artifactId>
+            <version>${javacv.version}</version>
+            <classifier>linux-x86_64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>javacpp</artifactId>
+            <version>${javacv.version}</version>
+            <classifier>windows-x86_64</classifier>
+        </dependency>
+
         <!-- PostgreSQL 驱动（向量库专用，版本由 Spring Boot BOM 管理） -->
         <dependency>
             <groupId>org.postgresql</groupId>

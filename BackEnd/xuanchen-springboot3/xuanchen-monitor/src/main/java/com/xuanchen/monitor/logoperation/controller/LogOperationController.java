@@ -118,7 +118,7 @@ public class LogOperationController {
                             return logOperationService.page(FesodSheetExportUtil.cursorPage(batchSize), queryWrapper).getRecords();
                         }, rows),
                 exportArtifactUploader::upload);
-        return Result.success(taskId);
+        return Result.success("导出任务已提交", taskId);
     }
 }
 

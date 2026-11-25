@@ -46,9 +46,11 @@ export function isThinking(text: string): boolean {
   return openCount > closeCount;
 }
 
-/** 模型/知识库选择的 localStorage 键 */
+/** 模型/知识库/角色选择的 localStorage 键 */
 const MODEL_LS_KEY = 'xc-ai-model';
 const KB_LS_KEY = 'xc-ai-kb';
+const WEB_SEARCH_LS_KEY = 'xc-ai-web-search';
+const PROMPT_LS_KEY = 'xc-ai-prompt';
 
 function readStoredKbIds(): string[] {
   try {
@@ -83,6 +85,10 @@ export function useAiChat() {
   const selectedModel = ref(localStorage.getItem(MODEL_LS_KEY) || '');
   /** 当前选中的知识库范围（空数组 = 全库检索；localStorage 记忆） */
   const selectedKbIds = ref<string[]>(readStoredKbIds());
+  /** 是否联网搜索（默认关闭，localStorage 记忆；后端总开关关闭时此开关不生效） */
+  const selectedWebSearch = ref(localStorage.getItem(WEB_SEARCH_LS_KEY) === '1');
+  /** 当前选中的提示词模板 id（空 = 默认模板/配置；localStorage 记忆） */
+  const selectedPromptId = ref(localStorage.getItem(PROMPT_LS_KEY) || '');
 
   // 选择变化时持久化，下次打开抽屉沿用
   watch(selectedModel, (v) => {
@@ -92,6 +98,14 @@ export function useAiChat() {
   watch(selectedKbIds, (v) => {
     localStorage.setItem(KB_LS_KEY, JSON.stringify(v));
   }, { deep: true });
+  watch(selectedWebSearch, (v) => {
+    if (v) localStorage.setItem(WEB_SEARCH_LS_KEY, '1');
+    else localStorage.removeItem(WEB_SEARCH_LS_KEY);
+  });
+  watch(selectedPromptId, (v) => {
+    if (v) localStorage.setItem(PROMPT_LS_KEY, v);
+    else localStorage.removeItem(PROMPT_LS_KEY);
+  });
 
   let abortController: AbortController | null = null;
 
@@ -189,6 +203,8 @@ export function useAiChat() {
     const body: AiChatReq = { question: q };
     if (selectedKbIds.value.length) body.kbIds = selectedKbIds.value;
     if (selectedModel.value) body.model = selectedModel.value;
+    if (selectedWebSearch.value) body.webSearch = true;
+    if (selectedPromptId.value) body.promptId = selectedPromptId.value;
     if (currentSessionId.value) body.sessionId = currentSessionId.value;
     if (opts?.regenerateAssistantId) body.regenerateAssistantId = opts.regenerateAssistantId;
 
@@ -372,6 +388,8 @@ export function useAiChat() {
     loadingSessions,
     selectedModel,
     selectedKbIds,
+    selectedWebSearch,
+    selectedPromptId,
     loadSessions,
     openSession,
     newSession,

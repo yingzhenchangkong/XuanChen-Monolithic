@@ -59,11 +59,6 @@ const handleSearch = () => {
     queryParams.beginTime = queryParams.timeRange[0];
     queryParams.endTime = queryParams.timeRange[1];
   }
-  const temp = queryParams.timeRange;
-  queryParams.timeRange = [];
-  queueMicrotask(() => {
-    queryParams.timeRange = temp;
-  });
 };
 
 /** 本次生成写出的文件清单（与代码生成器页面的"生成记录"弹窗同款展示） */

@@ -237,12 +237,12 @@ defineExpose({ init });
 }
 
 .dir-picker-warn {
-  color: #d4380d;
+  color: var(--ant-color-error, #d4380d);
   font-size: 12px;
 }
 
 .dir-picker-tip {
-  color: #8c8c8c;
+  color: var(--xc-text-sub, rgba(0, 0, 0, 0.45));
   font-size: 12px;
 }
 
@@ -255,7 +255,7 @@ defineExpose({ init });
 .dir-picker-list {
   height: 320px;
   overflow: auto;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--xc-border, #f0f0f0);
   border-radius: 4px;
   padding: 4px;
 }
@@ -269,14 +269,15 @@ defineExpose({ init });
   cursor: pointer;
 
   &:hover {
-    background: #f5f5f5;
+    background: var(--ant-color-bg-text-hover, #f5f5f5);
   }
 
+  /* 新建目录高亮跟随主题主色，避免亮色浅绿在暗色主题下刺眼 */
   &.dir-picker-item-new {
-    background: #f6ffed;
+    background: var(--xc-primary-bg);
 
     .dir-picker-name {
-      color: #389e0d;
+      color: var(--xc-primary);
       font-weight: 600;
     }
   }
@@ -294,14 +295,14 @@ defineExpose({ init });
 }
 
 .dir-picker-lock {
-  color: #bfbfbf;
+  color: var(--xc-text-muted, rgba(0, 0, 0, 0.35));
   font-size: 12px;
 }
 
 .dir-picker-badge {
-  color: #389e0d;
-  background: #f6ffed;
-  border: 1px solid #b7eb8f;
+  color: var(--xc-primary);
+  background: var(--xc-primary-bg);
+  border: 1px solid var(--xc-primary);
   border-radius: 2px;
   font-size: 12px;
   line-height: 18px;
@@ -309,7 +310,7 @@ defineExpose({ init });
 }
 
 .dir-picker-footer {
-  color: #595959;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
   font-size: 12px;
   word-break: break-all;
 }

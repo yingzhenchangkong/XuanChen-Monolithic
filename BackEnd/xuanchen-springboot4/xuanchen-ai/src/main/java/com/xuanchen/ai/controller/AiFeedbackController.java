@@ -1,0 +1,36 @@
+package com.xuanchen.ai.controller;
+
+import com.xuanchen.ai.chat.service.IAiMessageService;
+import com.xuanchen.common.entity.Result;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+/**
+ * AI 反馈质量统计（后台，用量看板数据源）。
+ * <p>路径挂在 /monitor/ai/** 下，自动继承 admin URL 拦截，
+ * 类级 @PreAuthorize 为第二道防线。数据来自 ai_message.feedback 聚合（只统计 assistant 消息）。</p>
+ *
+ * @author XuanChen
+ * @date 2026-11-21
+ */
+@RestController
+@PreAuthorize("hasRole('admin')")
+@RequestMapping("/monitor/ai/feedback")
+public class AiFeedbackController {
+
+    @Autowired
+    private IAiMessageService messageService;
+
+    /** 反馈统计：赞/踩/总数/赞踩率 + 按天趋势 + 用户 TOP（days 钳制 1~90，默认 7） */
+    @GetMapping("/stats")
+    public Result<Map<String, Object>> stats(
+            @RequestParam(name = "days", defaultValue = "7") Integer days) {
+        return Result.success(messageService.feedbackStats(days == null ? 7 : days));
+    }
+}

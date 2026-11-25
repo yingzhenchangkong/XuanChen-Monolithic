@@ -13,6 +13,10 @@ xuanchen:
       temperature: 0.7
       # 本地 CPU 推理较慢，超时放宽到 2 分钟（流式问答整体上限，超时后端主动断流）
       timeout-seconds: 120
+      # 显式上下文窗口 token：gemma4 默认窗口偏小，RAG+多轮叠加会拖慢首 token；0=用模型默认
+      num-ctx: ${AI_NUM_CTX:8192}
+      # 兜底角色设定：提示词模板表无可用模板时使用（一般无需改，在「提示词模板」菜单维护）
+      system-prompt: ${AI_CHAT_SYSTEM_PROMPT:你是萱晨管理系统的智能助手，用简体中文回答，回答使用 Markdown 格式。}
     # 可选对话模型清单（前端下拉选择；首个为默认；id 对应请求体 model 字段）
     # 部署前需确认 Ollama 已拉取对应模型（ollama pull gemma4 / minicpm-v4.6）
     models:
@@ -37,16 +41,68 @@ xuanchen:
       table: ai_chunk
       dimension: 1024
       max-pool-size: 5
+      # 检索模式：vector=纯稠密 cosine（默认）；hybrid=向量+全文 RRF 融合。
+      # hybrid 需重启生效（store 在启动时构建）；中文检索需先在 PG 装 zhparser 扩展并创建中文配置，
+      # 再把 text-search-config 设为该配置名，否则 simple 对中文几乎不分词、关键词召回无效。
+      # 老库切换到 hybrid 时 GIN 索引不会自动补建，需手工执行：
+      #   CREATE EXTENSION IF NOT EXISTS zhparser;
+      #   CREATE TEXT SEARCH CONFIGURATION chinese_zh (PARSER = zhparser);
+      #   ALTER TEXT SEARCH CONFIGURATION chinese_zh ADD MAPPING FOR n,v,a,i,e,l WITH simple;
+      #   CREATE INDEX IF NOT EXISTS ai_chunk_text_fts_gin_index ON ai_chunk USING gin (to_tsvector('chinese_zh', coalesce(text, '')));
+      search-mode: ${AI_VECTOR_SEARCH_MODE:vector}
+      use-index: ${AI_VECTOR_USE_INDEX:false}
+      text-search-config: ${AI_VECTOR_TEXT_SEARCH_CONFIG:simple}
     rag:
       max-results: 5
       min-score: 0.6
       chunk-size: 500
       chunk-overlap: 50
-    rerank:
-      # 重排开关：开启前需先 `ollama pull bge-reranker-v2-m3`；关闭时自动回退向量相似度排序
-      enabled: false
-      model: ${AI_RERANK_MODEL:bge-reranker-v2-m3}
-      candidate-multiplier: 3
+    # 上下文预算：本地 CPU 推理对超长上下文极敏感，控制注入模型的总量防首 token 拖到分钟级
+    context:
+      # 引用片段总字符预算（约 1.5 token/字符），超出丢弃低优先级块
+      ref-char-budget: 2400
+      # 单条引用最大字符数
+      ref-max-chars: 600
+      # 历史消息总字符预算（最近优先）
+      history-char-budget: 4000
+      # 单条历史消息最大字符数
+      history-max-chars: 1200
+      # 超大块二次切分阈值倍数（超过 chunk-size*2 按字符硬切），0=关闭
+      oversize-factor: 2.0
+    # 轻量检索门禁：字符 bigram 覆盖率做域外拒答 + 轻量加权精排。
+    # 纯字符串运算、零外部依赖、微秒级；实测域内 top1 覆盖率≥14.3%、域外 0%，阈值 0.10 可清晰切分。
+    lexical-gate:
+      enabled: ${AI_GATE_ENABLED:true}
+      # 域外判定阈值：top1 覆盖率低于此值 → 清空召回 → 问答链路按「知识库无法回答」拒答
+      min-coverage: ${AI_GATE_MIN_COVERAGE:0.10}
+      # 轻量精排权重：最终分=余弦分×(1-w)+覆盖率×w；0=不调序（hybrid 模式自动跳过加权）
+      sort-weight: ${AI_GATE_SORT_WEIGHT:0.20}
+      # 可选停用字符：剔除后再提 bigram，如「的吗呢啊请问」；默认空
+      stop-chars: ${AI_GATE_STOP_CHARS:}
+    ocr:
+      # 图片/扫描件 OCR：进程内引擎 RapidOcr-Java（PaddleOCR PP-OCRv4 模型 ONNX 化 + onnxruntime JNI）。
+      # 模型随 jar 内置（rapidocr-onnx-models ~27MB），Windows/Linux x86_64 native 双平台捆绑，
+      # 无需系统安装 Tesseract、无需 Docker 包装脚本。仅作用于知识库解析兜底层：
+      # Tika 抽不到文本的图片 / 扫描版 PDF（PDFBox 逐页渲染后走引擎）。
+      enabled: ${AI_OCR_ENABLED:true}
+    asr:
+      # 音视频转写：JavaCV(FFmpeg) 抽轨为 16kHz 单声道 PCM → Vosk 进程内离线识别。
+      # 模型不随包内置（中文 small 约 40MB）：部署时把 vosk-model-small-cn 放到 model-path 目录。
+      # 模型缺失只让媒体识别失败（可前端重试），不影响上传与文档解析。
+      enabled: ${AI_ASR_ENABLED:true}
+      model-path: ${AI_ASR_MODEL_PATH:models/vosk/vosk-model-small-cn-0.22}
     quota:
       # 每用户每日对话次数上限（0 = 不限制）；生产可改为具体数值做限流
       daily-chat-limit: ${AI_QUOTA_DAILY_CHAT:0}
+    # 联网搜索（自建 SearXNG）：后端能力默认就绪，用户在助手界面主动打开「联网」开关才真正联网
+    web-search:
+      enabled: ${AI_WEB_SEARCH_ENABLED:true}
+      base-url: ${AI_SEARXNG_URL:http://127.0.0.1:18080}
+      connect-timeout: 3
+      read-timeout: 8
+      max-results: 5
+      # 主流引擎轮询：每次请求只打一个引擎，按顺序轮换，避免固定打一个被封 IP
+      # 实测 2026-11-21：bing/360search/mojeek/yandex/startpage 稳定；sogou 镜像 bug 间歇可用（失败自动熔断跳过）；baidu 被反爬(302→验证码)排除
+      engines: ${AI_SEARXNG_ENGINES:bing,sogou,360search,mojeek,yandex,startpage}
+      failure-threshold: 2
+      cooldown-seconds: 120

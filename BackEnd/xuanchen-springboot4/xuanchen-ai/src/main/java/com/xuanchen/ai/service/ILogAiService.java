@@ -1,7 +1,10 @@
 package com.xuanchen.ai.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.IService;
 import com.xuanchen.ai.entity.LogAi;
+
+import java.util.Map;
 
 /**
  * AI 审计日志服务。
@@ -22,4 +25,10 @@ public interface ILogAiService extends IService<LogAi> {
      * @param ip       客户端 IP（可为 null）
      */
     void log(String username, String action, String module, String bizId, String detail, String ip);
+
+    /** 管理页分页查询（按用户 / 动作 / 模块 / 时间范围筛选） */
+    IPage<LogAi> pageQuery(LogAi query, String beginTime, String endTime, Integer pageNo, Integer pageSize);
+
+    /** 管理页统计：按动作/模块分组 + 近 N 日趋势 + 活跃用户 TOP */
+    Map<String, Object> stats(int days);
 }

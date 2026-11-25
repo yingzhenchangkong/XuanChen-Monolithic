@@ -1,5 +1,5 @@
 -- XuanChen 初始化脚本（由 Documents/db/gen_ddl.py 生成，请勿手工修改）
--- 目标数据库：mysql  |  表数量：68
+-- 目标数据库：mysql  |  表数量：75
 -- 说明：主键为应用层雪花 ID（varchar(32)），不使用自增/序列；
 --       时间由应用层写入；json/长文本统一映射为长文本类型。
 
@@ -33,6 +33,7 @@ CREATE TABLE `ai_kb` (
   `chunk_size` int NULL DEFAULT 500 COMMENT '分块大小（字符）',
   `chunk_overlap` int NULL DEFAULT 50 COMMENT '分块重叠（字符）',
   `status` int NULL DEFAULT 1 COMMENT '状态(1启用0停用)',
+  `visibility` int NULL DEFAULT 1 COMMENT '可见性(1公开-全员可见可用 2私有-仅属主与协作者)',
   `del_flag` int NULL DEFAULT 0 COMMENT '删除标志(0正常1删除)',
   `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
   `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
@@ -42,6 +43,32 @@ CREATE TABLE `ai_kb` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI知识库';
 CREATE INDEX idx_ai_kb_name ON `ai_kb` (`kb_name`);
 
+CREATE TABLE `ai_kb_snapshot` (
+  `id` varchar(32) NOT NULL COMMENT '主键（雪花）',
+  `kb_id` varchar(32) NOT NULL COMMENT '所属知识库id（ai_kb.id）',
+  `snapshot_name` varchar(100) NULL DEFAULT NULL COMMENT '快照名称',
+  `config_json` longtext NULL COMMENT '知识库配置快照(JSON)：名称/描述/向量模型/分块参数/状态/可见性',
+  `doc_json` longtext NULL COMMENT '文档清单快照(JSON数组)：fileId/fileName/fileType/md5，不复制文件本体',
+  `doc_count` int NULL DEFAULT 0 COMMENT '快照时文档数量',
+  `remark` varchar(500) NULL DEFAULT NULL COMMENT '备注',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI知识库快照（配置+文档清单，回滚走重新解析）';
+CREATE INDEX idx_ai_kbsnap_kb ON `ai_kb_snapshot` (`kb_id`);
+
+CREATE TABLE `ai_kb_collaborator` (
+  `id` varchar(32) NOT NULL COMMENT '主键（雪花）',
+  `kb_id` varchar(32) NOT NULL COMMENT '知识库id（ai_kb.id）',
+  `username` varchar(64) NOT NULL COMMENT '协作者登录名',
+  `permission` tinyint(1) NOT NULL DEFAULT 2 COMMENT '协作权限（1=可编辑，2=只读）',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建者（知识库属主）',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI知识库协作成员';
+CREATE UNIQUE INDEX uk_kb_collab ON `ai_kb_collaborator` (`kb_id`, `username`);
+CREATE INDEX idx_kb_collab_user ON `ai_kb_collaborator` (`username`);
+
 CREATE TABLE `ai_message` (
   `id` varchar(32) NOT NULL COMMENT '主键',
   `session_id` varchar(32) NOT NULL COMMENT '所属会话id',
@@ -49,10 +76,31 @@ CREATE TABLE `ai_message` (
   `content` longtext NULL COMMENT '消息内容（Markdown）',
   `refs` longtext NULL COMMENT '引用列表（命中的文档名/分块摘要/分块id）',
   `feedback` int NULL DEFAULT 0 COMMENT '用户反馈：0无/1赞/-1踩',
+  `input_tokens` int NULL DEFAULT NULL COMMENT '本轮输入token数（Ollama prompt_eval_count）',
+  `output_tokens` int NULL DEFAULT NULL COMMENT '本轮输出token数（Ollama eval_count）',
+  `first_token_ms` int NULL DEFAULT NULL COMMENT '首token延迟（毫秒，用户消息落库后开始计时）',
+  `total_ms` int NULL DEFAULT NULL COMMENT '整轮流式总耗时（毫秒）',
+  `model_id` varchar(64) NULL DEFAULT NULL COMMENT '实际使用的对话模型标识',
   `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI问答消息';
 CREATE INDEX idx_ai_msg_session ON `ai_message` (`session_id`);
+
+CREATE TABLE `ai_prompt_template` (
+  `id` varchar(32) NOT NULL COMMENT '主键（雪花）',
+  `template_name` varchar(100) NOT NULL COMMENT '模板名称',
+  `template_desc` varchar(500) NULL DEFAULT NULL COMMENT '用途说明',
+  `prompt_content` longtext NULL COMMENT '角色设定文本（覆盖系统提示词首段；RAG 引用规则由后端拼接不可覆盖）',
+  `is_default` tinyint(1) NULL DEFAULT 0 COMMENT '是否默认(1是0否；全局最多一条，助手未选模板时使用)',
+  `status` int NULL DEFAULT 1 COMMENT '状态(1启用0停用)',
+  `del_flag` int NULL DEFAULT 0 COMMENT '删除标志(0正常1删除)',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI提示词模板（助手角色设定）';
+CREATE INDEX idx_ai_prompt_name ON `ai_prompt_template` (`template_name`);
 
 CREATE TABLE `ai_quota` (
   `id` varchar(32) NOT NULL COMMENT '主键',
@@ -60,11 +108,36 @@ CREATE TABLE `ai_quota` (
   `quota_date` varchar(10) NOT NULL COMMENT '配额日期（yyyy-MM-dd）',
   `used_count` int NULL DEFAULT 0 COMMENT '当日已用对话次数',
   `limit_count` int NULL DEFAULT 0 COMMENT '当日上限（冗余存储）',
+  `rule_scope` varchar(16) NULL DEFAULT NULL COMMENT '额度来源维度：USER/ROLE/DEPT/GLOBAL/ADMIN/YML',
   `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
   `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI配额（按用户按日计数）';
 CREATE UNIQUE INDEX uk_ai_quota_user_date ON `ai_quota` (`username`, `quota_date`);
+
+CREATE TABLE `ai_quota_rule` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `scope_type` int NOT NULL COMMENT '维度：1=用户 2=角色 3=部门 99=全局',
+  `scope_value` varchar(64) NOT NULL COMMENT '对象：username/role_code/dept_code，全局固定GLOBAL',
+  `daily_limit` int NULL DEFAULT 0 COMMENT '每日上限，0=不限量',
+  `priority` int NULL DEFAULT 0 COMMENT '排序（仅展示，命中取最严格与此无关）',
+  `status` tinyint(1) NULL DEFAULT 1 COMMENT '状态（1启用，0停用）',
+  `remark` varchar(200) NULL DEFAULT NULL COMMENT '备注',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI差异化配额规则';
+CREATE UNIQUE INDEX uk_ai_quota_rule_scope ON `ai_quota_rule` (`scope_type`, `scope_value`);
+
+CREATE TABLE `ai_config` (
+  `config_key` varchar(64) NOT NULL COMMENT '配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines',
+  `config_value` longtext NULL COMMENT '配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串',
+  `update_by` varchar(64) NULL DEFAULT NULL COMMENT '最后修改人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '最后修改时间',
+  PRIMARY KEY (`config_key`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）';
 
 CREATE TABLE `ai_session` (
   `id` varchar(32) NOT NULL COMMENT '主键',
@@ -402,6 +475,32 @@ CREATE INDEX idx_file_info_biz ON `file_info` (`biz_type`);
 CREATE INDEX idx_file_info_md5 ON `file_info` (`md5`);
 CREATE INDEX idx_file_info_recycle ON `file_info` (`username`, `delete_time`);
 CREATE INDEX idx_file_info_folder ON `file_info` (`username`, `folder_id`);
+
+CREATE TABLE `file_ocr_text` (
+  `id` varchar(32) NOT NULL COMMENT '主键（= file_info.id）',
+  `file_name` varchar(255) NULL DEFAULT NULL COMMENT '文件名冗余（列表展示）',
+  `username` varchar(64) NULL DEFAULT NULL COMMENT '上传人登录名（权限校验用）',
+  `status` varchar(16) NOT NULL DEFAULT 'processing' COMMENT '识别状态：processing/done/failed',
+  `ocr_text` longtext NULL COMMENT '识别出的完整文本（done 时有值）',
+  `error_msg` varchar(2000) NULL DEFAULT NULL COMMENT '失败原因（截断 2000 字符）',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '文件 OCR 识别文本';
+CREATE INDEX idx_file_ocr_user ON `file_ocr_text` (`username`, `create_time`);
+CREATE INDEX idx_file_ocr_status ON `file_ocr_text` (`status`);
+
+CREATE TABLE `file_media_transcript` (
+  `id` varchar(64) NOT NULL COMMENT '主键（fileId + - + seq）',
+  `file_id` varchar(32) NOT NULL COMMENT '文件ID（= file_info.id）',
+  `seq` int NOT NULL DEFAULT 0 COMMENT '第几句（从1开始）',
+  `start_ms` bigint NOT NULL DEFAULT 0 COMMENT '开始时间（毫秒）',
+  `end_ms` bigint NOT NULL DEFAULT 0 COMMENT '结束时间（毫秒）',
+  `content` longtext NULL COMMENT '该句转写文本',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '音视频转写时间轴';
+CREATE INDEX idx_fmt_file ON `file_media_transcript` (`file_id`, `seq`);
 
 CREATE TABLE `file_quota` (
   `id` varchar(32) NOT NULL COMMENT '主键（雪花）',

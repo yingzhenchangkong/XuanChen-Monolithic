@@ -12,7 +12,7 @@
           model.createTime
         }}</span></a-typography-paragraph>
         <a-typography-paragraph>
-          <XCRichContentView :html="rich?.html" />
+          <XCRichContentView :html="rich?.html" :nodes="rich?.nodes" />
         </a-typography-paragraph>
       </a-typography>
     </a-spin>

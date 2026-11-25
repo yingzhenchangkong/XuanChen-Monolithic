@@ -1,34 +1,63 @@
 <template>
-  <a-drawer v-model:open="visible" :title="model.id ? '编辑任务' : '新增任务'" :width="480"
+  <a-drawer v-model:open="visible" :title="model.id ? '编辑任务' : '新增任务'" :width="640"
     :destroy-on-close="true" @close="onClose">
     <a-form layout="vertical" :model="model" :rules="rules" ref="formRef">
-      <a-form-item name="taskName" label="任务名称">
-        <a-input v-model:value="model.taskName" placeholder="请输入任务名称" allowClear />
-      </a-form-item>
-      <a-form-item name="taskType" label="任务类型">
-        <a-select v-model:value="model.taskType" :options="taskTypeOptions" />
-      </a-form-item>
-      <a-form-item name="parentId" label="上级任务">
-        <a-select v-model:value="model.parentId" :options="parentOptions" allowClear placeholder="不选则为根任务" />
-      </a-form-item>
-      <a-form-item name="startDate" label="开始日期">
-        <a-date-picker v-model:value="model.startDate" value-format="YYYY-MM-DD" style="width: 100%" />
-      </a-form-item>
-      <a-form-item name="endDate" label="结束日期">
-        <a-date-picker v-model:value="model.endDate" value-format="YYYY-MM-DD" style="width: 100%" />
-      </a-form-item>
-      <a-form-item name="progress" label="进度（%）">
-        <a-input-number v-model:value="model.progress" :min="0" :max="100" style="width: 100%" />
-      </a-form-item>
-      <a-form-item name="assigneeUserName" label="负责人账号">
-        <a-input v-model:value="model.assigneeUserName" placeholder="关联 sys_account.user_name" allowClear />
-      </a-form-item>
-      <a-form-item name="priority" label="优先级">
-        <a-select v-model:value="model.priority" :options="priorityOptions" />
-      </a-form-item>
-      <a-form-item name="sortNo" label="排序号">
-        <a-input-number v-model:value="model.sortNo" :min="0" style="width: 100%" />
-      </a-form-item>
+      <a-row :gutter="12">
+        <a-col :span="12">
+          <a-form-item name="taskName" label="任务名称">
+            <a-input v-model:value="model.taskName" placeholder="请输入任务名称" allowClear />
+          </a-form-item>
+        </a-col>
+        <a-col :span="12">
+          <a-form-item name="taskType" label="任务类型">
+            <a-select v-model:value="model.taskType" :options="taskTypeOptions" />
+          </a-form-item>
+        </a-col>
+      </a-row>
+      <a-row :gutter="12">
+        <a-col :span="12">
+          <a-form-item name="parentId" label="上级任务">
+            <a-select v-model:value="model.parentId" :options="parentOptions" allowClear placeholder="不选则为根任务" />
+          </a-form-item>
+        </a-col>
+        <a-col :span="12">
+          <a-form-item name="priority" label="优先级">
+            <a-select v-model:value="model.priority" :options="priorityOptions" />
+          </a-form-item>
+        </a-col>
+      </a-row>
+      <a-row :gutter="12">
+        <a-col :span="12">
+          <a-form-item name="startDate" label="开始日期">
+            <a-date-picker v-model:value="model.startDate" value-format="YYYY-MM-DD" style="width: 100%" />
+          </a-form-item>
+        </a-col>
+        <a-col :span="12">
+          <a-form-item name="endDate" label="结束日期">
+            <a-date-picker v-model:value="model.endDate" value-format="YYYY-MM-DD" style="width: 100%" />
+          </a-form-item>
+        </a-col>
+      </a-row>
+      <a-row :gutter="12">
+        <a-col :span="12">
+          <a-form-item name="progress" label="进度（%）">
+            <a-input-number v-model:value="model.progress" :min="0" :max="100" style="width: 100%" />
+          </a-form-item>
+        </a-col>
+        <a-col :span="12">
+          <a-form-item name="sortNo" label="排序号">
+            <a-input-number v-model:value="model.sortNo" :min="0" style="width: 100%" />
+          </a-form-item>
+        </a-col>
+      </a-row>
+      <a-row :gutter="12">
+        <a-col :span="24">
+          <a-form-item name="assigneeUserName" label="负责人">
+            <a-select v-model:value="model.assigneeUserName" :options="assigneeOptions"
+              placeholder="请选择负责人" allowClear showSearch option-filter-prop="label" />
+          </a-form-item>
+        </a-col>
+      </a-row>
     </a-form>
 
     <template #footer>
@@ -51,7 +80,7 @@ import { computed, reactive, ref } from 'vue';
 import dayjs from 'dayjs';
 import type { Rule } from 'ant-design-vue/es/form';
 import { message } from 'ant-design-vue';
-import { priorityOptions, taskTypeOptions } from '../plan.data';
+import { priorityOptions, taskTypeOptions, accountOptions, loadAccountOptions } from '../plan.data';
 import { deleteTask, saveTask } from '../plan.api';
 import type { GanttTaskData, TaskFormModel } from '../plan.types';
 
@@ -71,13 +100,15 @@ const formRef = ref();
 const empty = (): TaskFormModel => ({
   id: '', projectId: props.projectId, parentId: '', taskName: '', taskType: 1,
   startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().add(2, 'day').format('YYYY-MM-DD'),
-  duration: 3, progress: 0, assigneeUserName: '', priority: 2, sortNo: 0, status: 1,
+  duration: 3, progress: 0, assigneeUserName: undefined, priority: 2, sortNo: 0, status: 1,
 });
 const model = reactive<TaskFormModel>(empty());
 
 const parentOptions = computed(() => props.tasks
   .filter((t) => t.id !== model.id)
   .map((t) => ({ label: t.taskName, value: t.id })));
+
+const assigneeOptions = computed(() => accountOptions.value);
 
 const rules: Record<string, Rule[]> = {
   taskName: [{ required: true, message: '请输入任务名称', trigger: 'blur' }],
@@ -94,6 +125,7 @@ const open = (task?: GanttTaskData) => {
   visible.value = true;
   formRef.value?.resetFields();
   reset(task ? { ...task, parentId: task.parentId ?? '' } : {});
+  void loadAccountOptions().catch(() => {});
 };
 
 const onClose = () => formRef.value?.resetFields();

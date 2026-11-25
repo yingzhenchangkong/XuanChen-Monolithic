@@ -49,6 +49,18 @@ public interface IFileChunkService {
     Map<String, Object> complete(String uploadId, String username);
 
     /**
+     * 保存识别参数到任务 meta（init 时调用；秒传无 uploadId 不走这里）
+     */
+    void saveRecognizeOptions(String uploadId, String mode, String kbId, String username);
+
+    /**
+     * 读取识别参数（complete 内部会清理 meta，调用方必须在 complete 前读）
+     *
+     * @return {mode, kbId}，无记录返回空 Map
+     */
+    Map<String, String> getRecognizeOptions(String uploadId, String username);
+
+    /**
      * 定时清理：超期（24h）未完成的任务（Redis 元数据 + 临时目录）
      */
     void clearExpired();

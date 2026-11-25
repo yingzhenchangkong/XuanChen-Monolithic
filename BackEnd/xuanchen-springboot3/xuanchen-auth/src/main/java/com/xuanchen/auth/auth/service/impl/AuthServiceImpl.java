@@ -103,7 +103,7 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
         //归一化 Map 键为 camelCase，防御不同 MyBatis 版本对 resultType=Map 的键映射差异
         java.util.Map<String, Object> userData = raw != null ? normalizeMapKeys(raw) : null;
         String token = JwtUtil.sign(userName);
-        long ttlSeconds = JwtUtil.EXPIRE_TIME * 2 / 1000;
+        long ttlSeconds = JwtUtil.EXPIRE_SECONDS;
         String clientIp = com.xuanchen.common.utils.IPUtil.getClientIpAddress(request);
         String deviceType = com.xuanchen.common.utils.DeviceTypeUtil.detectDeviceType(request);
         // 会话ID：与会话/终端绑定，贯穿该会话的多次访问令牌轮换（续期时由调用方回传复用），
@@ -120,16 +120,18 @@ public class AuthServiceImpl extends ServiceImpl<AuthMapper, Auth> implements IA
                 authServiceCommon.revokeRefreshTokensBySession(userName, replacedSessionId);
             }
             redisUtil.del(AuthConst.PREFIX_USER_TOKEN + oldToken);
+            // 清理历史双键会话残留（旧版元数据独立键），不再写入
             redisUtil.del(AuthConst.PREFIX_ONLINE_META + oldToken);
         }
-        redisUtil.set(AuthConst.PREFIX_USER_TOKEN + token, token, ttlSeconds);
+        // 会话元数据统一内嵌到 token 键的值（与 sb4 同结构，共用 Redis 时在线用户/强退互通）
         Map<String, Object> tokenMeta = new HashMap<>();
-        tokenMeta.put("userName", userName);
+        tokenMeta.put("username", userName);
         tokenMeta.put("token", token);
         tokenMeta.put("ip", clientIp);
         tokenMeta.put("deviceType", deviceType);
         tokenMeta.put("sessionId", currentSessionId);
-        redisUtil.set(AuthConst.PREFIX_ONLINE_META + token, JsonUtils.toJson(tokenMeta), ttlSeconds);
+        tokenMeta.put("loginTime", System.currentTimeMillis());
+        redisUtil.set(AuthConst.PREFIX_USER_TOKEN + token, JsonUtils.toJson(tokenMeta), ttlSeconds);
         redisUtil.set(ipIndexKey, token, ttlSeconds);
         redisUtil.del(AuthConst.PREFIX_LOGIN_FAIL_TIMES + userName);
         userInfo.setId(sysUser.getId());

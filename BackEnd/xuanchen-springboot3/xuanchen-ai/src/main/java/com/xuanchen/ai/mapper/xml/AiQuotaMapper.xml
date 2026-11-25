@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.ai.mapper.AiQuotaMapper">
+    <!-- 时间起点以来的汇总（活跃用户数 / 已用总数 / 记录数） -->
+    <select id="summarySince" resultType="java.util.Map">
+        SELECT COUNT(DISTINCT username) AS users,
+               COALESCE(SUM(used_count), 0) AS used,
+               COUNT(*) AS records
+        FROM ai_quota
+        WHERE quota_date &gt;= #{begin}
+    </select>
+
+    <!-- 今日汇总（today 由 Java 侧传入 yyyy-MM-dd，兼容全部方言） -->
+    <select id="todaySummary" resultType="java.util.Map">
+        SELECT COUNT(DISTINCT username) AS users,
+               COALESCE(SUM(used_count), 0) AS used,
+               COUNT(*) AS records
+        FROM ai_quota
+        WHERE quota_date = #{today}
+    </select>
+
+    <!-- 按天趋势 -->
+    <select id="trendSince" resultType="java.util.Map">
+        SELECT quota_date AS date,
+               COUNT(DISTINCT username) AS users,
+               COALESCE(SUM(used_count), 0) AS used
+        FROM ai_quota
+        WHERE quota_date &gt;= #{begin}
+        GROUP BY quota_date
+        ORDER BY date
+    </select>
+
+    <!-- 用户用量 TOP -->
+    <select id="userTopSince" resultType="java.util.Map">
+        SELECT username,
+               COALESCE(SUM(used_count), 0) AS used,
+               COUNT(*) AS days
+        FROM ai_quota
+        WHERE quota_date &gt;= #{begin}
+        GROUP BY username
+        ORDER BY used DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 原子扣减：单条条件 UPDATE，天然并发安全；不限量（dailyLimit<=0）恒成功。
+         quota_date 为 yyyy-MM-dd 字符串，字典序即时间序 -->
+    <update id="consumeAtomic">
+        UPDATE ai_quota
+        SET used_count = used_count + 1,
+            limit_count = #{dailyLimit},
+            rule_scope = #{ruleScope},
+            update_time = #{now}
+        WHERE username = #{username}
+          AND quota_date = #{quotaDate}
+          AND (#{dailyLimit} &lt;= 0 OR used_count &lt; #{dailyLimit})
+    </update>
+
+    <!-- 失败退额：CASE 保证不小于 0 -->
+    <update id="refundAtomic">
+        UPDATE ai_quota
+        SET used_count = CASE WHEN used_count &gt; 0 THEN used_count - 1 ELSE 0 END,
+            update_time = #{now}
+        WHERE username = #{username}
+          AND quota_date = #{quotaDate}
+    </update>
+
+    <!-- 限额覆盖配置读取（该键由 ai 模块自管） -->
+    <select id="selectConfigValue" resultType="java.lang.String">
+        SELECT config_value
+        FROM sys_config
+        WHERE config_key = #{configKey}
+          AND del_flag = 0
+          AND status = 1
+    </select>
+
+    <!-- 限额覆盖配置更新 -->
+    <update id="updateConfigValue">
+        UPDATE sys_config
+        SET config_value = #{configValue},
+            update_by = #{operator},
+            update_time = #{now}
+        WHERE config_key = #{configKey}
+          AND del_flag = 0
+    </update>
+
+    <!-- 限额覆盖配置补插（键不存在时） -->
+    <insert id="insertConfig">
+        INSERT INTO sys_config (id, config_name, config_description, config_key, config_value,
+                                config_type, order_no, status, del_flag, create_by, create_time)
+        VALUES (#{id}, #{configName}, #{configDescription}, #{configKey}, #{configValue},
+                #{configType}, #{orderNo}, 1, 0, #{operator}, #{now})
+    </insert>
+</mapper>

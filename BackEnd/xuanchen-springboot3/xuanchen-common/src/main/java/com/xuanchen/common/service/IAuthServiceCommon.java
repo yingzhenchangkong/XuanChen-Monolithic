@@ -43,7 +43,7 @@ public interface IAuthServiceCommon {
     Map<String, Object> getUserByUserName(String userName);
 
     /**
-     * 读取访问令牌所属会话的会话ID（会话元数据 PREFIX_ONLINE_META_ 中记录）
+     * 读取访问令牌所属会话的会话ID（内嵌在 PREFIX_USER_TOKEN_ 的会话元数据 JSON 中；兼容旧版 PREFIX_ONLINE_META_ 键）
      * <p>
      * 用于登出/强制退出时按会话精确断开对应的 WebSocket 长连接。
      *

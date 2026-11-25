@@ -36,10 +36,12 @@ public class JobLock {
     }
 
     private final StringRedisTemplate stringRedisTemplate;
+    private final JobAlert jobAlert;
     private final ThreadLocal<String> holder = new ThreadLocal<>();
 
-    public JobLock(StringRedisTemplate stringRedisTemplate) {
+    public JobLock(StringRedisTemplate stringRedisTemplate, JobAlert jobAlert) {
         this.stringRedisTemplate = stringRedisTemplate;
+        this.jobAlert = jobAlert;
     }
 
     /**
@@ -56,7 +58,13 @@ public class JobLock {
             }
             return false;
         } catch (Exception e) {
-            log.warn("[JOB] Redis 不可用，任务 {} 降级为仅 DB CAS 抢占（可能多实例重复执行，需关注）", jobCode);
+            log.warn("[JOB] Redis 不可用，任务 {} 降级为仅 DB CAS 抢占（可能多实例重复执行，需关注）", jobCode, e);
+            // 告警可能失败，绝不能破坏 fail-open 放行语义（JobAlert 内部已吞异常，此处再兜一层）
+            try {
+                jobAlert.redisLockDegraded(jobCode, e);
+            } catch (Exception ignored) {
+                // 告警失败不影响任务
+            }
             return true;
         }
     }

@@ -224,13 +224,13 @@ defineExpose({
 }
 
 .table-tip {
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub, rgba(0, 0, 0, 0.45));
   font-size: 12px;
 }
 
 .drag-handle {
   cursor: move;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub, rgba(0, 0, 0, 0.45));
   font-size: 16px;
 
   &:hover {
@@ -240,7 +240,7 @@ defineExpose({
 
 /* 行内图标操作按钮（页面配置/插入/删除），三个按钮统一样式 */
 .row-op {
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
 .row-op-active {
@@ -278,7 +278,7 @@ defineExpose({
 
   .ui-config-sub {
     margin-left: 8px;
-    color: rgba(0, 0, 0, 0.45);
+    color: var(--xc-text-sub, rgba(0, 0, 0, 0.45));
     font-weight: normal;
     font-size: 12px;
   }

@@ -7,8 +7,10 @@ import com.xuanchen.ai.chat.rag.AiChatService;
 import com.xuanchen.ai.chat.service.IAiMessageService;
 import com.xuanchen.ai.chat.service.IAiSessionService;
 import com.xuanchen.ai.config.AiProperties;
+import com.xuanchen.ai.service.ILogAiService;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,7 +18,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
@@ -37,15 +38,18 @@ public class AiChatController {
     private final IAiSessionService sessionService;
     private final IAiMessageService messageService;
     private final IAuthServiceCommon authServiceCommon;
+    private final ILogAiService auditService;
 
     public AiChatController(AiChatService aiChatService,
                             IAiSessionService sessionService,
                             IAiMessageService messageService,
-                            IAuthServiceCommon authServiceCommon) {
+                            IAuthServiceCommon authServiceCommon,
+                            ILogAiService auditService) {
         this.aiChatService = aiChatService;
         this.sessionService = sessionService;
         this.messageService = messageService;
         this.authServiceCommon = authServiceCommon;
+        this.auditService = auditService;
     }
 
     /** 问答请求体 */
@@ -60,6 +64,10 @@ public class AiChatController {
         private String model;
         /** 重新生成：待替换的助手消息 id（非空时复用其前置用户消息，删除该消息及其后所有消息） */
         private String regenerateAssistantId;
+        /** 本次是否联网搜索（需后端总开关 xuanchen.ai.web-search.enabled=true 才生效） */
+        private Boolean webSearch;
+        /** 提示词模板id（角色设定；空/无效回退默认模板或配置） */
+        private String promptId;
 
         public String getSessionId() {
             return sessionId;
@@ -79,6 +87,14 @@ public class AiChatController {
 
         public String getRegenerateAssistantId() {
             return regenerateAssistantId;
+        }
+
+        public Boolean getWebSearch() {
+            return webSearch;
+        }
+
+        public String getPromptId() {
+            return promptId;
         }
     }
 
@@ -117,7 +133,9 @@ public class AiChatController {
         }
         String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         return aiChatService.chatStream(userName, req.getSessionId(), question.trim(), req.getKbIds(),
-                req.getModel(), req.getRegenerateAssistantId());
+                req.getModel(), req.getRegenerateAssistantId(),
+                Boolean.TRUE.equals(req.getWebSearch()), isAdmin(), req.getPromptId(),
+                request.getRemoteAddr());
     }
 
     /**
@@ -142,6 +160,9 @@ public class AiChatController {
         messageService.update(new LambdaUpdateWrapper<AiMessage>()
                 .eq(AiMessage::getId, msg.getId())
                 .set(AiMessage::getFeedback, fb));
+        // 补审计：此前 feedback 只更新列不落 log_ai，导致审计 action 分布缺失 feedback
+        auditService.log(userName, "feedback", "ai-chat", msg.getId(),
+                fb == 1 ? "赞" : fb == -1 ? "踩" : "取消反馈", request.getRemoteAddr());
         return Result.success("ok");
     }
 
@@ -172,5 +193,13 @@ public class AiChatController {
         String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         sessionService.deleteWithMessages(sessionId, userName);
         return Result.success("删除成功");
+    }
+
+    // sb4 鉴权走 Spring Security：与 sb3 Shiro hasRole("admin") 同构，决定是否放行私有知识库
+    private static boolean isAdmin() {
+        org.springframework.security.core.Authentication authentication =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_admin".equals(a.getAuthority()));
     }
 }

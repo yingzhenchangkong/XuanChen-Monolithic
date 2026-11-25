@@ -117,3 +117,56 @@ function nodeToHtml(node: RichNode): string {
   if (VOID_TAGS.has(tag)) return `<${tag}${attrs} />`
   return `<${tag}${attrs}>${nodesToHtml(node.children)}</${tag}>`
 }
+
+/** 无节点/脚本等环境兜底：直接丢弃整棵子树 */
+const DROP_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'svg', 'math', 'form'])
+
+/**
+ * 兜底净化服务端派生的 html：白名单标签 + 白名单属性 + 危险协议过滤。
+ * 正常路径应优先传 nodes 走 nodesToHtml（服务端白名单同源）；
+ * 本函数仅用于兼容只有 html 的调用点，杜绝把未净化字符串直接交给 v-html。
+ */
+export function sanitizeHtml(html?: string | null): string {
+  if (!html) return ''
+  // 无 DOMParser（SSR/部分测试环境）时宁可不渲染，也不放行原始 HTML
+  if (typeof DOMParser === 'undefined') return ''
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const safeAttrs = new Set(ALLOWED_ATTRS)
+
+  const walk = (parent: Element): void => {
+    for (const child of Array.from(parent.children)) {
+      const tag = child.tagName.toLowerCase()
+      if (DROP_TAGS.has(tag)) {
+        child.remove()
+        continue
+      }
+      if (!ALLOWED_TAGS.has(tag)) {
+        // 未知标签：丢弃标签本身但保留其内部允许的节点，避免正文丢失
+        while (child.firstChild) parent.insertBefore(child.firstChild, child)
+        child.remove()
+        continue
+      }
+      for (const attr of Array.from(child.attributes)) {
+        const name = attr.name.toLowerCase()
+        if (!safeAttrs.has(name)) {
+          child.removeAttribute(attr.name)
+          continue
+        }
+        const value = attr.value.trim()
+        // 去掉空白/控制字符后校验伪协议，阻止 javascript:/vbscript:/data: 及大小写/制表符绕过
+        const compact = value.replace(/[\s\u0000-\u001f]/g, '')
+        if (/^(javascript|vbscript|data):/i.test(compact)) {
+          child.removeAttribute(attr.name)
+          continue
+        }
+        // style 是白名单属性，但只接受受控内联样式；含 url()/expression() 等一律剔除
+        if (name === 'style' && /(url\s*\(|expression\s*\(|@import|behavior\s*:)/i.test(value)) {
+          child.removeAttribute(attr.name)
+        }
+      }
+      walk(child)
+    }
+  }
+  walk(doc.body)
+  return doc.body.innerHTML
+}

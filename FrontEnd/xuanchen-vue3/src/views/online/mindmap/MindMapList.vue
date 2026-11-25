@@ -5,13 +5,13 @@
       <a-button type="primary" @click="openCreateModal">
         <template #icon>
           <PlusOutlined />
-        </template>新建思维导图
+        </template>新增
       </a-button>
     </template>
 
     <template #operation="{ record }">
       <a @click="handleEdit(record as OnlineDocRecord)">
-        <EditOutlined /> 编辑
+        <HighlightOutlined /> 设计
       </a>
       <a-divider type="vertical"></a-divider>
       <a-popconfirm title="删除后不可恢复，确定删除吗？" placement="left" @confirm="() => handleDelete(record.id)">
@@ -23,7 +23,7 @@
   </XCListPage>
 
   <!-- 新建弹窗：命名后先落库再进编辑器（a-modal 自带 footer，符合组件约定） -->
-  <a-modal v-model:open="createOpen" title="新建思维导图" :confirm-loading="creating" @ok="handleCreate">
+  <a-modal v-model:open="createOpen" title="新增" :confirm-loading="creating" @ok="handleCreate">
     <a-input v-model:value="newName" placeholder="请输入文档名称" :maxlength="100" @press-enter="handleCreate" />
   </a-modal>
 </template>

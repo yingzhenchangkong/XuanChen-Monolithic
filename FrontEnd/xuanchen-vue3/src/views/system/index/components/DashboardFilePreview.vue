@@ -126,7 +126,7 @@ onMounted(load);
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--xc-bg-container);
 }
 
 .preview-spin,
@@ -160,6 +160,7 @@ onMounted(load);
 
 .preview-text {
   margin: 0;
+  color: var(--xc-text-main);
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 13px;

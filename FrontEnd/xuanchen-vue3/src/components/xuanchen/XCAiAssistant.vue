@@ -16,6 +16,11 @@
           <RobotOutlined /> AI 助手
           <span v-if="health" class="xc-ai-health" :class="health.allUp ? 'up' : 'down'"
             :title="health.allUp ? 'AI 服务正常' : 'AI 服务部分不可用：' + healthSummary"></span>
+          <a-tag v-if="quotaMine" class="xc-ai-quota-tag"
+            :color="quotaMine.remaining === -1 ? '#8c8c8c' : quotaMine.remaining <= 3 ? 'red' : 'blue'"
+            :title="`额度来源：${quotaScopeLabel(quotaMine.scope)}；今日已用 ${quotaMine.used} 次`">
+            {{ quotaMine.remaining === -1 ? '今日不限量' : `今日剩余 ${quotaMine.remaining} 次` }}
+          </a-tag>
         </span>
         <a-space :size="4">
           <a-button type="link" size="small" @click="newSession">
@@ -66,7 +71,11 @@
                 <BookOutlined /> 参考来源
               </div>
               <a-tag v-for="(ref, i) in msg.refs" :key="i" class="xc-ai-ref-tag" :title="ref.content">
-                [{{ i + 1 }}] {{ ref.fileName || '未知文档' }}
+                <a v-if="ref.source === 'web' && ref.url" :href="ref.url" target="_blank" rel="noopener noreferrer"
+                  class="xc-ai-ref-link" @click.stop>
+                  [{{ i + 1 }}] 网络·{{ ref.fileName || ref.engine || '网页' }}
+                </a>
+                <span v-else>[{{ i + 1 }}] {{ ref.fileName || '未知文档' }}</span>
               </a-tag>
             </div>
             <div v-if="msg.error && !msg.streaming" class="xc-ai-error">
@@ -93,9 +102,19 @@
         <a-select v-model:value="selectedModel" class="xc-ai-model-select" size="small"
           placeholder="默认模型" :options="modelOptions" :disabled="streaming"
           :allow-clear="!!selectedModel" title="选择对话模型" />
+        <a-select v-model:value="selectedPromptId" class="xc-ai-prompt-select" size="small"
+          placeholder="默认角色" :options="promptOptions" :disabled="streaming"
+          :allow-clear="!!selectedPromptId" title="选择提示词模板（角色设定）；留空用默认模板" />
         <a-select v-model:value="selectedKbIds" class="xc-ai-kb-select" size="small" mode="multiple"
           placeholder="知识库：全库检索" :options="kbOptions" :disabled="streaming"
           :max-tag-count="1" title="选择检索的知识库范围，不选 = 全库" />
+        <a-tooltip :title="webSearchTip">
+          <span class="xc-ai-web-toggle" :class="{ 'xc-ai-web-on': selectedWebSearch }">
+            <GlobalOutlined />
+            <a-switch v-model:checked="selectedWebSearch" size="small" :disabled="streaming || !webSearchAvailable" />
+            <span>联网</span>
+          </span>
+        </a-tooltip>
       </div>
       <div class="xc-ai-input-row">
         <a-textarea v-model:value="input" placeholder="输入问题，Enter 发送，Shift+Enter 换行"
@@ -124,6 +143,8 @@ import {
   type AiModelInfo,
   type AiKbOptionItem,
 } from '@/views/ai/assistant/assistant.api';
+import { listPromptOptionsApi } from '@/views/ai/prompt/prompt.api';
+import { getAiQuotaMineApi, type AiQuotaMine } from '@/views/monitor/aiquota/aiquota.api';
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
@@ -140,6 +161,8 @@ const {
   streamingContent,
   selectedModel,
   selectedKbIds,
+  selectedWebSearch,
+  selectedPromptId,
   loadSessions,
   openSession,
   newSession,
@@ -150,9 +173,27 @@ const {
   stop,
 } = useAiChat();
 
-/** 模型 / 知识库下拉选项 */
+/** 模型 / 知识库 / 角色下拉选项 */
 const modelOptions = ref<{ label: string; value: string }[]>([]);
 const kbOptions = ref<{ label: string; value: string }[]>([]);
+const promptOptions = ref<{ label: string; value: string }[]>([]);
+
+/** 当前用户配额（今日剩余） */
+const quotaMine = ref<AiQuotaMine | null>(null);
+const quotaScopeLabel = (scope?: string) => {
+  const map: Record<string, string> = {
+    USER: '用户专属规则', ROLE: '角色规则', DEPT: '部门规则',
+    GLOBAL: '全局规则', ADMIN: '管理员豁免', YML: 'yml 默认',
+  };
+  return map[scope || ''] || scope || '未知';
+};
+function loadQuotaMine() {
+  getAiQuotaMineApi().then((res) => {
+    if (res.code === 200) quotaMine.value = res.data || null;
+  }).catch(() => {
+    // 配额读取失败不阻塞对话
+  });
+}
 
 /** 拉取可选模型与启用中的知识库（打开抽屉时） */
 async function loadSelectors() {
@@ -165,6 +206,19 @@ async function loadSelectors() {
   listKbOptionsApi().then((res) => {
     const list: AiKbOptionItem[] = res.code === 200 ? res.data?.records || [] : [];
     kbOptions.value = list.map((k) => ({ label: k.kbName, value: k.id }));
+  }).catch(() => {
+    /* 拉取失败不阻塞对话 */
+  });
+  listPromptOptionsApi().then((res) => {
+    const list = res.code === 200 ? res.data || [] : [];
+    promptOptions.value = list.map((t) => ({
+      label: t.templateName + (t.isDefault === 1 ? '（默认）' : ''),
+      value: t.id,
+    }));
+    // 若本地记忆的模板已被停用/删除，清空选择回退默认，避免发送无效 id
+    if (selectedPromptId.value && !promptOptions.value.some((o) => o.value === selectedPromptId.value)) {
+      selectedPromptId.value = '';
+    }
   }).catch(() => {
     /* 拉取失败不阻塞对话 */
   });
@@ -183,6 +237,16 @@ const healthSummary = computed(() => {
   if (health.value.ollamaEmbed !== 'up') parts.push('向量模型');
   if (health.value.vector !== 'up') parts.push('向量库');
   return parts.join('、') + '不可达';
+});
+
+/** 联网搜索是否可用（后端总开关开启且未被熔断） */
+const webSearchAvailable = computed(() => !!health.value?.webSearch?.enabled && !!health.value.webSearch.available);
+/** 联网开关提示文案 */
+const webSearchTip = computed(() => {
+  const ws = health.value?.webSearch;
+  if (!ws?.enabled) return '联网搜索未启用（需管理员开启后端开关）';
+  if (!ws.available) return '联网搜索暂不可用（引擎熔断冷却中）';
+  return '联网搜索已就绪；开启后每次提问会联网检索并轮换引擎';
 });
 
 /** 悬浮球位置（右下角默认） */
@@ -227,10 +291,11 @@ function onDrawerOpen(open: boolean) {
   if (open) {
     loadSessions();
     loadSelectors();
+    loadQuotaMine();
     healthApi().then((res) => {
       if (res.code === 200) health.value = res.data || undefined;
     }).catch(() => {
-      health.value = { ollamaChat: 'down', ollamaEmbed: 'down', vector: 'down', rerank: { enabled: false, model: '' }, allUp: false, time: '' };
+      health.value = { ollamaChat: 'down', ollamaEmbed: 'down', vector: 'down', allUp: false, time: '' };
     });
     scrollBottom();
   }
@@ -252,6 +317,8 @@ function onSend() {
   if (!q || streaming.value) return;
   input.value = '';
   send(q);
+  // 扣额后刷新「今日剩余」（异步，不动流式交互）
+  loadQuotaMine();
   scrollBottom();
 }
 
@@ -294,14 +361,14 @@ async function scrollBottom() {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #4f7cff, #6a5cff);
+  background: var(--xc-primary, #4f7cff);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 24px;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(79, 124, 255, 0.45);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
   transition: transform 0.2s;
   user-select: none;
   touch-action: none;
@@ -315,7 +382,7 @@ async function scrollBottom() {
   position: absolute;
   bottom: -18px;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--xc-text-sub, #6b7280);
   white-space: nowrap;
 }
 
@@ -351,6 +418,12 @@ async function scrollBottom() {
   box-shadow: 0 0 4px rgba(255, 77, 79, 0.6);
 }
 
+.xc-ai-quota-tag {
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: 400;
+}
+
 .xc-ai-session-item {
   display: flex;
   align-items: center;
@@ -366,7 +439,7 @@ async function scrollBottom() {
 }
 
 .xc-ai-session-del {
-  color: #999;
+  color: var(--xc-text-muted, #999);
 }
 
 .xc-ai-session-del:hover {
@@ -378,17 +451,19 @@ async function scrollBottom() {
   overflow-y: auto;
   padding: 16px;
   background: var(--ant-color-bg-layout, #f5f7fa);
+  /* 裸文本（助手消息正文/Markdown）默认继承 body 黑字，暗色主题下不可读，显式取主题色 */
+  color: var(--xc-text-main, rgba(0, 0, 0, 0.88));
 }
 
 .xc-ai-empty {
   text-align: center;
-  color: #8c8c8c;
+  color: var(--xc-text-sub, #8c8c8c);
   padding-top: 80px;
 }
 
 .xc-ai-empty-icon {
   font-size: 42px;
-  color: #4f7cff;
+  color: var(--xc-primary, #4f7cff);
   margin-bottom: 12px;
 }
 
@@ -415,7 +490,7 @@ async function scrollBottom() {
 }
 
 .xc-ai-bubble.user {
-  background: #4f7cff;
+  background: var(--xc-primary, #4f7cff);
   color: #fff;
 }
 
@@ -425,7 +500,7 @@ async function scrollBottom() {
 }
 
 .xc-ai-thinking {
-  color: #4f7cff;
+  color: var(--xc-primary, #4f7cff);
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -435,7 +510,7 @@ async function scrollBottom() {
 
 .xc-ai-cursor {
   display: inline;
-  color: #4f7cff;
+  color: var(--xc-primary, #4f7cff);
   animation: xc-ai-blink 1s step-start infinite;
 }
 
@@ -453,7 +528,7 @@ async function scrollBottom() {
 
 .xc-ai-refs-title {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--xc-text-sub, #8c8c8c);
   margin-bottom: 6px;
 }
 
@@ -462,6 +537,15 @@ async function scrollBottom() {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.xc-ai-ref-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.xc-ai-ref-link:hover {
+  text-decoration: underline;
 }
 
 .xc-ai-error {
@@ -475,6 +559,16 @@ async function scrollBottom() {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* 暗色主题下错误提示块：antd 语义色不随主题桥接，这里按 data-xc-theme 单独适配 */
+html[data-xc-theme='inkDark'] .xc-ai-error,
+html[data-xc-theme='tech'] .xc-ai-error,
+html[data-xc-theme='warmDark'] .xc-ai-error,
+html[data-xc-theme='route-dark'] .xc-ai-error {
+  background: rgba(255, 77, 79, 0.12);
+  border-color: rgba(255, 77, 79, 0.35);
+  color: #ff7875;
 }
 
 .xc-ai-actions {
@@ -491,7 +585,7 @@ async function scrollBottom() {
 
 .xc-ai-act {
   cursor: pointer;
-  color: #8c8c8c;
+  color: var(--xc-text-sub, #8c8c8c);
   font-size: 14px;
   padding: 2px 6px;
   border-radius: 4px;
@@ -499,12 +593,12 @@ async function scrollBottom() {
 }
 
 .xc-ai-act:hover {
-  color: #4f7cff;
-  background: #f0f3ff;
+  color: var(--xc-primary, #4f7cff);
+  background: var(--xc-primary-bg, #f0f3ff);
 }
 
 .xc-ai-act.active {
-  color: #4f7cff;
+  color: var(--xc-primary, #4f7cff);
 }
 
 .xc-ai-input {
@@ -524,13 +618,33 @@ async function scrollBottom() {
 }
 
 .xc-ai-model-select {
-  width: 150px;
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.xc-ai-prompt-select {
+  width: 110px;
   flex-shrink: 0;
 }
 
 .xc-ai-kb-select {
   flex: 1;
   min-width: 0;
+}
+
+.xc-ai-web-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--xc-text-secondary, #8c8c8c);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.xc-ai-web-toggle.xc-ai-web-on {
+  color: var(--xc-primary, #1677ff);
 }
 
 .xc-ai-input-row {
@@ -575,7 +689,7 @@ async function scrollBottom() {
 
 .xc-ai-md :deep(th),
 .xc-ai-md :deep(td) {
-  border: 1px solid #e0e2e8;
+  border: 1px solid var(--xc-border, #e0e2e8);
   padding: 4px 10px;
   font-size: 13px;
 }

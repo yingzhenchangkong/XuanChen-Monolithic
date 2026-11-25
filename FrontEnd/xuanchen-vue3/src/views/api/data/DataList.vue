@@ -27,49 +27,20 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { ref } from 'vue';
 import { message } from 'ant-design-vue';
 import { DeleteOutlined, EyeOutlined } from '@ant-design/icons-vue';
 
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import { deleteDataApi, getDataListUrl } from '../designer.api';
 import type { ApiDataRecord } from '../designer.api';
+import { columns, queryFormItems, queryParams } from './data.data';
 
 const listRef = ref();
 
 const url = {
   list: getDataListUrl,
 };
-
-const queryParams = reactive<Record<string, unknown>>({
-  apiCode: '',
-  pageNo: 1,
-  pageSize: 10,
-});
-
-const queryFormItems = reactive([
-  {
-    name: 'apiCode',
-    label: '接口编码',
-    type: 'input' as const,
-    placeholder: '按来源接口编码筛选',
-  },
-]);
-
-const columns = [
-  {
-    title: '#',
-    dataIndex: '',
-    key: 'rowIndex',
-    align: 'center',
-    width: 60,
-    customRender: ({ index }: { index: number }) => index + 1,
-  },
-  { title: '接口编码', dataIndex: 'apiCode', align: 'left', width: 180, ellipsis: true },
-  { title: '数据', key: 'data', align: 'left', ellipsis: true },
-  { title: '采集时间', dataIndex: 'createTime', align: 'center', width: 170 },
-  { title: '操作', dataIndex: 'operation', align: 'center', width: 130, fixed: 'right' as const },
-];
 
 // ---------- 详情 ----------
 const detailOpen = ref(false);

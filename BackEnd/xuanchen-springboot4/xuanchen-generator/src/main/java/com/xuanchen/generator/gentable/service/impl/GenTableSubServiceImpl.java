@@ -96,9 +96,9 @@ public class GenTableSubServiceImpl extends ServiceImpl<GenTableSubMapper, GenTa
             sub.setTableId(tableId);
             sub.setOrderNo(order++);
             if (sub.getStatus() == null) {
-                sub.setStatus(true);
+                sub.setStatus(1);
             }
-            sub.setDelFlag(false);
+            sub.setDelFlag(0);
             save(sub);
 
             List<GenTableColumn> columns = sub.getColumns();

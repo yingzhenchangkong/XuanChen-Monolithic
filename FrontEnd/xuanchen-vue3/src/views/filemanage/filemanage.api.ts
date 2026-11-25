@@ -99,6 +99,9 @@ enum FileManageApiUrl {
   // ---------- 预览 / 下载 ----------
   VIEW_URL = '/fileinfo/url',
   VIEW_TEXT = '/fileinfo/text',
+  OCR_TEXT = '/fileinfo/ocrText',
+  OCR_RETRY = '/fileinfo/ocrText/retry',
+  MEDIA_TRANSCRIPT = '/fileinfo/mediaTranscript',
 
   // ---------- 上传 ----------
   UPLOAD = '/fileinfo/upload',
@@ -271,11 +274,54 @@ export const uploadChunkApi = (form: FormData): Promise<Result<null>> =>
   uploadAction<null>(FileManageApiUrl.UPLOAD_CHUNK_PART, form);
 
 /** 完成合并 */
-export const chunkCompleteApi = (uploadId: string): Promise<Result<{ instant: boolean; file: FileInfoSummary }>> => {
+export const chunkCompleteApi = (uploadId: string, kbId?: string): Promise<Result<{ instant: boolean; file: FileInfoSummary }>> => {
   const form = new FormData();
   form.append('uploadId', uploadId);
+  if (kbId) {
+    form.append('kbId', kbId);
+  }
   return postFormAction<{ instant: boolean; file: FileInfoSummary }>(FileManageApiUrl.UPLOAD_CHUNK_COMPLETE, form);
 };
+
+/** OCR 识别文本/状态（processing/done/failed） */
+export interface OcrTextRecord {
+  id: string;
+  fileName: string;
+  username: string;
+  status: 'processing' | 'done' | 'failed';
+  ocrText: string | null;
+  errorMsg: string | null;
+  createTime: string;
+  updateTime: string;
+}
+export const getOcrTextApi = (fileId: string): Promise<Result<OcrTextRecord | null>> =>
+  getAction<OcrTextRecord | null>(FileManageApiUrl.OCR_TEXT, { fileId });
+
+/** 识别/重新识别：force=true 覆盖已完成结果重跑；kbId 可选（同时入知识库） */
+export const retryOcrApi = (fileId: string, kbId?: string, force = false): Promise<Result<null>> => {
+  const form = new FormData();
+  form.append('fileId', fileId);
+  if (kbId) {
+    form.append('kbId', kbId);
+  }
+  if (force) {
+    form.append('force', 'true');
+  }
+  return postFormAction<null>(FileManageApiUrl.OCR_RETRY, form);
+};
+
+/** 音视频逐句转写时间轴（点句子跳转播放用） */
+export interface MediaTranscriptRecord {
+  id: string;
+  fileId: string;
+  seq: number;
+  startMs: number;
+  endMs: number;
+  content: string;
+  createTime: string;
+}
+export const getMediaTranscriptApi = (fileId: string): Promise<Result<MediaTranscriptRecord[] | null>> =>
+  getAction<MediaTranscriptRecord[] | null>(FileManageApiUrl.MEDIA_TRANSCRIPT, { fileId });
 
 /** ONLYOFFICE 编辑器配置（mode：edit=协同编辑，view=只读原格式预览；config 为后端整签，前端原样喂 DocsAPI.DocEditor） */
 export const getOfficeConfigApi = (

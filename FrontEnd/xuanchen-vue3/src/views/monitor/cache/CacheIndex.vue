@@ -97,13 +97,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 
-import { useSettingsStore } from '@/stores';
 import { getCache } from './cache.api';
 import type { CacheInfo } from './cache.types';
 import { columns, keyColumns } from './cache.data';
-import { buildCacheTrendOption, buildGaugeOption, echarts, type CacheTrendPoint } from './cache.charts';
+import { buildCacheTrendOption, buildGaugeOption, type CacheTrendPoint } from './cache.charts';
+import { useMonitorCharts, monitorTimeLabel } from '@/hooks/useMonitorCharts';
 
 /** Redis 信息表格行 */
 interface CacheInfoRow {
@@ -143,74 +143,9 @@ const usageColor = (v: number): string => {
 
 // ---------- 状态 ----------
 const cache = ref<CacheInfo>({});
-const viewMode = ref<'chart' | 'table'>('chart');
-const paused = ref(false);
-const intervalSec = ref(5);
-const intervalOptions = [
-  { label: '5 秒', value: 5 },
-  { label: '10 秒', value: 10 },
-  { label: '30 秒', value: 30 },
-];
-
-/** 趋势缓冲：5s 间隔 × 60 点 = 最近 5 分钟（纯数据，无需响应式） */
-const MAX_POINTS = 60;
-let history: CacheTrendPoint[] = [];
 
 // ---------- 表格视图数据 ----------
 const dataSource = ref<CacheInfoRow[]>([]);
-
-// ---------- 图表实例 ----------
-const trendRef = ref<HTMLDivElement | null>(null);
-const gaugeEls = new Map<string, HTMLElement>();
-let trendChart: any = null;
-const gaugeCharts = new Map<string, any>();
-let observer: ResizeObserver | null = null;
-
-const setGaugeRef = (key: string, el: unknown) => {
-  const dom = el as HTMLElement | null;
-  if (dom) gaugeEls.set(key, dom);
-  else gaugeEls.delete(key);
-};
-
-const initCharts = () => {
-  gaugeEls.forEach((el, key) => {
-    if (!gaugeCharts.has(key)) {
-      gaugeCharts.set(key, echarts.init(el));
-    }
-  });
-  if (trendRef.value && !trendChart) {
-    trendChart = echarts.init(trendRef.value);
-  }
-  if (!observer) {
-    observer = new ResizeObserver(() => {
-      gaugeCharts.forEach((c) => c?.resize());
-      trendChart?.resize();
-    });
-    gaugeEls.forEach((el) => observer?.observe(el));
-    if (trendRef.value) observer.observe(trendRef.value);
-  }
-};
-
-const disposeCharts = () => {
-  observer?.disconnect();
-  observer = null;
-  gaugeCharts.forEach((c) => c?.dispose());
-  gaugeCharts.clear();
-  trendChart?.dispose();
-  trendChart = null;
-};
-
-const updateCharts = () => {
-  gaugeCards.forEach((card) => {
-    const chart = gaugeCharts.get(card.key);
-    chart?.setOption(buildGaugeOption(card.value(), card.color()), true);
-  });
-  trendChart?.setOption(buildCacheTrendOption(history), true);
-};
-
-// 图表配色随主题切换：墨夜等暗色主题下文字/网格换亮色系（见 cache.charts.ts chartPalette）
-const settingsStore = useSettingsStore();
-watch(() => settingsStore.themeKey, () => updateCharts());
 
 // ---------- 仪表盘卡片配置 ----------
 const maxMemoryNum = computed(() => num(cache.value.maxMemory));
@@ -288,19 +223,25 @@ const gaugeCards: GaugeCard[] = [
   },
 ];
 
-// ---------- 数据获取与轮询 ----------
-const pad = (n: number) => String(n).padStart(2, '0');
+/** 图表生命周期与轮询统一由 hook 管理；fetchData 用闭包延迟引用，避免声明顺序问题 */
+const {
+  viewMode, paused, intervalSec, intervalOptions, trendRef, setGaugeRef, togglePause, updateCharts, pushTrendPoint,
+} = useMonitorCharts<CacheTrendPoint>({
+  gaugeCards: () => gaugeCards,
+  buildGaugeOption: (value, color) => buildGaugeOption(value, color ?? '#d9d9d9'),
+  buildTrendOption: buildCacheTrendOption,
+  fetchData: () => fetchData(),
+});
 
+// ---------- 数据获取与轮询 ----------
 const pushTrend = (d: CacheInfo) => {
-  const now = new Date();
-  history.push({
-    time: `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+  pushTrendPoint({
+    time: monitorTimeLabel(),
     ops: num(d.instantaneousOpsPerSec),
     clients: num(d.connectedClients),
     keys: num(d.dbSize),
     memMB: round2(num(d.usedMemory) / (1024 * 1024)),
   });
-  if (history.length > MAX_POINTS) history.shift();
 };
 
 const fetchData = async () => {
@@ -315,54 +256,12 @@ const fetchData = async () => {
       { description: '数据库大小', key: 'db_size', value: cache.value.dbSize },
     ];
     pushTrend(cache.value);
+    // 增量更新：趋势图不闪烁；主题切换时 hook 内部强制重建
     updateCharts();
   } catch {
     // 拉取失败保留上一次数据，不打断轮询
   }
 };
-
-// 轮询间隔不低于 5s：Redis INFO 采集与键扫描有一定开销，避免高频请求
-let timer: number | undefined;
-const startTimer = () => {
-  stopTimer();
-  timer = window.setInterval(fetchData, intervalSec.value * 1000);
-};
-const stopTimer = () => {
-  if (timer) {
-    clearInterval(timer);
-    timer = undefined;
-  }
-};
-
-const togglePause = () => {
-  paused.value = !paused.value;
-  if (paused.value) {
-    stopTimer();
-  } else {
-    fetchData();
-    startTimer();
-  }
-};
-
-watch(intervalSec, () => {
-  if (!paused.value) startTimer();
-});
-
-onMounted(() => {
-  nextTick(() => {
-    initCharts();
-    // 图表先画空坐标，轮询首帧返回后填充
-    trendChart?.setOption(buildCacheTrendOption(history), true);
-    gaugeCards.forEach((card) => gaugeCharts.get(card.key)?.setOption(buildGaugeOption(0, '#d9d9d9'), true));
-  });
-  fetchData();
-  startTimer();
-});
-
-onBeforeUnmount(() => {
-  stopTimer();
-  disposeCharts();
-});
 </script>
 
 <style scoped>

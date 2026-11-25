@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import jakarta.servlet.DispatcherType;
 import org.springframework.http.HttpMethod;
 
 import java.util.Arrays;
@@ -65,6 +66,11 @@ public class SecurityConfig {
                 .logout((logout -> logout.disable()))
                 // 配置权限规则
                 .authorizeHttpRequests(authorize -> authorize
+                        //ASYNC/ERROR 分发不再重复鉴权：SSE 流式接口（POST /ai/chat）在初始 REQUEST
+                        //分发时已完成认证并开始推流，流结束时 Tomcat 以 ASYNC 类型二次分发，此时
+                        //SecurityContext 已随初始请求清理，若再鉴权会 Access Denied，且响应已提交
+                        //无法转发错误页，导致级联报错刷屏（SecurityContext 丢失≠未认证请求，无安全洞）
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         //公开接口
                         .requestMatchers("/login").permitAll()
                         //自助注册（接口内部做滑块验证+IP限流+邮箱/用户名查重）

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  休眠配置（⚠ 当前不生效）：现行日志后端是 logback（见同目录 logback-spring.xml），
+  只有按 xuanchen-boot/pom.xml 中「Log4j2 切换」注释块更换依赖后，Spring Boot 才会
+  检测到 Log4j2 并自动加载本文件。五项能力与 logback 版一一对应：
+
+  1. 按天滚动        RollingFile + TimeBasedTriggeringPolicy，app.%d{yyyy-MM-dd}.log.gz
+  2. 日志保留天数    Delete 策略按份数控制：app 30 份、error 60 份
+                     （log4j2 无 totalSizeCap，如需按总量控制改用 IfAccumulatedFileSize）
+  3. INFO/ERROR 分流 error.log 用 LevelRangeFilter 只收 ERROR 及以上，
+                     app.log 走 Async 异步写不拖业务，error 同步写保证必达
+  4. 控制台彩色输出  %highlight / %cyan（log4j2 PatternLayout 内置转换器）
+  5. MDC 链路追踪    %X{traceId}，TraceIdFilter 写入的 MDC 经 slf4j 桥接
+                     自动落到 log4j2 ThreadContext，代码零改动
+
+  日志目录：${sys:xc.log.home} 由 XuanChenApplication.main 启动首行写入，
+  与 logback 的 LogPathDefiner 同一规则（程序所在盘符根/xclogs，LOG_PATH 可覆盖）；
+  属性缺失时退回 user.dir/xclogs 兜底。
+
+  高并发采集进阶：加入 com.lmax:disruptor 依赖并加 JVM 参数
+  -Dlog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector
+  即启用全异步 AsyncLogger（Disruptor 环形队列），吞吐远高于下面的 Async Appender。
+-->
+<Configuration status="WARN">
+
+  <Properties>
+    <Property name="LOG_HOME">${sys:xc.log.home:-${sys:user.dir}/xclogs}</Property>
+    <Property name="CONSOLE_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight{%-5level} [%t] [%X{traceId}] %cyan{%logger{40}} - %msg%n</Property>
+    <Property name="FILE_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%t] [%X{traceId}] %logger{60} - %msg%n</Property>
+  </Properties>
+
+  <Appenders>
+
+    <!-- ===== 控制台（彩色） ===== -->
+    <Console name="CONSOLE" target="SYSTEM_OUT">
+      <PatternLayout pattern="${CONSOLE_PATTERN}" charset="UTF-8"/>
+    </Console>
+
+    <!-- ===== 全量日志文件（每天一份压缩留存，保留 30 份） ===== -->
+    <RollingFile name="APP_FILE" fileName="${LOG_HOME}/app.log"
+                 filePattern="${LOG_HOME}/app.%d{yyyy-MM-dd}.log.gz">
+      <Policies>
+        <TimeBasedTriggeringPolicy/>
+      </Policies>
+      <DefaultRolloverStrategy max="31">
+        <Delete basePath="${LOG_HOME}" maxDepth="1">
+          <IfFileName glob="app.*.log.gz"/>
+          <IfAccumulatedFileCount exceeds="30"/>
+        </Delete>
+      </DefaultRolloverStrategy>
+      <PatternLayout pattern="${FILE_PATTERN}" charset="UTF-8"/>
+    </RollingFile>
+
+    <!-- 异步包装：队列满丢弃 TRACE/DEBUG/INFO，WARN/ERROR 永不丢 -->
+    <Async name="ASYNC_APP_FILE">
+      <AppenderRef ref="APP_FILE"/>
+    </Async>
+
+    <!-- ===== 错误日志文件（只收 ERROR 及以上，保留 60 份） ===== -->
+    <RollingFile name="ERROR_FILE" fileName="${LOG_HOME}/error.log"
+                 filePattern="${LOG_HOME}/error.%d{yyyy-MM-dd}.log.gz">
+      <LevelRangeFilter minLevel="ERROR" maxLevel="FATAL" onMatch="ACCEPT" onMismatch="DENY"/>
+      <Policies>
+        <TimeBasedTriggeringPolicy/>
+      </Policies>
+      <DefaultRolloverStrategy max="61">
+        <Delete basePath="${LOG_HOME}" maxDepth="1">
+          <IfFileName glob="error.*.log.gz"/>
+          <IfAccumulatedFileCount exceeds="60"/>
+        </Delete>
+      </DefaultRolloverStrategy>
+      <PatternLayout pattern="${FILE_PATTERN}" charset="UTF-8"/>
+    </RollingFile>
+
+  </Appenders>
+
+  <Loggers>
+    <!-- ===== 第三方噪音治理：只留 WARN 及以上 ===== -->
+    <Logger name="io.lettuce" level="WARN"/>
+    <Logger name="io.netty" level="WARN"/>
+    <Logger name="com.zaxxer.hikari" level="WARN"/>
+    <Logger name="org.springframework" level="WARN"/>
+    <!-- Spring 自身 WARN 可能吞掉启动关键信息（如 profile 激活），INFO 单独放开核心类 -->
+    <Logger name="org.springframework.boot.web.embedded" level="INFO"/>
+
+    <!-- 应用自身：INFO（SQL 走 mapper logger 的 DEBUG，INFO 下不出现） -->
+    <Logger name="com.xuanchen" level="INFO"/>
+
+    <Root level="INFO">
+      <AppenderRef ref="CONSOLE"/>
+      <AppenderRef ref="ASYNC_APP_FILE"/>
+      <AppenderRef ref="ERROR_FILE"/>
+    </Root>
+  </Loggers>
+
+</Configuration>

@@ -9,7 +9,7 @@
       <a-popconfirm title="确定清空当前表配置的全部生成记录吗？" @confirm="handleClear">
         <a-button danger :disabled="!logs.length">清空记录</a-button>
       </a-popconfirm>
-      <span v-if="tableName" style="margin-left: 8px;color: #8c8c8c">表：{{ tableName }}</span>
+      <span v-if="tableName" style="margin-left: 8px; color: var(--xc-text-sub, rgba(0, 0, 0, 0.45))">表：{{ tableName }}</span>
     </div>
     <a-table :data-source="logs" :columns="columns" :pagination="pagination" :loading="loading" row-key="id"
       size="small" bordered @change="handleTableChange">
@@ -22,7 +22,7 @@
         </template>
         <template v-else-if="column.dataIndex === 'fileList'">
           <a v-if="record.fileList" @click="showFiles(record)">{{ record.fileCount || 0 }} 个文件</a>
-          <span v-else style="color: #bfbfbf">-</span>
+          <span v-else style="color: var(--xc-text-muted, rgba(0, 0, 0, 0.35))">-</span>
         </template>
         <template v-else-if="column.dataIndex === 'message'">
           <span :title="record.message" class="log-message">{{ record.message }}</span>
@@ -30,11 +30,19 @@
       </template>
     </a-table>
   </a-modal>
+
+  <!-- 文件清单：组件式弹窗（静态 Modal.info 不走根主题上下文，暗色主题下仍是白底） -->
+  <a-modal :open="!!fileDetail" :title="`本次生成的文件（${fileDetail?.fileCount || 0} 个）`" width="680"
+    :footer="null" @cancel="fileDetail = null">
+    <div style="max-height: 340px; overflow: auto; font-size: 12px; line-height: 20px">
+      <div v-for="(line, idx) in fileLines" :key="idx">{{ line }}</div>
+    </div>
+  </a-modal>
 </template>
 
 <script setup lang="ts">
-import { h, reactive, ref } from 'vue';
-import { Modal, message } from 'ant-design-vue';
+import { computed, reactive, ref } from 'vue';
+import { message } from 'ant-design-vue';
 import { clearGenerateLogs, getGenerateLogs } from '../gentable.api';
 import type { GenGenerateLog } from '../gentable.types';
 
@@ -43,6 +51,9 @@ const loading = ref(false);
 const logs = ref<GenGenerateLog[]>([]);
 const tableId = ref('');
 const tableName = ref('');
+/** 当前查看的文件清单记录；非 null 即打开详情弹窗 */
+const fileDetail = ref<GenGenerateLog | null>(null);
+const fileLines = computed(() => (fileDetail.value?.fileList || '').split('\n'));
 
 const pagination = reactive({
   current: 1,
@@ -99,12 +110,7 @@ const handleClear = async () => {
 };
 
 const showFiles = (record: GenGenerateLog) => {
-  Modal.info({
-    title: `本次生成的文件（${record.fileCount || 0} 个）`,
-    width: 680,
-    content: h('div', { style: 'max-height:340px;overflow:auto;font-size:12px;line-height:20px' },
-      (record.fileList || '').split('\n').map((line) => h('div', line))),
-  });
+  fileDetail.value = record;
 };
 
 /** 打开记录弹窗 */

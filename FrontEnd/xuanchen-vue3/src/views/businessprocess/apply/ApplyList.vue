@@ -226,12 +226,12 @@ onMounted(async () => {
 }
 
 .bpm-apply-def:hover {
-  background: #f5f5f5;
+  background: var(--ant-color-fill-quaternary, #f5f5f5);
 }
 
 .bpm-apply-def.active {
-  background: #e6f7ff;
-  border-color: #91caff;
+  background: var(--xc-primary-bg);
+  border-color: var(--xc-primary);
 }
 
 .bpm-apply-def-name {

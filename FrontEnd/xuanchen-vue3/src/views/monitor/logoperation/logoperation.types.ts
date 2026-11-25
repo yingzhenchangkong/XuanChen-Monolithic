@@ -1,10 +1,13 @@
 /** 操作日志列表行 */
 export interface LogOperationRecord {
   id: string;
-  title?: string;
-  businessType?: string;
-  username?: string;
-  operIp?: string;
+  userName_dictText?: string;
+  module?: string;
+  operationTime?: string;
+  operationType?: string;
+  requestUrl?: string;
+  requestParams?: string;
+  ipAddress?: string;
   status: number;
-  operTime?: string;
+  description?: string;
 }

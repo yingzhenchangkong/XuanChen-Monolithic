@@ -42,6 +42,9 @@
  * 不用浏览器原生 controls，避免右键/下载入口（配合 oncontextmenu 屏蔽）。
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { formatDurationSec as formatTime } from '@/utils/timeFormat';
+
+const emit = defineEmits<{ (e: 'timeupdate', seconds: number): void }>();
 
 defineProps<{ src: string }>();
 
@@ -80,6 +83,8 @@ const seekBy = (delta: number) => {
 const onTimeUpdate = () => {
   if (!dragging.value && videoRef.value) {
     current.value = videoRef.value.currentTime;
+    // 供预览弹窗做「识别文字随播放高亮」联动
+    emit('timeupdate', current.value);
   }
 };
 
@@ -159,17 +164,16 @@ const onFullscreenChange = () => {
 onMounted(() => document.addEventListener('fullscreenchange', onFullscreenChange));
 onBeforeUnmount(() => document.removeEventListener('fullscreenchange', onFullscreenChange));
 
-/** 秒 -> hh:mm:ss / mm:ss */
-const formatTime = (s?: number): string => {
-  if (!s || !Number.isFinite(s) || s <= 0) return '00:00';
-  const total = Math.floor(s);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const sec = total % 60;
-  const mm = String(m).padStart(2, '0');
-  const ss = String(sec).padStart(2, '0');
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+
+/** 供预览弹窗的转写时间轴点句跳转（毫秒 → 秒） */
+const seek = (ms: number) => {
+  const v = videoRef.value;
+  if (!v || !Number.isFinite(ms)) return;
+  const seconds = Math.max(0, ms / 1000);
+  v.currentTime = Number.isFinite(v.duration) ? Math.min(seconds, v.duration) : seconds;
+  current.value = v.currentTime;
 };
+defineExpose({ seek });
 </script>
 
 <style scoped>

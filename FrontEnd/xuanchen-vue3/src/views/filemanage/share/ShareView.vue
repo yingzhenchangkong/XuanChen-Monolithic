@@ -25,7 +25,7 @@
             {{ formatFileSize(info.size) }}
           </a-descriptions-item>
           <a-descriptions-item label="类型">
-            <a-tag color="blue">{{ (info.ext || '').toUpperCase() }}</a-tag>
+            <a-tag class="xc-file-ext-tag">{{ (info.ext || '').toUpperCase() }}</a-tag>
           </a-descriptions-item>
           <a-descriptions-item label="失效时间">
             {{ info.expireTime || '-' }}

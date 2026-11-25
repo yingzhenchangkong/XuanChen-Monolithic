@@ -2,8 +2,8 @@
   <div class="xc-cad-viewer">
     <a-spin v-if="loading" class="cad-loading" tip="正在加载 CAD 查看器组件（首次较慢）" />
     <a-result v-else-if="error" status="warning" :title="error" />
-    <component :is="viewerComp" v-else-if="viewerComp" :url="url" locale="zh" theme="light"
-      :background="VIEWER_BACKGROUND" class="cad-canvas" @create="onViewerCreate" />
+    <component :is="viewerComp" v-else-if="viewerComp" :url="url" locale="zh" :theme="cadTheme.theme"
+      :background="cadTheme.background" class="cad-canvas" @create="onViewerCreate" />
   </div>
 </template>
 
@@ -26,12 +26,20 @@
  * 解决：包裹 createInstance，把 worker 地址合并进 MlCadViewer 传来的参数（它携带容器）。
  * 另：文档打开过程会重置视图背景色，需在 documentCreated 后重放 background prop。
  */
-import { getCurrentInstance, onMounted, onUnmounted, ref, shallowRef, type App } from 'vue';
+import { computed, getCurrentInstance, onMounted, onUnmounted, ref, shallowRef, watch, type App } from 'vue';
 import { message } from 'ant-design-vue';
+import { useSettingsStore } from '@/stores';
+import { getCadViewerTheme } from '@/themes';
 
 defineProps<{ url: string }>();
 
-const VIEWER_BACKGROUND = 0xffffff;
+/** 查看器明暗与画布背景随系统主题（单一事实源 themes/index.ts），暗色主题不再残留白底 */
+const settingsStore = useSettingsStore();
+const cadTheme = computed(() => getCadViewerTheme(settingsStore.themeKey));
+/** @create 回调里重放背景用（文档打开各阶段会重置背景色），始终取当前主题值 */
+let reapplyBackground: (() => void) | null = null;
+watch(cadTheme, () => reapplyBackground?.());
+
 const loading = ref(true);
 const error = ref('');
 const viewerComp = shallowRef<unknown>(null);
@@ -90,10 +98,12 @@ function onViewerCreate() {
   const dm = simpleViewerMod?.AcApDocManager.tryGetInstance();
   if (!dm) return;
   const applyBackground = () => {
-    if (dm.curView && dm.curView.backgroundColor !== VIEWER_BACKGROUND) {
-      dm.curView.backgroundColor = VIEWER_BACKGROUND;
+    const bg = cadTheme.value.background;
+    if (dm.curView && dm.curView.backgroundColor !== bg) {
+      dm.curView.backgroundColor = bg;
     }
   };
+  reapplyBackground = applyBackground;
   //背景色在文档打开各阶段会被反复重置（documentCreated 时设置的值会被后续
   //转换/取景覆盖），因此事件 + 多级延时兜底，直到打开完成后的最后一次生效
   dm.events.documentCreated.addEventListener(applyBackground);
@@ -182,7 +192,10 @@ function onViewerCreate() {
   //onViewerCreate 由 @create 事件触发，不在 setup() 执行期，此处不能直接调
   //onUnmounted（Vue 会警告 no active component instance），清理函数交给 setup
   //里注册的 onUnmounted 统一执行（MlCadViewer 可能重复触发 create，逐个登记）
-  viewerCleanups.push(() => window.clearInterval(diagTimer));
+  viewerCleanups.push(() => {
+    window.clearInterval(diagTimer);
+    reapplyBackground = null;
+  });
 }
 
 async function initCadRuntime(app: App): Promise<void> {
@@ -248,7 +261,7 @@ onMounted(async () => {
   width: 100%;
   height: 100%;
   position: relative;
-  background: #fff;
+  background: var(--xc-bg-container);
   /* cad-viewer 内部（.ml-cad-viewer-container、状态栏、浮动对话框）全是 position:fixed
      全页设计，嵌在弹窗里会逃逸到视口。CSS 规定 transform 非 none 即成为 fixed
      后代的包含块，一行即可把整个查看器（含浮动对话框）约束在本容器内 */

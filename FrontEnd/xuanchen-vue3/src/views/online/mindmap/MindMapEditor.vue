@@ -1217,6 +1217,8 @@ const handleBack = () => {
   padding: 12px 14px 8px;
   font-size: 14px;
   font-weight: 500;
+  /* 裸文本节点不吃 antd token，暗色主题下继承浏览器默认黑字会与深底糊在一起 */
+  color: var(--ant-color-text-primary, rgba(0, 0, 0, 0.88));
 }
 
 .panel-head-title {
@@ -1662,6 +1664,8 @@ const handleBack = () => {
   font-size: 14px;
   font-weight: 500;
   margin-bottom: 10px;
+  /* 弹窗 Teleport 到 body，裸文本继承 body 默认黑字，暗色主题下必须与背景解耦 */
+  color: var(--ant-color-text-primary, rgba(0, 0, 0, 0.88));
 }
 
 .shortcut-grid {
@@ -1676,6 +1680,7 @@ const handleBack = () => {
   gap: 8px;
   padding: 4px 0;
   font-size: 12px;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
   border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
 }
 

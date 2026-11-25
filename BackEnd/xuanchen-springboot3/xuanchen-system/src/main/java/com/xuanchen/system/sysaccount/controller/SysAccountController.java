@@ -33,6 +33,8 @@ import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
@@ -503,6 +505,25 @@ public class SysAccountController {
     }
 
     /**
+     * 账号删除后的踢出必须发生在 DB 事务提交之后：
+     * 踢出会清除 Redis 令牌/在线会话并关闭 WebSocket，这些副作用不参与 DB 事务回滚。
+     * 若先踢出再 commit，一旦事务回滚就会出现"会话已断但账号仍在"的不一致。
+     */
+    private void kickOutAfterCommit(String userName) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    authServiceCommon.kickOutAccount(userName, "账号已被删除，请联系管理员");
+                }
+            });
+        } else {
+            // 防御性降级：无事务上下文时直接踢出
+            authServiceCommon.kickOutAccount(userName, "账号已被删除，请联系管理员");
+        }
+    }
+
+    /**
      * 通过id删除（逻辑删除账号，不影响人员档案）
      */
     @DeleteMapping(value = "/delete")
@@ -518,7 +539,7 @@ public class SysAccountController {
         unbind.set("person_id", null).eq("id", id);
         sysAccountService.update(unbind);
         sysAccountService.removeById(id);
-        authServiceCommon.kickOutAccount(target.getUserName(), "账号已被删除，请联系管理员");
+        kickOutAfterCommit(target.getUserName());
         return Result.success(TipConst.DEL_SUCC);
     }
 
@@ -541,7 +562,7 @@ public class SysAccountController {
         sysAccountService.removeByIds(idList);
         if (targets != null) {
             for (SysAccount target : targets) {
-                authServiceCommon.kickOutAccount(target.getUserName(), "账号已被删除，请联系管理员");
+                kickOutAfterCommit(target.getUserName());
             }
         }
         return Result.success(TipConst.DEL_BATCH_SUCC);

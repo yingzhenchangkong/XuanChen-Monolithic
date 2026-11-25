@@ -1,6 +1,7 @@
 package com.xuanchen.ai.controller;
 
 import com.xuanchen.ai.config.AiProperties;
+import com.xuanchen.ai.kb.rag.WebSearchProvider;
 import com.xuanchen.common.entity.Result;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
@@ -32,12 +33,23 @@ import java.util.Map;
 @RequestMapping("/ai")
 public class AiHealthController {
 
+    /**
+     * JDK HttpClient 内部自带连接池，复用单例避免每次健康探针都新建 client（该接口 permitAll，易被频繁调用）。
+     */
+    private static final HttpClient PING_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(3))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+
     private final AiProperties aiProperties;
     private final PgVectorEmbeddingStore embeddingStore;
+    private final WebSearchProvider webSearchProvider;
 
-    public AiHealthController(AiProperties aiProperties, PgVectorEmbeddingStore embeddingStore) {
+    public AiHealthController(AiProperties aiProperties, PgVectorEmbeddingStore embeddingStore,
+                              WebSearchProvider webSearchProvider) {
         this.aiProperties = aiProperties;
         this.embeddingStore = embeddingStore;
+        this.webSearchProvider = webSearchProvider;
     }
 
     @GetMapping("/health")
@@ -46,14 +58,17 @@ public class AiHealthController {
         boolean chatUp = pingOllama(aiProperties.getChat().getBaseUrl());
         boolean embedUp = pingOllama(aiProperties.getEmbed().getBaseUrl());
         boolean vectorUp = pingVector();
-        Map<String, Object> rerank = new LinkedHashMap<>();
-        rerank.put("enabled", aiProperties.getRerank().getEnabled() != null && aiProperties.getRerank().getEnabled());
-        rerank.put("model", aiProperties.getRerank().getModel());
+
+        Map<String, Object> web = new LinkedHashMap<>();
+        web.put("enabled", webSearchProvider.isEnabled());
+        web.put("available", webSearchProvider.isAvailable());
+        // 该接口 permitAll，不对外暴露具体搜索引擎/供应商拓扑，明细只写日志供排障
+        log.debug("健康探针：联网搜索引擎={}", webSearchProvider.currentEngine());
 
         status.put("ollamaChat", chatUp ? "up" : "down");
         status.put("ollamaEmbed", embedUp ? "up" : "down");
         status.put("vector", vectorUp ? "up" : "down");
-        status.put("rerank", rerank);
+        status.put("webSearch", web);
         status.put("allUp", chatUp && embedUp && vectorUp);
         status.put("time", LocalDateTime.now().toString());
         return Result.success(status);
@@ -65,16 +80,13 @@ public class AiHealthController {
             return false;
         }
         try {
-            HttpClient client = HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofSeconds(3))
-                    .build();
             String url = baseUrl.replaceAll("/$", "") + "/api/tags";
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .timeout(Duration.ofSeconds(3))
                     .GET()
                     .build();
-            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp = PING_CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
             return resp.statusCode() >= 200 && resp.statusCode() < 400;
         } catch (Exception e) {
             log.debug("Ollama 探活失败 {}：{}", baseUrl, e.getMessage());

@@ -37,6 +37,11 @@ public interface AuthConst {
      */
     String PREFIX_USER_TOKEN = "PREFIX_USER_TOKEN_";
     /**
+     * 历史兼容：旧版 sb3 曾把会话元数据单独存在此前缀下；现统一内嵌到 PREFIX_USER_TOKEN_ 的值（JSON）。
+     * 仅用于清理/读取存量双键会话，禁止再写入；不能以 PREFIX_USER_TOKEN_ 开头以免被在线用户扫描误命中。
+     */
+    String PREFIX_ONLINE_META = "PREFIX_ONLINE_META_";
+    /**
      * 验证码 每分钟最多验证次数
      */
     int CAPTCHA_MAX_VERIFY_TIMES_PER_MINUTE = 10;

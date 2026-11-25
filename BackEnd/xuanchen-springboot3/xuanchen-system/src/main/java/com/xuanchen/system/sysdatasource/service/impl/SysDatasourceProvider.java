@@ -190,18 +190,18 @@ public class SysDatasourceProvider implements DatasourceProvider {
         info.setDsType(row.getDsType());
         info.setJdbcUrl(row.getJdbcUrl());
         info.setUsername(row.getUsername());
-        info.setPassword(withPassword ? decrypt(row.getPassword()) : null);
+        info.setPassword(withPassword ? decrypt(row.getPassword(), row.getDsName()) : null);
         info.setStatus(row.getStatus());
         return info;
     }
 
-    private String decrypt(String cipherText) {
+    private String decrypt(String cipherText, String dsName) {
         if (StringUtil.isEmpty(cipherText)) {
             return null;
         }
         String plain = aesUtil.decryptOrNull(cipherText);
         if (plain == null) {
-            log.error("[DS-PROVIDER] 数据源密码解密失败，可能是加密密钥已变更");
+            log.error("[DS-PROVIDER] 数据源[{}]密码解密失败，可能是加密密钥已变更", dsName);
             throw new BusinessException(500, "数据源密码解密失败，请在「数据源配置」中重新保存该数据源");
         }
         return plain;

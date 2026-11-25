@@ -2,11 +2,14 @@
  * Univer 表格引擎接入层（@univerjs/presets 1.x）。
  * 设计器与查看页共用：设计器开全部编辑能力，查看页只读渲染。
  */
-import { createUniver, defaultTheme, LocaleType, mergeLocales } from '@univerjs/presets';
+import { watch } from 'vue';
+import { createUniver, darkBlueTheme, defaultTheme, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
 import zhCN from '@univerjs/preset-sheets-core/locales/zh-CN';
 import '@univerjs/preset-sheets-core/lib/index.css';
 
+import { useSettingsStore } from '@/stores';
+import { getThemeByKey } from '@/themes';
 import type { FUniver } from '@univerjs/core/facade';
 import type { Univer } from '@univerjs/core';
 
@@ -38,10 +41,16 @@ export function createSheetsInstance(options: UniverCreateOptions): UniverInstan
     contextMenu = true,
   } = options;
 
+  // 跟随全站主题：4 套暗色主题用 Univer 官方 darkBlueTheme，其余用默认亮色主题。
+  // 主题切换走 univerAPI.setTheme 热更新，不需要重建工作簿（不会丢编辑态）；
+  // watch 在组件外创建（本函数常在 onMounted 中调用），必须在 dispose 时手动停止。
+  const settingsStore = useSettingsStore();
+  const univerTheme = () => (getThemeByKey(settingsStore.themeKey).dark ? darkBlueTheme : defaultTheme);
+
   const { univer, univerAPI } = createUniver({
     locale: LocaleType.ZH_CN,
     locales: { [LocaleType.ZH_CN]: mergeLocales(zhCN) },
-    theme: defaultTheme,
+    theme: univerTheme(),
     presets: [
       UniverSheetsCorePreset({
         container,
@@ -55,9 +64,14 @@ export function createSheetsInstance(options: UniverCreateOptions): UniverInstan
     ],
   });
 
+  const stopThemeWatch = watch(() => settingsStore.themeKey, () => {
+    univerAPI.setTheme(univerTheme());
+  });
+
   return {
     univerAPI,
     dispose: () => {
+      stopThemeWatch();
       try {
         univer.dispose();
       } catch {

@@ -1,6 +1,6 @@
 import { getAction, postAction, postFormAction, deleteAction } from '@/utils/httpAction';
 import type { Result, PageResult } from '@/types/api';
-import type { AiDocRecord, AiSearchHit, FileCenterRecord } from './knowledge.types';
+import type { AiDocRecord, AiKbCollaboratorRecord, AiKbSnapshotRecord, AiSearchHit, FileCenterRecord } from './knowledge.types';
 
 enum AiKbApiUrl {
   // 知识库列表页
@@ -35,6 +35,17 @@ enum AiKbApiUrl {
   // 文件中心（导入选择器用）
   FILE_MY = '/fileinfo/my',
 
+  // 协作成员（仅属主/admin 可管理）
+  COLLAB_LIST = '/ai/kb/collab/list',
+  COLLAB_ADD = '/ai/kb/collab/add',
+  COLLAB_DELETE = '/ai/kb/collab/delete',
+
+  // 知识库快照（配置+文档清单）
+  SNAPSHOT_LIST = '/ai/kb/snapshot/list',
+  SNAPSHOT_CREATE = '/ai/kb/snapshot/create',
+  SNAPSHOT_ROLLBACK = '/ai/kb/snapshot/rollback',
+  SNAPSHOT_DELETE = '/ai/kb/snapshot/delete',
+
   // 检索测试
   SEARCH = '/ai/kb/search',
 }
@@ -47,7 +58,7 @@ export const AiKbUrl = AiKbApiUrl;
 export const changeStatusApi = (id: string, status: number): Promise<Result<null>> =>
   postAction<null>(AiKbApiUrl.INDEX_CHANGE_STATUS, { id, status });
 
-export const saveKbApi = (data: { id?: string; kbName: string; kbDesc?: string; chunkSize?: number; chunkOverlap?: number }): Promise<Result<null>> =>
+export const saveKbApi = (data: { id?: string; kbName: string; kbDesc?: string; chunkSize?: number; chunkOverlap?: number; visibility?: number }): Promise<Result<null>> =>
   postAction<null>(data.id ? AiKbApiUrl.OPERATION_EDIT : AiKbApiUrl.OPERATION_ADD, data);
 
 export const listDocsApi = (kbId: string, pageNo = 1, pageSize = 50): Promise<Result<PageResult<AiDocRecord>>> =>
@@ -89,3 +100,40 @@ export const reparseBatchApi = (ids: string[]): Promise<Result<string>> =>
 
 export const searchKbApi = (query: string, kbIds: string[]): Promise<Result<AiSearchHit[]>> =>
   postAction<AiSearchHit[]>(AiKbApiUrl.SEARCH, { query, kbIds });
+
+/** 协作者列表（仅属主/admin） */
+export const listCollaboratorsApi = (kbId: string): Promise<Result<AiKbCollaboratorRecord[]>> =>
+  getAction<AiKbCollaboratorRecord[]>(AiKbApiUrl.COLLAB_LIST, { kbId });
+
+/** 添加/覆盖协作者（FormData：kbId、username、permission） */
+export const addCollaboratorApi = (
+  kbId: string,
+  username: string,
+  permission: number,
+): Promise<Result<null>> => {
+  const formData = new FormData();
+  formData.append('kbId', kbId);
+  formData.append('username', username);
+  formData.append('permission', String(permission));
+  return postFormAction<null>(AiKbApiUrl.COLLAB_ADD, formData);
+};
+
+/** 移除协作者 */
+export const removeCollaboratorApi = (kbId: string, username: string): Promise<Result<null>> =>
+  deleteAction<null>(AiKbApiUrl.COLLAB_DELETE, { kbId, username });
+
+/** 快照列表 */
+export const listSnapshotsApi = (kbId: string, pageNo = 1, pageSize = 20): Promise<Result<PageResult<AiKbSnapshotRecord>>> =>
+  getAction<PageResult<AiKbSnapshotRecord>>(AiKbApiUrl.SNAPSHOT_LIST, { kbId, pageNo, pageSize });
+
+/** 创建快照（@RequestBody JSON） */
+export const createSnapshotApi = (data: { kbId: string; snapshotName?: string; remark?: string }): Promise<Result<null>> =>
+  postAction<null>(AiKbApiUrl.SNAPSHOT_CREATE, data);
+
+/** 回滚快照（@RequestBody JSON） */
+export const rollbackSnapshotApi = (snapshotId: string): Promise<Result<string>> =>
+  postAction<string>(AiKbApiUrl.SNAPSHOT_ROLLBACK, { snapshotId });
+
+/** 删除快照（后端 @RequestParam，走表单编码） */
+export const deleteSnapshotApi = (snapshotId: string): Promise<Result<null>> =>
+  deleteAction<null>(AiKbApiUrl.SNAPSHOT_DELETE, { snapshotId });

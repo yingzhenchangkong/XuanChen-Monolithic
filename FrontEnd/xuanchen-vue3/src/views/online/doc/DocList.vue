@@ -9,11 +9,11 @@
 
     <template #bodyCell="{ column, record }">
       <template v-if="column.dataIndex === 'ext'">
-        <a-tag :color="extColor((record as OnlineFileInfo).ext)">{{ (record as OnlineFileInfo).ext.toUpperCase() }}</a-tag>
+        <a-tag class="xc-file-ext-tag">{{ (record as OnlineFileInfo).ext.toUpperCase() }}</a-tag>
       </template>
       <template v-else-if="column.dataIndex === 'role'">
-        <a-tag v-if="(record as OnlineFileInfo).role === 'owner'" color="blue">属主</a-tag>
-        <a-tag v-else color="green">协作者</a-tag>
+        <a-tag v-if="(record as OnlineFileInfo).role === 'owner'" class="xc-tag-owner">属主</a-tag>
+        <a-tag v-else class="xc-tag-member">协作者</a-tag>
       </template>
       <template v-else-if="column.dataIndex === 'permission'">
         <span v-if="(record as OnlineFileInfo).role === 'owner'">-</span>
@@ -121,7 +121,7 @@ import {
   renameDocApi,
 } from './doc.api';
 import type { CollaboratorRecord, OnlineFileInfo } from './doc.types';
-import { queryParams, queryFormItems, columnsIndex, extColor } from './doc.data';
+import { queryParams, queryFormItems, columnsIndex } from './doc.data';
 
 const router = useRouter();
 const listRef = ref();

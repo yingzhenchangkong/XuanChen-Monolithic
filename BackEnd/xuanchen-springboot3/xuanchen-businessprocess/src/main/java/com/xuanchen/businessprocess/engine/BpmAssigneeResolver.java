@@ -5,8 +5,7 @@ import com.xuanchen.businessprocess.definition.model.DiagramModel;
 import com.xuanchen.businessprocess.support.entity.BpmDelegate;
 import com.xuanchen.businessprocess.support.mapper.BpmDelegateMapper;
 import com.xuanchen.businessprocess.support.mapper.BpmSupportMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -33,9 +32,8 @@ import java.util.Set;
  * @date 2026-10-23
  */
 @Component
+@Slf4j
 public class BpmAssigneeResolver {
-
-    private static final Logger log = LoggerFactory.getLogger(BpmAssigneeResolver.class);
 
     @Autowired
     private BpmSupportMapper bpmSupportMapper;

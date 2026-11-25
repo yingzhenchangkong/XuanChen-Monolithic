@@ -21,3 +21,62 @@
   background: var(--xc-primary-bg);
   border-color: var(--xc-border);
 }
+
+/* 文件扩展名标签（我的文件列表）：同上，避免 a-tag color="blue" 固定蓝不随主题 */
+.xc-file-ext-tag {
+  color: var(--xc-primary);
+  background: var(--xc-primary-bg);
+  border-color: var(--xc-border);
+}
+
+/*
+ * 角色标签（Office 文档列表「我的角色」等）：
+ * 属主=主题主色（强调管理权），协作者=中性底（不抢视觉），明暗主题都由注册表推导。
+ */
+.xc-tag-owner {
+  color: var(--xc-primary);
+  background: var(--xc-primary-bg);
+  border-color: var(--xc-border);
+}
+
+.xc-tag-member {
+  color: var(--xc-text-sub);
+  background: var(--ant-color-fill-quaternary, #f6f6f6);
+  border-color: var(--xc-border);
+}
+
+/*
+ * 裸 <a> 的兜底链接色（主题变量，App.vue 按主题写入 :root）。
+ * antd-vue 4.2.6 把全局 a{color:colorLink} 注册在 cssinjs 的 Shared 样式里，
+ * 弹窗（destroy-on-close）关闭、相关组件引用计数归零后该样式可能被移除，
+ * 裸 <a> 随即回退浏览器默认的蓝色。这里兜底保证操作列链接、页签工具栏图标等
+ * 始终跟随主题；优先级低于 antd 的类选择器样式（如 .ant-btn-link），不干扰组件自身 token。
+ *
+ * 🔴 必须用 `html a` 提高特异性：CAD 预览首次打开时 XCCadViewer 会动态 import
+ * element-plus/dist/index.css + cad-viewer.css，后者带全局 `a{color:var(--el-color-primary)}`
+ * （#409eff），运行时注入晚于本文件、元素选择器特异性相同 → 会把全站裸 <a>（文件列表
+ * 操作列等）刷成 element-plus 蓝。`html a`（0,0,0,2）压过任何后注入的裸 `a`（0,0,0,1），
+ * 仍低于类选择器（.ant-btn-link、认证页 .registerEntry a[data-v] 等），组件与认证页不受影响。
+ */
+html a {
+  color: var(--xc-primary);
+}
+/*
+ * 全局滚动条：纯标准属性方案（scrollbar-width + scrollbar-color）。
+ * 2026-11-25 三轮排查定论：用户 Chrome 138 实测【不绘制 ::-webkit-scrollbar 伪元素样式】
+ * （Console 注入蓝轨红条测试块，滚动条仍是系统原生样式），且 webkit 规则的存在会把标准
+ * 属性 scrollbar-color 干扰回 auto（getComputedStyle 实锤：width=thin / color=auto，
+ * 两声明同在 * 一块、页面无其他作者规则）——两套机制在该内核上互斥且互相污染。
+ * 故 webkit 伪元素规则整段删除，全平台统一标准属性：Chrome 121+/Edge 121+/
+ * Firefox 64+/Safari 18.2+ 支持。代价是失去圆角与 :hover 分档（标准滚动条无 hover
+ * 伪类），换来所有内核行为一致；细条+主题色已满足参照图样式。
+ * * 通配（含 html 根元素）：根元素上的值作用于视口滚动条，各滚动容器显式获得声明，
+ * 不依赖继承（部分内核对继承的标准滚动条属性支持不稳）。
+ * 各局部容器（侧栏 menu-scroll 等）原有的 display:none 覆盖优先级更高，不受影响。
+ * （排查弯路备忘：曾误判 element-plus 注入劫持——实测其滚动条规则均为 .el-* 组件级，
+ * 压不到 antd 面板；又曾 webkit/标准两套混写引发上述混血状态。）
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--xc-scrollbar-thumb, #c9cdd4) transparent;
+}

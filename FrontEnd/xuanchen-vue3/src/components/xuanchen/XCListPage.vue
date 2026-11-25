@@ -176,6 +176,8 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
+  /** 列表数据加载完成（供页面做行级后处理，如识别状态拉取），避免在模板渲染期间发请求 */
+  (e: 'loaded', rows: Record<string, unknown>[]): void
   (e: 'search'): void
   (e: 'reset'): void
   (e: 'add'): void
@@ -202,9 +204,15 @@ const queryParams = props.queryParams ?? reactive<Record<string, unknown>>({})
 const initialQuery = { ...queryParams }
 
 const {
-  loadData, handleDelete, handleDeleteBatch, handleImport, handleExport,
+  loadData: fetchListData, handleDelete, handleDeleteBatch, handleImport, handleExport,
   dataSource, loading, ipagination, handleTableChange, state, onSelectChange, handleCancelSelect,
 } = useList({ url: props.url, queryParams })
+
+/** 包装列表加载：成功后通知页面，页面可批量拉取行级附属状态（不依赖模板渲染副作用） */
+const loadData = async () => {
+  await fetchListData();
+  emit('loaded', dataSource.value);
+}
 
 /** 操作弹窗：由页面通过 #modals 插槽用函数 ref 绑定 */
 const operationTitle = ref('')

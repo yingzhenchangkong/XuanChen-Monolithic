@@ -74,14 +74,19 @@ public class OnlineUserController {
         }
         // 解析在线会话元数据（用户名、来源 IP、会话ID）；元数据缺失/损坏时降级为从 token 解析用户名，
         // 保证"刷新令牌撤销"不会被元数据问题绕过
-        Object metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+        String tokenKey = AuthConst.PREFIX_USER_TOKEN + token;
+        Object metaObj = redisUtil.get(tokenKey);
+        if (!(metaObj instanceof String s) || !s.startsWith("{")) {
+            // 兼容旧版双键会话
+            metaObj = redisUtil.get(AuthConst.PREFIX_ONLINE_META + token);
+        }
         String userName = null;
         String loginIp = null;
         String sessionId = null;
         if (metaObj instanceof String metaStr && metaStr.startsWith("{")) {
             try {
                 Map<String, Object> meta = JsonUtils.parseToMap(metaStr);
-                userName = (String) meta.get("userName");
+                userName = (String) (meta.get("username") != null ? meta.get("username") : meta.get("userName"));
                 loginIp = (String) meta.get("ip");
                 sessionId = meta.get("sessionId") == null ? null : meta.get("sessionId").toString();
             } catch (Exception ignored) {
@@ -93,8 +98,8 @@ public class OnlineUserController {
         }
 
         // 1、从Redis中删除令牌及在线会话元数据、同IP会话索引
-        redisUtil.del(AuthConst.PREFIX_USER_TOKEN + token);
-        redisUtil.del(AuthConst.PREFIX_ONLINE_META + token);
+        redisUtil.del(tokenKey);
+        redisUtil.del(AuthConst.PREFIX_ONLINE_META + token); // 清理历史双键残留
         if (StringUtil.isNotEmpty(userName) && StringUtil.isNotEmpty(loginIp)) {
             redisUtil.del(AuthConst.PREFIX_USER_BY_IP + userName + "_" + loginIp);
         }

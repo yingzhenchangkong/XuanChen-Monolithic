@@ -43,6 +43,7 @@ export const columnsIndex = [
     title: '通知标题',
     dataIndex: 'title',
     align: 'left',
+    ellipsis: true,
   },
   {
     title: '内容摘要',
@@ -54,31 +55,31 @@ export const columnsIndex = [
     title: '发布人',
     dataIndex: 'createName',
     align: 'center',
-    width: 150
+    width: 80
   },
   {
     title: '发布时间',
     dataIndex: 'createTime',
     align: 'center',
-    width: 150
+    width: 100
   },
   {
     title: '状态',
     dataIndex: 'readStatusName',
     align: 'center',
-    width: 100,
+    width: 80,
   },
   {
     title: '阅读时间',
     dataIndex: 'readTime',
     align: 'center',
-    width: 150,
+    width: 100,
   },
   {
     title: '操作',
     dataIndex: 'operation',
     align: 'center',
-    width: 120
+    width: 80
   },
 ];
 
@@ -121,43 +122,38 @@ export const columnsManage = [
     title: '发布人',
     dataIndex: 'createName',
     align: 'center',
-    width: 120
-  },
-  {
-    title: '创建时间',
-    dataIndex: 'createTime',
-    align: 'center',
-    width: 150
+    width: 80
   },
   {
     title: '发布方式',
     dataIndex: 'publishTypeName',
     align: 'center',
-    width: 100,
+    width: 80,
   },
   {
-    title: '定时发布时间',
+    title: '发布时间',
     dataIndex: 'publishTime',
-    align: 'center',
-    width: 160,
+    align: 'left',
+    width: 100,
   },
   {
     title: '接收范围',
     dataIndex: 'targetSummary',
     align: 'left',
     ellipsis: true,
+    width: 100,
   },
   {
     title: '状态',
     dataIndex: 'statusName',
     align: 'center',
-    width: 110,
+    width: 80,
   },
   {
     title: '操作',
     dataIndex: 'operation',
     align: 'center',
-    width: 260
+    width: 140
   },
 ];
 

@@ -35,6 +35,9 @@ public class AiQuota implements Serializable {
     /** 当日上限（冗余存储，便于查看历史） */
     private Integer limitCount;
 
+    /** 额度来源维度：USER / ROLE / DEPT / GLOBAL / ADMIN / YML（差异化配额命中来源） */
+    private String ruleScope;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

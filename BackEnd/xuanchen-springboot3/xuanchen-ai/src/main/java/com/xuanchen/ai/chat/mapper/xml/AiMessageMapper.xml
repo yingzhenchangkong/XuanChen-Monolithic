@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.ai.chat.mapper.AiMessageMapper">
+    <!-- 反馈汇总（只统计 assistant 回答；feedback: 1 赞 / -1 踩 / 0 或 NULL 未评价） -->
+    <select id="feedbackStatsSince" resultType="java.util.Map">
+        SELECT
+            COUNT(*) AS total,
+            COALESCE(SUM(CASE WHEN feedback = 1 THEN 1 ELSE 0 END), 0) AS likes,
+            COALESCE(SUM(CASE WHEN feedback = -1 THEN 1 ELSE 0 END), 0) AS dislikes,
+            COALESCE(SUM(CASE WHEN feedback IS NULL OR feedback = 0 THEN 1 ELSE 0 END), 0) AS neutral
+        FROM ai_message
+        WHERE role = 'assistant'
+          AND create_time &gt;= #{begin}
+    </select>
+
+    <!-- 反馈按天趋势 -->
+    <select id="feedbackTrendSince" resultType="java.util.Map">
+        SELECT
+            CAST(create_time AS DATE) AS date,
+            COUNT(*) AS total,
+            COALESCE(SUM(CASE WHEN feedback = 1 THEN 1 ELSE 0 END), 0) AS likes,
+            COALESCE(SUM(CASE WHEN feedback = -1 THEN 1 ELSE 0 END), 0) AS dislikes
+        FROM ai_message
+        WHERE role = 'assistant'
+          AND create_time &gt;= #{begin}
+        GROUP BY CAST(create_time AS DATE)
+        ORDER BY date
+    </select>
+
+    <!-- 用户反馈 TOP（ai_message 无 username 列，JOIN ai_session 取所属用户） -->
+    <select id="feedbackUserTopSince" resultType="java.util.Map">
+        SELECT
+            s.user_name AS username,
+            COALESCE(SUM(CASE WHEN m.feedback = 1 THEN 1 ELSE 0 END), 0) AS likes,
+            COALESCE(SUM(CASE WHEN m.feedback = -1 THEN 1 ELSE 0 END), 0) AS dislikes,
+            COUNT(*) AS total
+        FROM ai_message m
+        INNER JOIN ai_session s ON m.session_id = s.id
+        WHERE m.role = 'assistant'
+          AND m.create_time &gt;= #{begin}
+        GROUP BY s.user_name
+        ORDER BY (COALESCE(SUM(CASE WHEN m.feedback = -1 THEN 1 ELSE 0 END), 0)) DESC, COUNT(*) DESC
+    </select>
+
+    <!-- Token / 耗时汇总（只统计 assistant 回答；AVG 自动忽略 NULL，上游未返回 token 时不计均值） -->
+    <select id="metricStatsSince" resultType="java.util.Map">
+        SELECT
+            COUNT(*) AS calls,
+            COALESCE(SUM(input_tokens), 0) AS inputTokens,
+            COALESCE(SUM(output_tokens), 0) AS outputTokens,
+            AVG(first_token_ms) AS avgFirstTokenMs,
+            AVG(total_ms) AS avgTotalMs
+        FROM ai_message
+        WHERE role = 'assistant'
+          AND create_time &gt;= #{begin}
+    </select>
+
+    <!-- Token / 耗时按天趋势 -->
+    <select id="metricTrendSince" resultType="java.util.Map">
+        SELECT
+            CAST(create_time AS DATE) AS date,
+            COUNT(*) AS calls,
+            COALESCE(SUM(input_tokens), 0) AS inputTokens,
+            COALESCE(SUM(output_tokens), 0) AS outputTokens,
+            AVG(total_ms) AS avgTotalMs
+        FROM ai_message
+        WHERE role = 'assistant'
+          AND create_time &gt;= #{begin}
+        GROUP BY CAST(create_time AS DATE)
+        ORDER BY date
+    </select>
+
+    <!-- 模型 TOP（历史消息 model_id 为空时归入 unknown） -->
+    <select id="metricModelTopSince" resultType="java.util.Map">
+        SELECT
+            COALESCE(model_id, 'unknown') AS modelId,
+            COUNT(*) AS calls,
+            COALESCE(SUM(input_tokens), 0) AS inputTokens,
+            COALESCE(SUM(output_tokens), 0) AS outputTokens,
+            AVG(total_ms) AS avgTotalMs
+        FROM ai_message
+        WHERE role = 'assistant'
+          AND create_time &gt;= #{begin}
+        GROUP BY COALESCE(model_id, 'unknown')
+        ORDER BY calls DESC
+    </select>
+
+    <!-- 用户 Token TOP（ai_message 无 username 列，JOIN ai_session 取所属用户） -->
+    <select id="metricUserTopSince" resultType="java.util.Map">
+        SELECT
+            s.user_name AS username,
+            COUNT(*) AS calls,
+            COALESCE(SUM(m.input_tokens), 0) AS inputTokens,
+            COALESCE(SUM(m.output_tokens), 0) AS outputTokens
+        FROM ai_message m
+        INNER JOIN ai_session s ON m.session_id = s.id
+        WHERE m.role = 'assistant'
+          AND m.create_time &gt;= #{begin}
+        GROUP BY s.user_name
+        ORDER BY calls DESC
+    </select>
+</mapper>

@@ -27,7 +27,7 @@
         <span v-else>-</span>
       </template>
       <template v-else-if="column.dataIndex === 'gender'">
-        {{ genderMap[Number(record.gender)] ?? '-' }}
+        {{ dictText('gender', record.gender) }}
       </template>
       <template v-else-if="column.dataIndex === 'deptNames'">
         {{ record.deptNames || '-' }}
@@ -36,15 +36,17 @@
         {{ record.postNames || '-' }}
       </template>
       <template v-else-if="column.dataIndex === 'personType'">
-        <a-tag v-if="personTypeMap[record.personType]"
-          :color="personTypeMap[record.personType].color">
-          {{ personTypeMap[record.personType].text }}
+        <a-tag v-if="dictText('personType', record.personType) !== '-'"
+          :color="dictColor('personType', record.personType)"
+          :style="tagTextStyle(dictColor('personType', record.personType))">
+          {{ dictText('personType', record.personType) }}
         </a-tag>
       </template>
       <template v-else-if="column.dataIndex === 'status'">
-        <a-tag v-if="personStatusMap[record.status]"
-          :color="personStatusMap[record.status].color">
-          {{ personStatusMap[record.status].text }}
+        <a-tag v-if="dictText('personStatus', record.status) !== '-'"
+          :color="dictColor('personStatus', record.status)"
+          :style="tagTextStyle(dictColor('personStatus', record.status))">
+          {{ dictText('personStatus', record.status) }}
         </a-tag>
       </template>
     </template>
@@ -61,7 +63,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import RecycleBin from '@/components/xuanchen/XCRecycleBin.vue';
@@ -74,12 +76,17 @@ import {
   queryParams,
   queryFormItems,
   columns,
-  genderMap,
-  personTypeMap,
-  personStatusMap,
+  dictText,
+  dictColor,
+  tagTextStyle,
+  loadPersonDicts,
   queryFormItemsRcvBin,
   columnsRcvBin,
 } from './person.data';
+
+onMounted(() => {
+  void loadPersonDicts();
+});
 
 /** 列表接口 */
 const url = reactive({
