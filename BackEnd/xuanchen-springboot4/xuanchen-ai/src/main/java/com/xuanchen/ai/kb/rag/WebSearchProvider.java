@@ -22,6 +22,26 @@ public interface WebSearchProvider {
      */
     List<Map<String, Object>> search(String query);
 
+    /**
+     * 带审计的联网检索：在 search 基础上返回每个引擎的尝试明细。
+     * <p>默认实现直接包装 search，仅产出一个 success/empty 汇总，不落库；
+     * SearXngWebSearchProvider 覆盖本方法以收集逐个引擎的过程数据。</p>
+     *
+     * @param query 检索关键词
+     * @param ctx   审计上下文（可为 null，此时不关心归属）
+     * @return 检索结果 + 审计过程数据
+     */
+    default WebSearchOutcome searchWithAudit(String query, WebSearchAuditContext ctx) {
+        long start = System.nanoTime();
+        List<Map<String, Object>> refs = search(query);
+        int cost = (int) ((System.nanoTime() - start) / 1_000_000L);
+        String status = refs == null || refs.isEmpty() ? "empty" : "success";
+        List<WebSearchOutcome.Attempt> attempts = List.of(
+                new WebSearchOutcome.Attempt("-", status, null, refs == null ? 0 : refs.size(), cost, null, List.of()));
+        return new WebSearchOutcome(refs == null ? List.of() : refs, attempts, false, cost,
+                refs != null && !refs.isEmpty(), null);
+    }
+
     /** 总开关是否开启（配置层） */
     boolean isEnabled();
 

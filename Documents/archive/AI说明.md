@@ -19,7 +19,7 @@
 | 会话管理 | `/aisession` 页，`/monitor/ai/session/**` | 全用户会话列表（按用户/标题筛选、带消息数）、消息回看、强制删除 |
 | 配额管理 | `/monitor/ai/quota/**` | 差异化规则（用户/角色/部门/全局，同维度取最严格，admin 豁免）+ 用量监控 |
 | AI 配置 | `/aiconfig` 页，`/monitor/ai/config` | 模型清单 / 检索参数 / 联网引擎页面化，保存即生效（见第九节） |
-| 审计日志 | `/monitor/ai/audit/**` | 全部 AI 操作落 `log_ai`，含后台管理页 |
+| AI 日志（含联网审计） | `/ai/audit/**`、`/ai/websearch-audit/**` | 全部 AI 操作落 `log_ai`，联网检索逐次落 `log_ai_web_search`（主表）+ `log_ai_web_search_attempt`（每引擎明细）；两类在「日志管理 ▸ AI日志」（`/log/ai`，component `ai/aiaudit/AiAuditList`）页以 Tab 切换查看，联网审计 Tab 含概况统计与明细弹窗 |
 | 用量看板 | `/monitor/aiusage` 页 | 对话用量/反馈质量/Token 与耗时统计卡 + 趋势与 TOP（消费 quota/audit/feedback/metric 四个 stats 接口） |
 | 健康检查 | `/aihealth` 页 + `GET /ai/health` | Ollama（对话/向量）、pgvector、联网搜索状态卡片，30 秒自动刷新 |
 
@@ -36,7 +36,8 @@
 - **上下文治理**：`context.*` 预算（引用总字符 2400、单条 600；历史 4000/1200），超大块二次切分；`num-ctx=8192` 显式窗口。本地 CPU 推理对超长上下文敏感，预算防止首 token 拖到分钟级。
 - **轻量检索门禁**：`AiLexicalGate` 纯字符串运算——对问题提字符 bigram，与 top1 命中块算覆盖率；低于 `lexical-gate.min-coverage`（默认 0.10）判为域外、清空召回，问答链路现有提示词回「根据现有知识库无法回答，不要编造」；域内则按 `最终分=余弦分×(1-w)+覆盖率×w`（`sort-weight` 默认 0.20）轻量精排。实测 53 块语料：域内 top1 覆盖率 14%~50%、域外 0%，零外部依赖、微秒级；hybrid 模式因 RRF 分不同量纲自动跳过加权。配置项 `AI_GATE_ENABLED/AI_GATE_MIN_COVERAGE/AI_GATE_SORT_WEIGHT/AI_GATE_STOP_CHARS`（可在 AI配置页覆盖 `gate.*`）。
 - **联网搜索**：自建 SearXNG（`AI_SEARXNG_URL`，默认 `127.0.0.1:18080`），`engines` 按序轮询（每次请求只打一个引擎），连续失败 2 次熔断 120 秒后自动跳下一个引擎；实测 bing/360search/mojeek/yandex/startpage 稳定，sogou 间歇可用，baidu 反爬排除。后端开关 `web-search.enabled` 默认 true，但用户在助手界面主动打开「联网」才真正联网。网络 refs 前置合并进引用列表，冲突时以知识库为准。
-- **提示词模板**：`ai_prompt_template` 表 + `/monitor/ai/prompt/**` 管理 + `/ai/prompt/options` 助手选项。回退链：指定模板（启用）→ 默认模板（启用）→ `chat.system-prompt` 配置 → 历史硬编码。🔴 模板只覆盖「角色设定」首段，RAG 引用规则（`[n]` 编号、网络/知识库来源标注、防编造）在后端固定拼接，模板无法破坏引用一致性。
+- **联网审计**（2026-11-28 新增）：`AiChatService` 调 `WebSearchProvider.searchWithAudit()`，Provider 逐引擎记录 `success/empty/fail/cooldown_skip/cache` 状态、HTTP 码、耗时、结果数、Top URL，由 `LogAiWebSearchServiceImpl` 落两张表——`log_ai_web_search`（一次检索一行：用户/原话/改写检索词/traceId/IP/成功/条数/引擎数/失败数/耗时）与 `log_ai_web_search_attempt`（每引擎一行）。审计写入 try-catch 包裹，失败仅 WARN 不影响问答；缓存命中记 `cache` 明细（未真打上游）、熔断跳过记 `cooldown_skip`（不计引擎数但留明细）。URL 默认脱敏（去 query/fragment），排障可设 `AI_WEB_SEARCH_AUDIT_MASK_URL_QUERY=false` 看完整 URL；总开关 `AI_WEB_SEARCH_AUDIT_ENABLED`。管理页「日志管理 ▸ AI日志」（`/log/ai`）的「联网审计」Tab 只读：概况卡（今日/区间次数、成功率、平均耗时、引擎失败 TOP、活跃用户、按天趋势）+ 列表（用户/引擎/成功/时间筛选）+ 明细弹窗（每引擎状态与 Top URL）；与「AI 日志」Tab 共用同一菜单入口（2026-11-29 合并）。普通 `search()` 调用路径零审计开销。
+- **提示词模板**：`ai_prompt_template` 表 + `/monitor/ai/prompt/**` 管理 + `/ai/prompt/options` 助手选项。回退链：指定模板（启用）→ 默认模板（启用）→ `chat.system-prompt` 配置 → 历史硬编码。🔴 模板只覆盖「角色设定」首段，Markdown 输出规范（模板未写明时自动追加）、RAG 引用规则（`[n]` 编号、网络/知识库来源标注、防编造）在后端固定拼接，模板无法破坏引用一致性与 Markdown 渲染。
 - **消息反馈**：`POST /ai/message/feedback`（1 赞 / -1 踩 / 0 取消），更新 `ai_message.feedback` 并落 `log_ai`（action=feedback）。
 
 ---
@@ -157,7 +158,7 @@ exe  dll  msi  apk  iso  bin  sh  bat  py  java  php  js
 
 ## 七、约束与注意
 
-- **全本地推理**：对话与向量化数据不出内网，Ollama 地址由 `AI_OLLAMA_URL` 注入；本地 CPU 推理较慢，流式问答超时 120 秒（`chat.timeout-seconds`）。⚠️ 例外：助手「联网」开关打开时，**检索关键词会发往自建 SearXNG 并经其访问公网搜索引擎**（仅查询词与引擎交互，知识库内容不出内网）。
+- **全本地推理**：对话与向量化数据不出内网，Ollama 地址由 `AI_OLLAMA_URL` 注入；本地 CPU 推理较慢，流式问答超时 120 秒（`chat.timeout-seconds`）。⚠️ 例外：助手「联网」开关打开时，**检索关键词会发往自建 SearXNG 并经其访问公网搜索引擎**（仅查询词与引擎交互，知识库内容不出内网）。联网访问的过程数据（谁/何时/原话/检索词/引擎/URL/耗时/成败）会落审计表 `log_ai_web_search*` 与应用日志 `D:\xclogs\app.log`（traceId 互通），可追溯但只含检索词与结果链接、不含网页正文（正文摘要另存 `ai_message.refs` 且经上下文预算截断）。
 - **重复解析**：`POST /ai/kb/doc/parse` 会先按 `doc_id` 清掉旧向量再重新入库，可用于失败重试与调参后重建。
 - **内容查重**：同一知识库内按 MD5 拦截重复上传/导入；`failed` 文档放行（视为未入柜，允许重传修复）；跨知识库不去重。
 - **删除语义**：删除文档时逻辑删除记录并清理其全部向量，MinIO 原始文件保留在文件中心。

@@ -2,6 +2,44 @@
   "source": "Documents/xuanchen-monolithic.sql",
   "tables": [
     {
+      "name": "ai_config",
+      "comment": "AI运行时配置（页面覆盖 application-ai.yml，保存即生效）",
+      "columns": [
+        {
+          "name": "config_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines"
+        },
+        {
+          "name": "config_value",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串"
+        },
+        {
+          "name": "update_by",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "最后修改人"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "最后修改时间"
+        }
+      ],
+      "primaryKey": [
+        "config_key"
+      ],
+      "indexes": []
+    },
+    {
       "name": "ai_document",
       "comment": "AI知识库文档",
       "columns": [
@@ -249,6 +287,74 @@
       ]
     },
     {
+      "name": "ai_kb_collaborator",
+      "comment": "AI知识库协作成员",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键（雪花）"
+        },
+        {
+          "name": "kb_id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "知识库id（ai_kb.id）"
+        },
+        {
+          "name": "username",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "协作者登录名"
+        },
+        {
+          "name": "permission",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "2",
+          "comment": "协作权限（1=可编辑，2=只读）"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建者（知识库属主）"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "uk_kb_collab",
+          "unique": true,
+          "columns": [
+            "kb_id",
+            "username"
+          ]
+        },
+        {
+          "name": "idx_kb_collab_user",
+          "unique": false,
+          "columns": [
+            "username"
+          ]
+        }
+      ]
+    },
+    {
       "name": "ai_kb_snapshot",
       "comment": "AI知识库快照（配置+文档清单，回滚走重新解析）",
       "columns": [
@@ -325,74 +431,6 @@
           "unique": false,
           "columns": [
             "kb_id"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "ai_kb_collaborator",
-      "comment": "AI知识库协作成员",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "主键（雪花）"
-        },
-        {
-          "name": "kb_id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "知识库id（ai_kb.id）"
-        },
-        {
-          "name": "username",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "协作者登录名"
-        },
-        {
-          "name": "permission",
-          "type": "tinyint(1)",
-          "nullable": false,
-          "default": "2",
-          "comment": "协作权限（1=可编辑，2=只读）"
-        },
-        {
-          "name": "create_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建者（知识库属主）"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "uk_kb_collab",
-          "unique": true,
-          "columns": [
-            "kb_id",
-            "username"
-          ]
-        },
-        {
-          "name": "idx_kb_collab_user",
-          "unique": false,
-          "columns": [
-            "username"
           ]
         }
       ]
@@ -764,44 +802,6 @@
           ]
         }
       ]
-    },
-    {
-      "name": "ai_config",
-      "comment": "AI运行时配置（页面覆盖 application-ai.yml，保存即生效）",
-      "columns": [
-        {
-          "name": "config_key",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines"
-        },
-        {
-          "name": "config_value",
-          "type": "text",
-          "nullable": true,
-          "default": null,
-          "comment": "配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串"
-        },
-        {
-          "name": "update_by",
-          "type": "varchar(64)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "最后修改人"
-        },
-        {
-          "name": "update_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "最后修改时间"
-        }
-      ],
-      "primaryKey": [
-        "config_key"
-      ],
-      "indexes": []
     },
     {
       "name": "ai_session",
@@ -2281,8 +2281,149 @@
       ]
     },
     {
+      "name": "bpm_node_execution",
+      "comment": "审批流程节点处理器执行记录",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键"
+        },
+        {
+          "name": "instance_id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "流程实例ID"
+        },
+        {
+          "name": "node_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "节点标识（BPMN id）"
+        },
+        {
+          "name": "node_name",
+          "type": "varchar(100)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "节点名称"
+        },
+        {
+          "name": "handler_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "处理器标识（BpmNodeHandler.code）"
+        },
+        {
+          "name": "phase",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default": null,
+          "comment": "执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）"
+        },
+        {
+          "name": "enter_round",
+          "type": "int",
+          "nullable": false,
+          "default": "1",
+          "comment": "节点轮次（同一节点第几次进入，驳回重入递增）"
+        },
+        {
+          "name": "status",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "0",
+          "comment": "状态（0待执行 1成功 2失败 3跳过）"
+        },
+        {
+          "name": "params",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "入参（JSON，已替换变量）"
+        },
+        {
+          "name": "result",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "出参（JSON）"
+        },
+        {
+          "name": "error",
+          "type": "varchar(1000)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "错误信息"
+        },
+        {
+          "name": "cost_ms",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "耗时（毫秒）"
+        },
+        {
+          "name": "retry_count",
+          "type": "int",
+          "nullable": true,
+          "default": "0",
+          "comment": "重试次数"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建者（操作人）"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        },
+        {
+          "name": "update_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "更新时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "uk_bpm_node_execution",
+          "unique": true,
+          "columns": [
+            "instance_id",
+            "node_key",
+            "handler_code",
+            "phase",
+            "enter_round"
+          ]
+        },
+        {
+          "name": "idx_bpm_node_execution_status",
+          "unique": false,
+          "columns": [
+            "status"
+          ]
+        }
+      ]
+    },
+    {
       "name": "bpm_node_rule",
-      "comment": "节点审批人规则",
+      "comment": "审批节点审批人规则",
       "columns": [
         {
           "name": "id",
@@ -2836,6 +2977,74 @@
       ]
     },
     {
+      "name": "file_media_transcript",
+      "comment": "文件音视频转写时间轴",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键（fileId + - + seq）"
+        },
+        {
+          "name": "file_id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "文件ID（= file_info.id）"
+        },
+        {
+          "name": "seq",
+          "type": "int",
+          "nullable": false,
+          "default": "0",
+          "comment": "第几句（从1开始）"
+        },
+        {
+          "name": "start_ms",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "开始时间（毫秒）"
+        },
+        {
+          "name": "end_ms",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "结束时间（毫秒）"
+        },
+        {
+          "name": "content",
+          "type": "mediumtext",
+          "nullable": true,
+          "default": null,
+          "comment": "该句转写文本"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "创建时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_fmt_file",
+          "unique": false,
+          "columns": [
+            "file_id",
+            "seq"
+          ]
+        }
+      ]
+    },
+    {
       "name": "file_ocr_text",
       "comment": "文件 OCR 识别文本",
       "columns": [
@@ -2913,74 +3122,6 @@
           "unique": false,
           "columns": [
             "status"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "file_media_transcript",
-      "comment": "音视频转写时间轴",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "主键（fileId + - + seq）"
-        },
-        {
-          "name": "file_id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "文件ID（= file_info.id）"
-        },
-        {
-          "name": "seq",
-          "type": "int",
-          "nullable": false,
-          "default": "0",
-          "comment": "第几句（从1开始）"
-        },
-        {
-          "name": "start_ms",
-          "type": "bigint",
-          "nullable": false,
-          "default": "0",
-          "comment": "开始时间（毫秒）"
-        },
-        {
-          "name": "end_ms",
-          "type": "bigint",
-          "nullable": false,
-          "default": "0",
-          "comment": "结束时间（毫秒）"
-        },
-        {
-          "name": "content",
-          "type": "mediumtext",
-          "nullable": true,
-          "default": null,
-          "comment": "该句转写文本"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "idx_fmt_file",
-          "unique": false,
-          "columns": [
-            "file_id",
-            "seq"
           ]
         }
       ]
@@ -3671,6 +3812,122 @@
       "indexes": []
     },
     {
+      "name": "gen_record",
+      "comment": "代码生成记录",
+      "columns": [
+        {
+          "name": "id",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": null,
+          "comment": "主键"
+        },
+        {
+          "name": "table_id",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "表配置ID"
+        },
+        {
+          "name": "table_name",
+          "type": "varchar(200)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "物理表名"
+        },
+        {
+          "name": "table_comment",
+          "type": "varchar(500)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "表注释"
+        },
+        {
+          "name": "module_name",
+          "type": "varchar(100)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "模块名"
+        },
+        {
+          "name": "package_name",
+          "type": "varchar(100)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "包名"
+        },
+        {
+          "name": "generate_type",
+          "type": "varchar(20)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "生成方式（DISK落盘/ZIP下载/PREVIEW预览）"
+        },
+        {
+          "name": "template",
+          "type": "varchar(50)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "使用的模板"
+        },
+        {
+          "name": "file_count",
+          "type": "int",
+          "nullable": true,
+          "default": "0",
+          "comment": "文件数"
+        },
+        {
+          "name": "file_list",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "comment": "文件清单（换行分隔）"
+        },
+        {
+          "name": "success",
+          "type": "tinyint(1)",
+          "nullable": true,
+          "default": "1",
+          "comment": "是否成功（1成功，0失败）"
+        },
+        {
+          "name": "message",
+          "type": "varchar(1000)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "结果说明/失败原因"
+        },
+        {
+          "name": "create_by",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "操作人"
+        },
+        {
+          "name": "create_time",
+          "type": "datetime",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "生成时间"
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "idx_gen_record_table_id",
+          "unique": false,
+          "columns": [
+            "table_id"
+          ]
+        }
+      ]
+    },
+    {
       "name": "gen_table",
       "comment": "代码生成 表",
       "columns": [
@@ -4285,263 +4542,6 @@
       ]
     },
     {
-      "name": "log_bpm_node",
-      "comment": "日志 流程节点处理器执行",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "主键"
-        },
-        {
-          "name": "instance_id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "流程实例ID"
-        },
-        {
-          "name": "node_key",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "节点标识（BPMN id）"
-        },
-        {
-          "name": "node_name",
-          "type": "varchar(100)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "节点名称"
-        },
-        {
-          "name": "handler_code",
-          "type": "varchar(64)",
-          "nullable": false,
-          "default": null,
-          "comment": "处理器标识（BpmNodeHandler.code）"
-        },
-        {
-          "name": "phase",
-          "type": "varchar(16)",
-          "nullable": false,
-          "default": null,
-          "comment": "执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）"
-        },
-        {
-          "name": "enter_round",
-          "type": "int",
-          "nullable": false,
-          "default": "1",
-          "comment": "节点轮次（同一节点第几次进入，驳回重入递增）"
-        },
-        {
-          "name": "status",
-          "type": "tinyint(1)",
-          "nullable": false,
-          "default": "0",
-          "comment": "状态（0待执行 1成功 2失败 3跳过）"
-        },
-        {
-          "name": "params",
-          "type": "text",
-          "nullable": true,
-          "default": null,
-          "comment": "入参（JSON，已替换变量）"
-        },
-        {
-          "name": "result",
-          "type": "text",
-          "nullable": true,
-          "default": null,
-          "comment": "出参（JSON）"
-        },
-        {
-          "name": "error",
-          "type": "varchar(1000)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "错误信息"
-        },
-        {
-          "name": "cost_ms",
-          "type": "int",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "耗时（毫秒）"
-        },
-        {
-          "name": "retry_count",
-          "type": "int",
-          "nullable": true,
-          "default": "0",
-          "comment": "重试次数"
-        },
-        {
-          "name": "create_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建者（操作人）"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "创建时间"
-        },
-        {
-          "name": "update_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "更新时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "uk_log_bpm_node",
-          "unique": true,
-          "columns": [
-            "instance_id",
-            "node_key",
-            "handler_code",
-            "phase",
-            "enter_round"
-          ]
-        },
-        {
-          "name": "idx_log_bpm_node_status",
-          "unique": false,
-          "columns": [
-            "status"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "log_generator",
-      "comment": "日志 代码生成",
-      "columns": [
-        {
-          "name": "id",
-          "type": "varchar(32)",
-          "nullable": false,
-          "default": null,
-          "comment": "主键"
-        },
-        {
-          "name": "table_id",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "表配置ID"
-        },
-        {
-          "name": "table_name",
-          "type": "varchar(200)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "物理表名"
-        },
-        {
-          "name": "table_comment",
-          "type": "varchar(500)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "表注释"
-        },
-        {
-          "name": "module_name",
-          "type": "varchar(100)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "模块名"
-        },
-        {
-          "name": "package_name",
-          "type": "varchar(100)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "包名"
-        },
-        {
-          "name": "generate_type",
-          "type": "varchar(20)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "生成方式（DISK落盘/ZIP下载/PREVIEW预览）"
-        },
-        {
-          "name": "template",
-          "type": "varchar(50)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "使用的模板"
-        },
-        {
-          "name": "file_count",
-          "type": "int",
-          "nullable": true,
-          "default": "0",
-          "comment": "文件数"
-        },
-        {
-          "name": "file_list",
-          "type": "text",
-          "nullable": true,
-          "default": null,
-          "comment": "文件清单（换行分隔）"
-        },
-        {
-          "name": "success",
-          "type": "tinyint(1)",
-          "nullable": true,
-          "default": "1",
-          "comment": "是否成功（1成功，0失败）"
-        },
-        {
-          "name": "message",
-          "type": "varchar(1000)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "结果说明/失败原因"
-        },
-        {
-          "name": "create_by",
-          "type": "varchar(32)",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "操作人"
-        },
-        {
-          "name": "create_time",
-          "type": "datetime",
-          "nullable": true,
-          "default": "NULL",
-          "comment": "生成时间"
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "name": "idx_table_id",
-          "unique": false,
-          "columns": [
-            "table_id"
-          ]
-        }
-      ]
-    },
-    {
       "name": "log_job",
       "comment": "日志 统一任务调度",
       "columns": [
@@ -4702,7 +4702,24 @@
       "primaryKey": [
         "id"
       ],
-      "indexes": []
+      "indexes": [
+        {
+          "name": "idx_log_login_user_time",
+          "unique": false,
+          "columns": [
+            "user_name",
+            "login_time"
+          ]
+        },
+        {
+          "name": "idx_log_login_status_time",
+          "unique": false,
+          "columns": [
+            "status",
+            "login_time"
+          ]
+        }
+      ]
     },
     {
       "name": "log_operation",
@@ -4782,7 +4799,23 @@
       "primaryKey": [
         "id"
       ],
-      "indexes": []
+      "indexes": [
+        {
+          "name": "idx_log_operation_user_time",
+          "unique": false,
+          "columns": [
+            "user_name",
+            "operation_time"
+          ]
+        },
+        {
+          "name": "idx_log_operation_time",
+          "unique": false,
+          "columns": [
+            "operation_time"
+          ]
+        }
+      ]
     },
     {
       "name": "md_dept",
@@ -4813,7 +4846,7 @@
           "name": "dept_name",
           "type": "varchar(50)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "部门名称"
         },
         {
@@ -5092,14 +5125,14 @@
           "name": "person_id",
           "type": "varchar(32)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "人员ID"
         },
         {
           "name": "dept_id",
           "type": "varchar(32)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "部门ID"
         }
       ],
@@ -5123,14 +5156,14 @@
           "name": "person_id",
           "type": "varchar(32)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "人员ID"
         },
         {
           "name": "post_id",
           "type": "varchar(32)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "岗位ID"
         }
       ],
@@ -5929,14 +5962,14 @@
           "name": "account_id",
           "type": "varchar(32)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "账号ID"
         },
         {
           "name": "role_id",
           "type": "varchar(32)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "角色ID"
         }
       ],
@@ -6300,6 +6333,13 @@
           "nullable": true,
           "default": "NULL",
           "comment": "更新时间"
+        },
+        {
+          "name": "color",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": "NULL",
+          "comment": "标签颜色（ant-design-vue 预设色名，如 green/blue/volcano/default）"
         }
       ],
       "primaryKey": [
@@ -6580,7 +6620,7 @@
           "name": "name",
           "type": "varchar(50)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "路由名称"
         },
         {
@@ -7006,14 +7046,14 @@
           "name": "role_id",
           "type": "varchar(32)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "角色ID"
         },
         {
           "name": "menu_id",
           "type": "varchar(32)",
           "nullable": true,
-          "default": "'NULL'",
+          "default": "NULL",
           "comment": "权限ID"
         }
       ],

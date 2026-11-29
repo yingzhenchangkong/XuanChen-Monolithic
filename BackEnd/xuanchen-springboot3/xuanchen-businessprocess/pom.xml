@@ -19,6 +19,11 @@
             <groupId>com.xuanchen</groupId>
             <artifactId>xuanchen-common</artifactId>
         </dependency>
+        <!-- 审批附件预览：复用文件中心的内部取数通道（属主校验由本模块业务侧把关） -->
+        <dependency>
+            <groupId>com.xuanchen</groupId>
+            <artifactId>xuanchen-filemanage</artifactId>
+        </dependency>
     </dependencies>
 
 </project>

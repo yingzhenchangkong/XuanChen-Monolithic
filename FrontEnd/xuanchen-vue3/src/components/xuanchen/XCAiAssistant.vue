@@ -131,9 +131,10 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, nextTick, watch } from 'vue';
+import { ref, shallowRef, computed, nextTick, watch } from 'vue';
 import { message } from 'ant-design-vue';
 import MarkdownIt from 'markdown-it';
+import { getMarkdownRenderer } from '@/utils/markdown';
 import { useAiChat } from '@/views/ai/assistant/useAiChat';
 import {
   healthApi,
@@ -144,13 +145,30 @@ import {
   type AiKbOptionItem,
 } from '@/views/ai/assistant/assistant.api';
 import { listPromptOptionsApi } from '@/views/ai/prompt/prompt.api';
-import { getAiQuotaMineApi, type AiQuotaMine } from '@/views/monitor/aiquota/aiquota.api';
+import { getAiQuotaMineApi, type AiQuotaMine } from '@/views/ai/aiquota/aiquota.api';
 
-const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
+/** 渲染结果缓存：流式每帧都会重渲染历史消息，按原文缓存避免重复解析 */
+const mdHtmlCache = new Map<string, string>();
+/** 同步降级渲染器：共享渲染器就绪前先用它，避免流式首帧露出 Markdown 源码 */
+const fallbackMd = new MarkdownIt({ html: false, linkify: true, breaks: true });
+/** 与文件预览共用的渲染器（highlight.js 代码高亮 + 外链 target/rel 安全属性） */
+const sharedRender = shallowRef<((src: string) => string) | null>(null);
+getMarkdownRenderer()
+  .then((r) => {
+    sharedRender.value = r;
+    mdHtmlCache.clear(); // 渲染器切换后旧缓存（无高亮）失效
+  })
+  .catch(() => { /* 加载失败时保持同步降级，不影响对话 */ });
 
-/** Markdown 安全渲染（html:false 防 XSS） */
+/** Markdown 安全渲染（html:false 防 XSS；共享渲染器就绪后自动切换） */
 function renderMd(content: string): string {
-  return md.render(content || '');
+  if (!content) return '';
+  const hit = mdHtmlCache.get(content);
+  if (hit !== undefined) return hit;
+  const html = sharedRender.value ? sharedRender.value(content) : fallbackMd.render(content);
+  if (mdHtmlCache.size > 200) mdHtmlCache.clear();
+  mdHtmlCache.set(content, html);
+  return html;
 }
 
 const {
@@ -682,6 +700,17 @@ html[data-xc-theme='route-dark'] .xc-ai-error {
   padding: 0;
 }
 
+/* highlight.js 语法配色固定为亮色，代码块统一用浅色底，避免暗色主题下代码文字不可读 */
+.xc-ai-md :deep(pre.hljs) {
+  background: #f6f8fa;
+  color: #24292e;
+}
+
+.xc-ai-md :deep(pre.hljs code) {
+  background: none;
+  color: inherit;
+}
+
 .xc-ai-md :deep(table) {
   border-collapse: collapse;
   margin: 8px 0;
@@ -698,5 +727,35 @@ html[data-xc-theme='route-dark'] .xc-ai-error {
 .xc-ai-md :deep(ol) {
   padding-left: 20px;
   margin: 6px 0;
+}
+
+.xc-ai-md :deep(h1),
+.xc-ai-md :deep(h2),
+.xc-ai-md :deep(h3),
+.xc-ai-md :deep(h4) {
+  margin: 10px 0 6px;
+  line-height: 1.4;
+}
+
+.xc-ai-md :deep(h1) { font-size: 18px; }
+.xc-ai-md :deep(h2) { font-size: 16px; }
+.xc-ai-md :deep(h3) { font-size: 15px; }
+.xc-ai-md :deep(h4) { font-size: 14px; }
+
+.xc-ai-md :deep(blockquote) {
+  margin: 6px 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--ant-color-primary, #1677ff);
+  color: var(--ant-color-text-secondary, #666);
+}
+
+.xc-ai-md :deep(a) {
+  color: var(--ant-color-primary, #1677ff);
+}
+
+.xc-ai-md :deep(hr) {
+  border: none;
+  border-top: 1px solid var(--xc-border, #e0e2e8);
+  margin: 10px 0;
 }
 </style>

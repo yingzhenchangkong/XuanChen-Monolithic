@@ -213,6 +213,8 @@ interface StepDraft {
 
 const route = useRoute();
 const router = useRouter();
+/** 接口管理列表页路由（动态菜单 path=/api/api）；旧代码写死 /openapi/api 导致返回 404 */
+const API_LIST_PATH = '/api/api';
 
 const apiId = route.params.id as string;
 const apiCode = ref('');
@@ -258,7 +260,7 @@ onMounted(async () => {
     }
     if (detailRes.code !== 200 || !detailRes.data) {
       message.error(detailRes.msg || '接口加载失败');
-      router.replace('/openapi/api');
+      router.replace(API_LIST_PATH);
       return;
     }
     const api: ApiRecord = detailRes.data;
@@ -274,7 +276,7 @@ onMounted(async () => {
     steps.value = parseStepsToDraft(api.steps ?? '[]');
   } catch {
     message.error('接口加载失败');
-    router.replace('/openapi/api');
+    router.replace(API_LIST_PATH);
   }
 });
 
@@ -602,7 +604,7 @@ const runTest = async () => {
 };
 
 const handleBack = () => {
-  router.push('/openapi/api');
+  router.push(API_LIST_PATH);
 };
 </script>
 

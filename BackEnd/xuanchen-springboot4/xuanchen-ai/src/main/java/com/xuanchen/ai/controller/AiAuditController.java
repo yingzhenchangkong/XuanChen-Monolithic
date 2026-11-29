@@ -15,14 +15,14 @@ import java.util.Map;
 
 /**
  * AI 审计日志管理（后台）。
- * <p>路径挂在 /monitor/ai/** 下，自动继承 SecurityConfig 的 admin URL 拦截，
+ * <p>路径挂在 /ai/** 下，自动继承 SecurityConfig 的 admin URL 拦截，
  * 类级 @PreAuthorize 为第二道防线。日志只读，写入由各业务链路的 log() 负责。</p>
  *
  * @author XuanChen
  * @date 2026-11-21
  */
 @RestController
-@RequestMapping("/monitor/ai/audit")
+@RequestMapping("/ai/audit")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('admin')")
 public class AiAuditController {

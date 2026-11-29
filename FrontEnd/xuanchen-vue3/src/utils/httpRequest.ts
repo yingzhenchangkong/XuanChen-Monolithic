@@ -3,6 +3,7 @@ import router, { clearDynamicRoutes } from "@/router";
 import { message } from "ant-design-vue";
 import { useAuthStore, useMenuStore, useWebSocketStore } from "@/stores";
 import type { LoginResult, Result } from "@/types/api";
+import { normalizeApiDateTimes } from "@/utils/timeFormat";
 
 // 强制改密专用业务码，需与后端 JwtAuthenticationFilter.PWD_RESET_REQUIRED_CODE 保持一致
 const PWD_RESET_REQUIRED_CODE = 4030
@@ -155,6 +156,9 @@ export const bootstrapSessionByRefreshToken = (): Promise<boolean> =>
 //响应拦截器
 service.interceptors.response.use(
   (response) => { //对响应数据做点什么
+    // 后端 LocalDateTime 默认序列化为带 T 的 ISO 串；在这里统一转成可读格式，
+    // 避免每个列表/详情/弹窗页面各写一套格式化且漏改（AI 日志操作时间即因此出现 T）
+    normalizeApiDateTimes(response.data);
     return response.data;
   },
   async (error) => { //对响应错误做点什么

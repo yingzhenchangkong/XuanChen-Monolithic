@@ -20,6 +20,9 @@ import com.xuanchen.businessprocess.record.mapper.BpmRecordMapper;
 import com.xuanchen.businessprocess.support.mapper.BpmSupportMapper;
 import com.xuanchen.businessprocess.task.entity.BpmTask;
 import com.xuanchen.businessprocess.task.mapper.BpmTaskMapper;
+import com.xuanchen.filemanage.office.OfficeEditService;
+import com.xuanchen.filemanage.service.IFileInfoService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -37,6 +40,7 @@ import java.util.Set;
  * @author XuanChen
  * @date 2026-10-23
  */
+@Slf4j
 @Service
 public class BpmInstanceServiceImpl extends ServiceImpl<BpmInstanceMapper, BpmInstance>
         implements IBpmInstanceService {
@@ -53,6 +57,10 @@ public class BpmInstanceServiceImpl extends ServiceImpl<BpmInstanceMapper, BpmIn
     private BpmTaskMapper taskMapper;
     @Autowired
     private BpmSupportMapper supportMapper;
+    @Autowired
+    private IFileInfoService fileInfoService;
+    @Autowired
+    private OfficeEditService officeEditService;
 
     @Override
     public String submit(String userName, BpmSubmitDTO dto) {
@@ -158,6 +166,109 @@ public class BpmInstanceServiceImpl extends ServiceImpl<BpmInstanceMapper, BpmIn
     @Override
     public String urge(String userName, String instanceId) {
         return engine.urge(userName, instanceId);
+    }
+
+    // ---------- 审批附件预览：业务侧鉴权 + 文件中心内部通道 ----------
+
+    /** 文本预览单次最大读取字节（与文件中心 /fileinfo/text 口径一致） */
+    private static final int FILE_TEXT_MAX_BYTES = 512 * 1024;
+
+    @Override
+    public String fileViewUrl(String instanceId, String fileId, String username, boolean isAdmin, boolean inline) {
+        checkFileAccess(instanceId, fileId, username, isAdmin);
+        log.info("审批附件预览 username={} instanceId={} fileId={} action=viewUrl", username, instanceId, fileId);
+        return fileInfoService.getUrlInternal(fileId, inline);
+    }
+
+    @Override
+    public Map<String, Object> fileText(String instanceId, String fileId, String username, boolean isAdmin,
+                                        String charset) {
+        checkFileAccess(instanceId, fileId, username, isAdmin);
+        log.info("审批附件预览 username={} instanceId={} fileId={} action=text", username, instanceId, fileId);
+        return fileInfoService.textContentInternal(fileId, charset, FILE_TEXT_MAX_BYTES);
+    }
+
+    @Override
+    public Map<String, Object> fileOfficeConfig(String instanceId, String fileId, String username, boolean isAdmin,
+                                                String theme) {
+        checkFileAccess(instanceId, fileId, username, isAdmin);
+        log.info("审批附件预览 username={} instanceId={} fileId={} action=officeConfig", username, instanceId, fileId);
+        return officeEditService.buildConfigInternal(fileId, username, true, theme);
+    }
+
+    /**
+     * 附件预览统一鉴权，两道防线缺一不可：
+     * <ol>
+     *   <li>文件 ID 白名单：必须出现在本实例 form_data 的附件字段里（防止内部通道变成任意文件读取）；</li>
+     *   <li>身份：admin / 发起人 / 任务审批人（含已处理、已作废）/ 历史审批记录操作人。</li>
+     * </ol>
+     */
+    private void checkFileAccess(String instanceId, String fileId, String username, boolean isAdmin) {
+        if (StringUtil.isEmpty(username)) {
+            throw new IllegalArgumentException("请先登录！");
+        }
+        BpmInstance instance = this.getById(instanceId);
+        if (instance == null || (instance.getDelFlag() != null && instance.getDelFlag() == 1)) {
+            throw new IllegalArgumentException("流程实例不存在！");
+        }
+        if (StringUtil.isEmpty(fileId) || !collectAttachmentIds(instance.getFormData()).contains(fileId)) {
+            throw new IllegalArgumentException("该文件不在本流程的申请附件中！");
+        }
+        if (isAdmin || username.equals(instance.getApplyUser())) {
+            return;
+        }
+        Long taskCount = taskMapper.selectCount(new LambdaQueryWrapper<BpmTask>()
+                .eq(BpmTask::getInstanceId, instanceId).eq(BpmTask::getAssignee, username));
+        if (taskCount != null && taskCount > 0) {
+            return;
+        }
+        Long recordCount = recordMapper.selectCount(new LambdaQueryWrapper<BpmRecord>()
+                .eq(BpmRecord::getInstanceId, instanceId).eq(BpmRecord::getOperator, username));
+        if (recordCount != null && recordCount > 0) {
+            return;
+        }
+        throw new IllegalArgumentException("无权查看该流程的申请附件！");
+    }
+
+    /**
+     * 从表单快照里收集附件文件 ID：凡是形如 {id,name} 的对象（数组元素或单值）都算附件，
+     * 只认雪花 ID 形态，避免把其他业务字段误当文件。属性层级做深度上限，防御异常大 JSON。
+     */
+    private Set<String> collectAttachmentIds(String formDataJson) {
+        Set<String> ids = new HashSet<>();
+        if (StringUtil.isEmpty(formDataJson)) {
+            return ids;
+        }
+        try {
+            collectAttachmentIds(JsonUtils.fromJson(formDataJson, Object.class), ids, 0);
+        } catch (Exception e) {
+            log.warn("解析流程表单附件白名单失败 instanceFormData={}", formDataJson, e);
+        }
+        return ids;
+    }
+
+    private void collectAttachmentIds(Object node, Set<String> ids, int depth) {
+        if (node == null || depth > 6) {
+            return;
+        }
+        if (node instanceof Map<?, ?> map) {
+            Object id = map.get("id");
+            Object name = map.get("name");
+            if (id != null && name != null) {
+                String fileId = String.valueOf(id);
+                if (fileId.matches("\\d{10,}")) {
+                    ids.add(fileId);
+                }
+                return;
+            }
+            for (Object value : map.values()) {
+                collectAttachmentIds(value, ids, depth + 1);
+            }
+        } else if (node instanceof Iterable<?> iterable) {
+            for (Object item : iterable) {
+                collectAttachmentIds(item, ids, depth + 1);
+            }
+        }
     }
 
     /** 登录名 → 昵称回填（通用反射取值方法引用写法） */

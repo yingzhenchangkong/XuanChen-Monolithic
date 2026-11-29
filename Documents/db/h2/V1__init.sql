@@ -6,6 +6,19 @@
 --   本脚本用 H2 原生类型与小写裸标识符，索引名已加表名前缀（schema 作用域唯一）；
 --   重复执行前请先清空目标库。
 
+CREATE TABLE ai_config (
+  config_key varchar(64) NOT NULL,
+  config_value clob NULL,
+  update_by varchar(64) NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (config_key)
+);
+COMMENT ON TABLE ai_config IS 'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）';
+COMMENT ON COLUMN ai_config.config_key IS '配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines';
+COMMENT ON COLUMN ai_config.config_value IS '配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串';
+COMMENT ON COLUMN ai_config.update_by IS '最后修改人';
+COMMENT ON COLUMN ai_config.update_time IS '最后修改时间';
+
 CREATE TABLE ai_document (
   id varchar(32) NOT NULL,
   kb_id varchar(32) NOT NULL,
@@ -76,6 +89,25 @@ COMMENT ON COLUMN ai_kb.update_by IS '更新人';
 COMMENT ON COLUMN ai_kb.update_time IS '更新时间';
 CREATE INDEX idx_ai_kb_idx_ai_kb_name ON ai_kb (kb_name);
 
+CREATE TABLE ai_kb_collaborator (
+  id varchar(32) NOT NULL,
+  kb_id varchar(32) NOT NULL,
+  username varchar(64) NOT NULL,
+  permission tinyint NOT NULL DEFAULT 2,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE ai_kb_collaborator IS 'AI知识库协作成员';
+COMMENT ON COLUMN ai_kb_collaborator.id IS '主键（雪花）';
+COMMENT ON COLUMN ai_kb_collaborator.kb_id IS '知识库id（ai_kb.id）';
+COMMENT ON COLUMN ai_kb_collaborator.username IS '协作者登录名';
+COMMENT ON COLUMN ai_kb_collaborator.permission IS '协作权限（1=可编辑，2=只读）';
+COMMENT ON COLUMN ai_kb_collaborator.create_by IS '创建者（知识库属主）';
+COMMENT ON COLUMN ai_kb_collaborator.create_time IS '创建时间';
+CREATE UNIQUE INDEX idx_ai_kb_collaborator_uk_kb_collab ON ai_kb_collaborator (kb_id, username);
+CREATE INDEX idx_ai_kb_collaborator_idx_kb_collab_user ON ai_kb_collaborator (username);
+
 CREATE TABLE ai_kb_snapshot (
   id varchar(32) NOT NULL,
   kb_id varchar(32) NOT NULL,
@@ -99,25 +131,6 @@ COMMENT ON COLUMN ai_kb_snapshot.remark IS '备注';
 COMMENT ON COLUMN ai_kb_snapshot.create_by IS '创建人';
 COMMENT ON COLUMN ai_kb_snapshot.create_time IS '创建时间';
 CREATE INDEX idx_ai_kb_snapshot_idx_ai_kbsnap_kb ON ai_kb_snapshot (kb_id);
-
-CREATE TABLE ai_kb_collaborator (
-  id varchar(32) NOT NULL,
-  kb_id varchar(32) NOT NULL,
-  username varchar(64) NOT NULL,
-  permission tinyint NOT NULL DEFAULT 2,
-  create_by varchar(32) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE ai_kb_collaborator IS 'AI知识库协作成员';
-COMMENT ON COLUMN ai_kb_collaborator.id IS '主键（雪花）';
-COMMENT ON COLUMN ai_kb_collaborator.kb_id IS '知识库id（ai_kb.id）';
-COMMENT ON COLUMN ai_kb_collaborator.username IS '协作者登录名';
-COMMENT ON COLUMN ai_kb_collaborator.permission IS '协作权限（1=可编辑，2=只读）';
-COMMENT ON COLUMN ai_kb_collaborator.create_by IS '创建者（知识库属主）';
-COMMENT ON COLUMN ai_kb_collaborator.create_time IS '创建时间';
-CREATE UNIQUE INDEX idx_ai_kb_collaborator_uk_kb_collab ON ai_kb_collaborator (kb_id, username);
-CREATE INDEX idx_ai_kb_collaborator_idx_kb_collab_user ON ai_kb_collaborator (username);
 
 CREATE TABLE ai_message (
   id varchar(32) NOT NULL,
@@ -227,19 +240,6 @@ COMMENT ON COLUMN ai_quota_rule.update_by IS '更新人';
 COMMENT ON COLUMN ai_quota_rule.update_time IS '更新时间';
 CREATE UNIQUE INDEX idx_ai_quota_rule_uk_ai_quota_rule_scope ON ai_quota_rule (scope_type, scope_value);
 
-CREATE TABLE ai_config (
-  config_key varchar(64) NOT NULL,
-  config_value clob NULL,
-  update_by varchar(64) NULL DEFAULT NULL,
-  update_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (config_key)
-);
-COMMENT ON TABLE ai_config IS 'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）';
-COMMENT ON COLUMN ai_config.config_key IS '配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines';
-COMMENT ON COLUMN ai_config.config_value IS '配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串';
-COMMENT ON COLUMN ai_config.update_by IS '最后修改人';
-COMMENT ON COLUMN ai_config.update_time IS '最后修改时间';
-
 CREATE TABLE ai_session (
   id varchar(32) NOT NULL,
   user_name varchar(64) NOT NULL,
@@ -257,6 +257,47 @@ COMMENT ON COLUMN ai_session.kb_ids IS '会话绑定的知识库id列表';
 COMMENT ON COLUMN ai_session.create_time IS '创建时间';
 COMMENT ON COLUMN ai_session.update_time IS '更新时间';
 CREATE INDEX idx_ai_session_idx_ai_session_user ON ai_session (user_name);
+
+-- ----------------------------
+-- Table structure for log_ai_web_search
+-- ----------------------------
+CREATE TABLE log_ai_web_search (
+  id varchar(32) NOT NULL,
+  username varchar(64) NULL,
+  session_id varchar(32) NULL,
+  question varchar(500) NULL,
+  search_query varchar(500) NULL,
+  trace_id varchar(64) NULL,
+  client_ip varchar(64) NULL,
+  cache_hit boolean NULL DEFAULT 0,
+  success boolean NULL DEFAULT 0,
+  result_count int NULL DEFAULT 0,
+  engine_count int NULL DEFAULT 0,
+  fail_count int NULL DEFAULT 0,
+  total_ms int NULL DEFAULT 0,
+  error_msg varchar(500) NULL,
+  create_time timestamp NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE log_ai_web_search IS 'AI联网搜索审计（主表，一次联网检索一行）';
+
+-- ----------------------------
+-- Table structure for log_ai_web_search_attempt
+-- ----------------------------
+CREATE TABLE log_ai_web_search_attempt (
+  id varchar(32) NOT NULL,
+  log_id varchar(32) NULL,
+  engine varchar(32) NULL,
+  status varchar(20) NULL,
+  http_status int NULL,
+  result_count int NULL DEFAULT 0,
+  cost_ms int NULL DEFAULT 0,
+  error_msg varchar(500) NULL,
+  top_urls clob NULL,
+  create_time timestamp NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE log_ai_web_search_attempt IS 'AI联网搜索审计明细（每个被引擎尝试一行）';
 
 CREATE TABLE api_collect (
   id varchar(32) NOT NULL,
@@ -662,6 +703,45 @@ COMMENT ON COLUMN bpm_node.approval_mode IS '审批方式（1或签 2会签，�
 COMMENT ON COLUMN bpm_node.sort_no IS '排序码';
 CREATE INDEX idx_bpm_node_idx_bpm_node_def ON bpm_node (definition_id);
 
+CREATE TABLE bpm_node_execution (
+  id varchar(32) NOT NULL,
+  instance_id varchar(32) NOT NULL,
+  node_key varchar(64) NOT NULL,
+  node_name varchar(100) NULL DEFAULT NULL,
+  handler_code varchar(64) NOT NULL,
+  phase varchar(16) NOT NULL,
+  enter_round integer NOT NULL DEFAULT 1,
+  status tinyint NOT NULL DEFAULT 0,
+  params clob NULL,
+  result clob NULL,
+  error varchar(1000) NULL DEFAULT NULL,
+  cost_ms integer NULL DEFAULT NULL,
+  retry_count integer NULL DEFAULT 0,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  update_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE bpm_node_execution IS '审批流程节点处理器执行记录';
+COMMENT ON COLUMN bpm_node_execution.id IS '主键';
+COMMENT ON COLUMN bpm_node_execution.instance_id IS '流程实例ID';
+COMMENT ON COLUMN bpm_node_execution.node_key IS '节点标识（BPMN id）';
+COMMENT ON COLUMN bpm_node_execution.node_name IS '节点名称';
+COMMENT ON COLUMN bpm_node_execution.handler_code IS '处理器标识（BpmNodeHandler.code）';
+COMMENT ON COLUMN bpm_node_execution.phase IS '执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）';
+COMMENT ON COLUMN bpm_node_execution.enter_round IS '节点轮次（同一节点第几次进入，驳回重入递增）';
+COMMENT ON COLUMN bpm_node_execution.status IS '状态（0待执行 1成功 2失败 3跳过）';
+COMMENT ON COLUMN bpm_node_execution.params IS '入参（JSON，已替换变量）';
+COMMENT ON COLUMN bpm_node_execution.result IS '出参（JSON）';
+COMMENT ON COLUMN bpm_node_execution.error IS '错误信息';
+COMMENT ON COLUMN bpm_node_execution.cost_ms IS '耗时（毫秒）';
+COMMENT ON COLUMN bpm_node_execution.retry_count IS '重试次数';
+COMMENT ON COLUMN bpm_node_execution.create_by IS '创建者（操作人）';
+COMMENT ON COLUMN bpm_node_execution.create_time IS '创建时间';
+COMMENT ON COLUMN bpm_node_execution.update_time IS '更新时间';
+CREATE UNIQUE INDEX idx_bpm_node_execution_uk_bpm_node_execution ON bpm_node_execution (instance_id, node_key, handler_code, phase, enter_round);
+CREATE INDEX idx_bpm_node_execution_idx_bpm_node_execution_status ON bpm_node_execution (status);
+
 CREATE TABLE bpm_node_rule (
   id varchar(32) NOT NULL,
   definition_id varchar(32) NOT NULL,
@@ -671,7 +751,7 @@ CREATE TABLE bpm_node_rule (
   sort_no integer NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
-COMMENT ON TABLE bpm_node_rule IS '节点审批人规则';
+COMMENT ON TABLE bpm_node_rule IS '审批节点审批人规则';
 COMMENT ON COLUMN bpm_node_rule.id IS '主键';
 COMMENT ON COLUMN bpm_node_rule.definition_id IS '流程定义ID';
 COMMENT ON COLUMN bpm_node_rule.node_key IS '节点标识';
@@ -818,6 +898,26 @@ CREATE INDEX idx_file_info_idx_file_info_md5 ON file_info (md5);
 CREATE INDEX idx_file_info_idx_file_info_recycle ON file_info (username, delete_time);
 CREATE INDEX idx_file_info_idx_file_info_folder ON file_info (username, folder_id);
 
+CREATE TABLE file_media_transcript (
+  id varchar(64) NOT NULL,
+  file_id varchar(32) NOT NULL,
+  seq integer NOT NULL DEFAULT 0,
+  start_ms bigint NOT NULL DEFAULT 0,
+  end_ms bigint NOT NULL DEFAULT 0,
+  content clob NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE file_media_transcript IS '文件音视频转写时间轴';
+COMMENT ON COLUMN file_media_transcript.id IS '主键（fileId + - + seq）';
+COMMENT ON COLUMN file_media_transcript.file_id IS '文件ID（= file_info.id）';
+COMMENT ON COLUMN file_media_transcript.seq IS '第几句（从1开始）';
+COMMENT ON COLUMN file_media_transcript.start_ms IS '开始时间（毫秒）';
+COMMENT ON COLUMN file_media_transcript.end_ms IS '结束时间（毫秒）';
+COMMENT ON COLUMN file_media_transcript.content IS '该句转写文本';
+COMMENT ON COLUMN file_media_transcript.create_time IS '创建时间';
+CREATE INDEX idx_file_media_transcript_idx_fmt_file ON file_media_transcript (file_id, seq);
+
 CREATE TABLE file_ocr_text (
   id varchar(32) NOT NULL,
   file_name varchar(255) NULL DEFAULT NULL,
@@ -840,26 +940,6 @@ COMMENT ON COLUMN file_ocr_text.create_time IS '创建时间';
 COMMENT ON COLUMN file_ocr_text.update_time IS '更新时间';
 CREATE INDEX idx_file_ocr_text_idx_file_ocr_user ON file_ocr_text (username, create_time);
 CREATE INDEX idx_file_ocr_text_idx_file_ocr_status ON file_ocr_text (status);
-
-CREATE TABLE file_media_transcript (
-  id varchar(64) NOT NULL,
-  file_id varchar(32) NOT NULL,
-  seq integer NOT NULL DEFAULT 0,
-  start_ms bigint NOT NULL DEFAULT 0,
-  end_ms bigint NOT NULL DEFAULT 0,
-  content clob NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE file_media_transcript IS '音视频转写时间轴';
-COMMENT ON COLUMN file_media_transcript.id IS '主键（fileId + - + seq）';
-COMMENT ON COLUMN file_media_transcript.file_id IS '文件ID（= file_info.id）';
-COMMENT ON COLUMN file_media_transcript.seq IS '第几句（从1开始）';
-COMMENT ON COLUMN file_media_transcript.start_ms IS '开始时间（毫秒）';
-COMMENT ON COLUMN file_media_transcript.end_ms IS '结束时间（毫秒）';
-COMMENT ON COLUMN file_media_transcript.content IS '该句转写文本';
-COMMENT ON COLUMN file_media_transcript.create_time IS '创建时间';
-CREATE INDEX idx_file_media_transcript_idx_fmt_file ON file_media_transcript (file_id, seq);
 
 CREATE TABLE file_quota (
   id varchar(32) NOT NULL,
@@ -1056,6 +1136,40 @@ COMMENT ON COLUMN gen_project_profile.create_time IS '创建时间';
 COMMENT ON COLUMN gen_project_profile.update_by IS '更新者';
 COMMENT ON COLUMN gen_project_profile.update_time IS '更新时间';
 
+CREATE TABLE gen_record (
+  id varchar(32) NOT NULL,
+  table_id varchar(32) NULL DEFAULT NULL,
+  table_name varchar(200) NULL DEFAULT NULL,
+  table_comment varchar(500) NULL DEFAULT NULL,
+  module_name varchar(100) NULL DEFAULT NULL,
+  package_name varchar(100) NULL DEFAULT NULL,
+  generate_type varchar(20) NULL DEFAULT NULL,
+  template varchar(50) NULL DEFAULT NULL,
+  file_count integer NULL DEFAULT 0,
+  file_list clob NULL,
+  success tinyint NULL DEFAULT 1,
+  message varchar(1000) NULL DEFAULT NULL,
+  create_by varchar(32) NULL DEFAULT NULL,
+  create_time timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+COMMENT ON TABLE gen_record IS '代码生成记录';
+COMMENT ON COLUMN gen_record.id IS '主键';
+COMMENT ON COLUMN gen_record.table_id IS '表配置ID';
+COMMENT ON COLUMN gen_record.table_name IS '物理表名';
+COMMENT ON COLUMN gen_record.table_comment IS '表注释';
+COMMENT ON COLUMN gen_record.module_name IS '模块名';
+COMMENT ON COLUMN gen_record.package_name IS '包名';
+COMMENT ON COLUMN gen_record.generate_type IS '生成方式（DISK落盘/ZIP下载/PREVIEW预览）';
+COMMENT ON COLUMN gen_record.template IS '使用的模板';
+COMMENT ON COLUMN gen_record.file_count IS '文件数';
+COMMENT ON COLUMN gen_record.file_list IS '文件清单（换行分隔）';
+COMMENT ON COLUMN gen_record.success IS '是否成功（1成功，0失败）';
+COMMENT ON COLUMN gen_record.message IS '结果说明/失败原因';
+COMMENT ON COLUMN gen_record.create_by IS '操作人';
+COMMENT ON COLUMN gen_record.create_time IS '生成时间';
+CREATE INDEX idx_gen_record_idx_gen_record_table_id ON gen_record (table_id);
+
 CREATE TABLE gen_table (
   id varchar(32) NOT NULL,
   database_id varchar(32) NULL DEFAULT NULL,
@@ -1236,79 +1350,6 @@ COMMENT ON COLUMN log_api.create_time IS '调用时间';
 CREATE INDEX idx_log_api_idx_open_log_code_time ON log_api (api_code, create_time);
 CREATE INDEX idx_log_api_idx_log_api_time ON log_api (create_time);
 
-CREATE TABLE log_bpm_node (
-  id varchar(32) NOT NULL,
-  instance_id varchar(32) NOT NULL,
-  node_key varchar(64) NOT NULL,
-  node_name varchar(100) NULL DEFAULT NULL,
-  handler_code varchar(64) NOT NULL,
-  phase varchar(16) NOT NULL,
-  enter_round integer NOT NULL DEFAULT 1,
-  status tinyint NOT NULL DEFAULT 0,
-  params clob NULL,
-  result clob NULL,
-  error varchar(1000) NULL DEFAULT NULL,
-  cost_ms integer NULL DEFAULT NULL,
-  retry_count integer NULL DEFAULT 0,
-  create_by varchar(32) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  update_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE log_bpm_node IS '日志 流程节点处理器执行';
-COMMENT ON COLUMN log_bpm_node.id IS '主键';
-COMMENT ON COLUMN log_bpm_node.instance_id IS '流程实例ID';
-COMMENT ON COLUMN log_bpm_node.node_key IS '节点标识（BPMN id）';
-COMMENT ON COLUMN log_bpm_node.node_name IS '节点名称';
-COMMENT ON COLUMN log_bpm_node.handler_code IS '处理器标识（BpmNodeHandler.code）';
-COMMENT ON COLUMN log_bpm_node.phase IS '执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）';
-COMMENT ON COLUMN log_bpm_node.enter_round IS '节点轮次（同一节点第几次进入，驳回重入递增）';
-COMMENT ON COLUMN log_bpm_node.status IS '状态（0待执行 1成功 2失败 3跳过）';
-COMMENT ON COLUMN log_bpm_node.params IS '入参（JSON，已替换变量）';
-COMMENT ON COLUMN log_bpm_node.result IS '出参（JSON）';
-COMMENT ON COLUMN log_bpm_node.error IS '错误信息';
-COMMENT ON COLUMN log_bpm_node.cost_ms IS '耗时（毫秒）';
-COMMENT ON COLUMN log_bpm_node.retry_count IS '重试次数';
-COMMENT ON COLUMN log_bpm_node.create_by IS '创建者（操作人）';
-COMMENT ON COLUMN log_bpm_node.create_time IS '创建时间';
-COMMENT ON COLUMN log_bpm_node.update_time IS '更新时间';
-CREATE UNIQUE INDEX idx_log_bpm_node_uk_log_bpm_node ON log_bpm_node (instance_id, node_key, handler_code, phase, enter_round);
-CREATE INDEX idx_log_bpm_node_idx_log_bpm_node_status ON log_bpm_node (status);
-
-CREATE TABLE log_generator (
-  id varchar(32) NOT NULL,
-  table_id varchar(32) NULL DEFAULT NULL,
-  table_name varchar(200) NULL DEFAULT NULL,
-  table_comment varchar(500) NULL DEFAULT NULL,
-  module_name varchar(100) NULL DEFAULT NULL,
-  package_name varchar(100) NULL DEFAULT NULL,
-  generate_type varchar(20) NULL DEFAULT NULL,
-  template varchar(50) NULL DEFAULT NULL,
-  file_count integer NULL DEFAULT 0,
-  file_list clob NULL,
-  success tinyint NULL DEFAULT 1,
-  message varchar(1000) NULL DEFAULT NULL,
-  create_by varchar(32) NULL DEFAULT NULL,
-  create_time timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (id)
-);
-COMMENT ON TABLE log_generator IS '日志 代码生成';
-COMMENT ON COLUMN log_generator.id IS '主键';
-COMMENT ON COLUMN log_generator.table_id IS '表配置ID';
-COMMENT ON COLUMN log_generator.table_name IS '物理表名';
-COMMENT ON COLUMN log_generator.table_comment IS '表注释';
-COMMENT ON COLUMN log_generator.module_name IS '模块名';
-COMMENT ON COLUMN log_generator.package_name IS '包名';
-COMMENT ON COLUMN log_generator.generate_type IS '生成方式（DISK落盘/ZIP下载/PREVIEW预览）';
-COMMENT ON COLUMN log_generator.template IS '使用的模板';
-COMMENT ON COLUMN log_generator.file_count IS '文件数';
-COMMENT ON COLUMN log_generator.file_list IS '文件清单（换行分隔）';
-COMMENT ON COLUMN log_generator.success IS '是否成功（1成功，0失败）';
-COMMENT ON COLUMN log_generator.message IS '结果说明/失败原因';
-COMMENT ON COLUMN log_generator.create_by IS '操作人';
-COMMENT ON COLUMN log_generator.create_time IS '生成时间';
-CREATE INDEX idx_log_generator_idx_table_id ON log_generator (table_id);
-
 CREATE TABLE log_job (
   id varchar(32) NOT NULL,
   job_id varchar(32) NOT NULL,
@@ -1348,6 +1389,8 @@ COMMENT ON COLUMN log_login.login_time IS '登录时间';
 COMMENT ON COLUMN log_login.ip_address IS '登录IP地址';
 COMMENT ON COLUMN log_login.status IS '登录状态(0失败1成功)';
 COMMENT ON COLUMN log_login.description IS '描述信息';
+CREATE INDEX idx_log_login_idx_log_login_user_time ON log_login (user_name, login_time);
+CREATE INDEX idx_log_login_idx_log_login_status_time ON log_login (status, login_time);
 
 CREATE TABLE log_operation (
   id varchar(32) NOT NULL,
@@ -1373,12 +1416,14 @@ COMMENT ON COLUMN log_operation.request_url IS '请求URL';
 COMMENT ON COLUMN log_operation.request_params IS '请求参数';
 COMMENT ON COLUMN log_operation.status IS '操作状态(0失败1成功)';
 COMMENT ON COLUMN log_operation.description IS '操作描述';
+CREATE INDEX idx_log_operation_idx_log_operation_user_time ON log_operation (user_name, operation_time);
+CREATE INDEX idx_log_operation_idx_log_operation_time ON log_operation (operation_time);
 
 CREATE TABLE md_dept (
   id varchar(32) NOT NULL,
   dept_code varchar(255) NULL DEFAULT NULL,
   parent_dept_code varchar(32) NULL DEFAULT NULL,
-  dept_name varchar(50) NULL DEFAULT 'NULL',
+  dept_name varchar(50) NULL DEFAULT NULL,
   is_leaf tinyint NULL DEFAULT NULL,
   order_no integer NULL DEFAULT NULL,
   status tinyint NULL DEFAULT NULL,
@@ -1464,8 +1509,8 @@ COMMENT ON COLUMN md_person.update_time IS '更新时间';
 
 CREATE TABLE md_person_dept (
   id varchar(32) NOT NULL,
-  person_id varchar(32) NULL DEFAULT 'NULL',
-  dept_id varchar(32) NULL DEFAULT 'NULL',
+  person_id varchar(32) NULL DEFAULT NULL,
+  dept_id varchar(32) NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
 COMMENT ON TABLE md_person_dept IS '主数据 人员 部门 关系表';
@@ -1475,8 +1520,8 @@ COMMENT ON COLUMN md_person_dept.dept_id IS '部门ID';
 
 CREATE TABLE md_person_post (
   id varchar(32) NOT NULL,
-  person_id varchar(32) NULL DEFAULT 'NULL',
-  post_id varchar(32) NULL DEFAULT 'NULL',
+  person_id varchar(32) NULL DEFAULT NULL,
+  post_id varchar(32) NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
 COMMENT ON TABLE md_person_post IS '主数据 人员 岗位 关系表';
@@ -1715,8 +1760,8 @@ COMMENT ON COLUMN sys_account.theme IS '界面主题偏好（classic/ink/inkDark
 
 CREATE TABLE sys_account_role (
   id varchar(32) NOT NULL,
-  account_id varchar(32) NULL DEFAULT 'NULL',
-  role_id varchar(32) NULL DEFAULT 'NULL',
+  account_id varchar(32) NULL DEFAULT NULL,
+  role_id varchar(32) NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
 COMMENT ON TABLE sys_account_role IS '账号角色关系表';
@@ -1821,6 +1866,7 @@ CREATE TABLE sys_dict_item (
   create_time timestamp NULL DEFAULT NULL,
   update_by varchar(32) NULL DEFAULT NULL,
   update_time timestamp NULL DEFAULT NULL,
+  color varchar(32) NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
 COMMENT ON TABLE sys_dict_item IS '字典明细表';
@@ -1835,6 +1881,7 @@ COMMENT ON COLUMN sys_dict_item.create_by IS '创建人';
 COMMENT ON COLUMN sys_dict_item.create_time IS '创建时间';
 COMMENT ON COLUMN sys_dict_item.update_by IS '更新人';
 COMMENT ON COLUMN sys_dict_item.update_time IS '更新时间';
+COMMENT ON COLUMN sys_dict_item.color IS '标签颜色（ant-design-vue 预设色名，如 green/blue/volcano/default）';
 
 CREATE TABLE sys_job (
   id varchar(32) NOT NULL,
@@ -1898,7 +1945,7 @@ CREATE TABLE sys_menu (
   id varchar(32) NOT NULL,
   parent_id varchar(32) NULL DEFAULT NULL,
   path varchar(255) NULL DEFAULT NULL,
-  name varchar(50) NULL DEFAULT 'NULL',
+  name varchar(50) NULL DEFAULT NULL,
   component varchar(255) NULL DEFAULT NULL,
   perms varchar(100) NULL DEFAULT NULL,
   title varchar(50) NULL DEFAULT NULL,
@@ -2027,8 +2074,8 @@ COMMENT ON COLUMN sys_role.update_time IS '更新时间';
 
 CREATE TABLE sys_role_menu (
   id varchar(32) NOT NULL,
-  role_id varchar(32) NULL DEFAULT 'NULL',
-  menu_id varchar(32) NULL DEFAULT 'NULL',
+  role_id varchar(32) NULL DEFAULT NULL,
+  menu_id varchar(32) NULL DEFAULT NULL,
   PRIMARY KEY (id)
 );
 COMMENT ON TABLE sys_role_menu IS '角色权限关系表';

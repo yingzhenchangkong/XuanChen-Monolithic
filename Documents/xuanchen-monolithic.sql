@@ -11,11 +11,27 @@
  Target Server Version : 80046 (8.0.46)
  File Encoding         : 65001
 
- Date: 21/11/2026 21:51:15
+ Date: 27/11/2026 08:15:06
 */
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
+
+-- ----------------------------
+-- Table structure for ai_config
+-- ----------------------------
+DROP TABLE IF EXISTS `ai_config`;
+CREATE TABLE `ai_config`  (
+  `config_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines',
+  `config_value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串',
+  `update_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '最后修改人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '最后修改时间',
+  PRIMARY KEY (`config_key`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of ai_config
+-- ----------------------------
 
 -- ----------------------------
 -- Table structure for ai_document
@@ -76,6 +92,26 @@ INSERT INTO `ai_kb` VALUES ('2116899184253333506', '个人知识库', NULL, 'bge
 INSERT INTO `ai_kb` VALUES ('2116899211285622786', '公司知识库', NULL, 'bge-m3', 500, 50, 1, 1, 0, 'admin4', '2026-11-01 22:24:37', 'admin4', '2026-11-01 22:24:37');
 
 -- ----------------------------
+-- Table structure for ai_kb_collaborator
+-- ----------------------------
+DROP TABLE IF EXISTS `ai_kb_collaborator`;
+CREATE TABLE `ai_kb_collaborator`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键（雪花）',
+  `kb_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '知识库id（ai_kb.id）',
+  `username` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '协作者登录名',
+  `permission` tinyint(1) NOT NULL DEFAULT 2 COMMENT '协作权限（1=可编辑，2=只读）',
+  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建者（知识库属主）',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_kb_collab`(`kb_id` ASC, `username` ASC) USING BTREE,
+  INDEX `idx_kb_collab_user`(`username` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI知识库协作成员' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of ai_kb_collaborator
+-- ----------------------------
+
+-- ----------------------------
 -- Table structure for ai_kb_snapshot
 -- ----------------------------
 DROP TABLE IF EXISTS `ai_kb_snapshot`;
@@ -94,23 +130,7 @@ CREATE TABLE `ai_kb_snapshot`  (
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI知识库快照（配置+文档清单，回滚走重新解析）' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
--- Table structure for ai_kb_collaborator
--- ----------------------------
-DROP TABLE IF EXISTS `ai_kb_collaborator`;
-CREATE TABLE `ai_kb_collaborator`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键（雪花）',
-  `kb_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '知识库id（ai_kb.id）',
-  `username` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '协作者登录名',
-  `permission` tinyint(1) NOT NULL DEFAULT 2 COMMENT '协作权限（1=可编辑，2=只读）',
-  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建者（知识库属主）',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `uk_kb_collab`(`kb_id` ASC, `username` ASC) USING BTREE,
-  INDEX `idx_kb_collab_user`(`username` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI知识库协作成员' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of ai_kb_collaborator
+-- Records of ai_kb_snapshot
 -- ----------------------------
 
 -- ----------------------------
@@ -213,22 +233,6 @@ INSERT INTO `ai_quota_rule` VALUES ('2026112201000000001', 99, 'GLOBAL', 0, 0, 1
 INSERT INTO `ai_quota_rule` VALUES ('2026112201000000002', 1, 'admin', 0, 0, 1, '管理员默认豁免（用户维度；0=不限量；代码层 admin 亦无条件豁免）', 'admin', '2026-11-22 03:30:00', 'admin', '2026-11-22 03:30:00');
 
 -- ----------------------------
--- Table structure for ai_config
--- ----------------------------
-DROP TABLE IF EXISTS `ai_config`;
-CREATE TABLE `ai_config`  (
-  `config_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines',
-  `config_value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串',
-  `update_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '最后修改人',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '最后修改时间',
-  PRIMARY KEY (`config_key`) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of ai_config（初始为空：未配置的键全部取 yml 值，页面保存后才写覆盖）
--- ----------------------------
-
--- ----------------------------
 -- Table structure for ai_session
 -- ----------------------------
 DROP TABLE IF EXISTS `ai_session`;
@@ -245,6 +249,59 @@ CREATE TABLE `ai_session`  (
 
 -- ----------------------------
 -- Records of ai_session
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for ai_web_search_audit
+-- ----------------------------
+DROP TABLE IF EXISTS `log_ai_web_search`;
+CREATE TABLE `log_ai_web_search`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键（雪花ID）',
+  `username` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '操作人',
+  `session_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '会话id',
+  `question` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '用户原始问题（截断500字）',
+  `search_query` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT 'Query改写后的检索词（截断500字）',
+  `trace_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '与app.log对齐的traceId',
+  `client_ip` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '客户端IP',
+  `cache_hit` tinyint(1) NULL DEFAULT 0 COMMENT '是否命中内存缓存（命中时未真正访问上游引擎）',
+  `success` tinyint(1) NULL DEFAULT 0 COMMENT '本次联网是否拿到结果',
+  `result_count` int NULL DEFAULT 0 COMMENT '联网返回的引用条数（裁剪前）',
+  `engine_count` int NULL DEFAULT 0 COMMENT '参与的引擎尝试次数',
+  `fail_count` int NULL DEFAULT 0 COMMENT '失败的引擎次数',
+  `total_ms` int NULL DEFAULT 0 COMMENT '整次检索耗时（毫秒）',
+  `error_msg` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '汇总错误信息（截断500字）',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_ai_web_search_user_time`(`username` ASC, `create_time` ASC) USING BTREE,
+  INDEX `idx_ai_web_search_time`(`create_time` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI联网搜索审计（主表，一次联网检索一行）' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of log_ai_web_search
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for log_ai_web_search_attempt
+-- ----------------------------
+DROP TABLE IF EXISTS `log_ai_web_search_attempt`;
+CREATE TABLE `log_ai_web_search_attempt`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键（雪花ID）',
+  `log_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '关联主表id',
+  `engine` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '引擎标识（cache命中为-）',
+  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '状态：success/empty/fail/cooldown_skip/cache',
+  `http_status` int NULL DEFAULT NULL COMMENT 'HTTP状态码（缓存/熔断跳过为null）',
+  `result_count` int NULL DEFAULT 0 COMMENT '该引擎返回条数',
+  `cost_ms` int NULL DEFAULT 0 COMMENT '该引擎耗时（毫秒）',
+  `error_msg` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '错误信息（截断500字）',
+  `top_urls` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '脱敏后的Top URL列表（JSON数组字符串）',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_ai_web_search_attempt_log`(`log_id` ASC) USING BTREE,
+  INDEX `idx_ai_web_search_attempt_engine`(`engine` ASC, `create_time` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI联网搜索审计明细（每个被引擎尝试一行）' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of log_ai_web_search_attempt
 -- ----------------------------
 
 -- ----------------------------
@@ -485,8 +542,8 @@ CREATE TABLE `bpm_definition`  (
 -- ----------------------------
 -- Records of bpm_definition
 -- ----------------------------
-INSERT INTO `bpm_definition` VALUES ('2116894356189999106', '流程审批-测试001', 'LCSP_TEST001', 'common', 1, 1, '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xc=\"http://xuanchen.workbuddy.cn/schema/bpmn/xc\" xmlns:di=\"http://www.omg.org/spec/DD/20100524/DI\" id=\"xc-definitions\" targetNamespace=\"http://bpmn.io/schema/bpmn\">\n  <bpmn:process id=\"xc-process\" isExecutable=\"false\">\n    <bpmn:startEvent id=\"StartEvent_1\" name=\"开始\">\n      <bpmn:outgoing>Flow_1nyf6hn</bpmn:outgoing>\n    </bpmn:startEvent>\n    <bpmn:userTask id=\"Activity_1ltn8xy\" xc:rules=\"[{&#34;ruleType&#34;:1,&#34;ruleValue&#34;:&#34;admin4&#34;}]\">\n      <bpmn:incoming>Flow_1nyf6hn</bpmn:incoming>\n      <bpmn:outgoing>Flow_00cs2gv</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:endEvent id=\"Event_1xv0kf8\">\n      <bpmn:incoming>Flow_00cs2gv</bpmn:incoming>\n    </bpmn:endEvent>\n    <bpmn:sequenceFlow id=\"Flow_1nyf6hn\" sourceRef=\"StartEvent_1\" targetRef=\"Activity_1ltn8xy\" />\n    <bpmn:sequenceFlow id=\"Flow_00cs2gv\" sourceRef=\"Activity_1ltn8xy\" targetRef=\"Event_1xv0kf8\" />\n  </bpmn:process>\n  <bpmndi:BPMNDiagram id=\"xc-diagram\">\n    <bpmndi:BPMNPlane id=\"xc-plane\" bpmnElement=\"xc-process\">\n      <bpmndi:BPMNShape id=\"StartEvent_1_di\" bpmnElement=\"StartEvent_1\">\n        <dc:Bounds x=\"-188\" y=\"142\" width=\"36\" height=\"36\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"-181\" y=\"178\" width=\"22\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_1ltn8xy_di\" bpmnElement=\"Activity_1ltn8xy\">\n        <dc:Bounds x=\"-50\" y=\"120\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Event_1xv0kf8_di\" bpmnElement=\"Event_1xv0kf8\">\n        <dc:Bounds x=\"142\" y=\"142\" width=\"36\" height=\"36\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNEdge id=\"Flow_1nyf6hn_di\" bpmnElement=\"Flow_1nyf6hn\">\n        <di:waypoint x=\"-152\" y=\"160\" />\n        <di:waypoint x=\"-50\" y=\"160\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_00cs2gv_di\" bpmnElement=\"Flow_00cs2gv\">\n        <di:waypoint x=\"50\" y=\"160\" />\n        <di:waypoint x=\"142\" y=\"160\" />\n      </bpmndi:BPMNEdge>\n    </bpmndi:BPMNPlane>\n  </bpmndi:BPMNDiagram>\n</bpmn:definitions>\n', '2116893774049964034', '', 0, 'admin4', '2026-11-01 22:05:19', 'admin4', '2026-11-01 22:07:53');
-INSERT INTO `bpm_definition` VALUES ('demo-editor-bpmn-001', '采购合同用印审批流程（演示）', 'DEMO_PURCHASE_FLOW', 'common', 1, 0, '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xc=\"http://xuanchen.workbuddy.cn/schema/bpmn/xc\" xmlns:di=\"http://www.omg.org/spec/DD/20100524/DI\" id=\"xc-definitions\" targetNamespace=\"http://bpmn.io/schema/bpmn\">\n  <bpmn:process id=\"xc-process\" isExecutable=\"false\">\n    <bpmn:startEvent id=\"StartEvent_1\" name=\"开始\">\n      <bpmn:outgoing>Flow_start_dept</bpmn:outgoing>\n    </bpmn:startEvent>\n    <bpmn:userTask id=\"Activity_dept\" name=\"部门经理审批\" xc:approvalMode=\"1\" xc:rules=\"[{&#34;ruleType&#34;:4,&#34;ruleValue&#34;:&#34;&#34;}]\">\n      <bpmn:incoming>Flow_start_dept</bpmn:incoming>\n      <bpmn:outgoing>Flow_dept_gw</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:exclusiveGateway id=\"Gateway_amount\" name=\"金额 ≥ 1万？\" default=\"Flow_gw_finance\">\n      <bpmn:incoming>Flow_dept_gw</bpmn:incoming>\n      <bpmn:outgoing>Flow_gw_legal</bpmn:outgoing>\n      <bpmn:outgoing>Flow_gw_finance</bpmn:outgoing>\n    </bpmn:exclusiveGateway>\n    <bpmn:userTask id=\"Activity_legal\" name=\"法务合规审核\" xc:approvalMode=\"1\" xc:rules=\"[{&#34;ruleType&#34;:2,&#34;ruleValue&#34;:&#34;admin&#34;}]\">\n      <bpmn:incoming>Flow_gw_legal</bpmn:incoming>\n      <bpmn:outgoing>Flow_legal_leader</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:userTask id=\"Activity_leader\" name=\"分管领导审批\" xc:approvalMode=\"2\" xc:rules=\"[{&#34;ruleType&#34;:1,&#34;ruleValue&#34;:&#34;admin4,admin&#34;}]\">\n      <bpmn:incoming>Flow_legal_leader</bpmn:incoming>\n      <bpmn:outgoing>Flow_leader_finance</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:userTask id=\"Activity_finance\" name=\"财务复核\" xc:approvalMode=\"1\" xc:rules=\"[{&#34;ruleType&#34;:5,&#34;ruleValue&#34;:&#34;2&#34;}]\">\n      <bpmn:incoming>Flow_leader_finance</bpmn:incoming>\n      <bpmn:incoming>Flow_gw_finance</bpmn:incoming>\n      <bpmn:outgoing>Flow_finance_cc</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:sendTask id=\"Activity_cc\" name=\"抄送归档\" xc:rules=\"[{&#34;ruleType&#34;:1,&#34;ruleValue&#34;:&#34;admin&#34;}]\">\n      <bpmn:incoming>Flow_finance_cc</bpmn:incoming>\n      <bpmn:outgoing>Flow_cc_end</bpmn:outgoing>\n    </bpmn:sendTask>\n    <bpmn:endEvent id=\"Event_end\" name=\"结束\">\n      <bpmn:incoming>Flow_cc_end</bpmn:incoming>\n    </bpmn:endEvent>\n    <bpmn:textAnnotation id=\"Annotation_1\">\n      <bpmn:text>金额 ≥ 1 万元：\n先法务合规审查 → 分管领导审批\n金额 &lt; 1 万元：直接财务复核</bpmn:text>\n    </bpmn:textAnnotation>\n    <bpmn:association id=\"Association_1\" sourceRef=\"Gateway_amount\" targetRef=\"Annotation_1\" />\n    <bpmn:sequenceFlow id=\"Flow_start_dept\" sourceRef=\"StartEvent_1\" targetRef=\"Activity_dept\" />\n    <bpmn:sequenceFlow id=\"Flow_dept_gw\" sourceRef=\"Activity_dept\" targetRef=\"Gateway_amount\" />\n    <bpmn:sequenceFlow id=\"Flow_gw_legal\" name=\"≥ 1万\" sourceRef=\"Gateway_amount\" targetRef=\"Activity_legal\" xc:condition=\"amount &gt;= 10000\" />\n    <bpmn:sequenceFlow id=\"Flow_legal_leader\" sourceRef=\"Activity_legal\" targetRef=\"Activity_leader\" />\n    <bpmn:sequenceFlow id=\"Flow_leader_finance\" sourceRef=\"Activity_leader\" targetRef=\"Activity_finance\" />\n    <bpmn:sequenceFlow id=\"Flow_gw_finance\" name=\"&lt; 1万\" sourceRef=\"Gateway_amount\" targetRef=\"Activity_finance\" />\n    <bpmn:sequenceFlow id=\"Flow_finance_cc\" sourceRef=\"Activity_finance\" targetRef=\"Activity_cc\" />\n    <bpmn:sequenceFlow id=\"Flow_cc_end\" sourceRef=\"Activity_cc\" targetRef=\"Event_end\" />\n  </bpmn:process>\n  <bpmndi:BPMNDiagram id=\"xc-diagram\">\n    <bpmndi:BPMNPlane id=\"xc-plane\" bpmnElement=\"xc-process\">\n      <bpmndi:BPMNShape id=\"StartEvent_1_di\" bpmnElement=\"StartEvent_1\">\n        <dc:Bounds x=\"160\" y=\"202\" width=\"36\" height=\"36\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"167\" y=\"245\" width=\"22\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_dept_di\" bpmnElement=\"Activity_dept\">\n        <dc:Bounds x=\"240\" y=\"180\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Gateway_amount_di\" bpmnElement=\"Gateway_amount\" isMarkerVisible=\"true\">\n        <dc:Bounds x=\"390\" y=\"195\" width=\"50\" height=\"50\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"352\" y=\"172\" width=\"126\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_legal_di\" bpmnElement=\"Activity_legal\">\n        <dc:Bounds x=\"500\" y=\"60\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_leader_di\" bpmnElement=\"Activity_leader\">\n        <dc:Bounds x=\"650\" y=\"60\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_finance_di\" bpmnElement=\"Activity_finance\">\n        <dc:Bounds x=\"800\" y=\"180\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_cc_di\" bpmnElement=\"Activity_cc\">\n        <dc:Bounds x=\"960\" y=\"180\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Event_end_di\" bpmnElement=\"Event_end\">\n        <dc:Bounds x=\"1120\" y=\"202\" width=\"36\" height=\"36\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"1127\" y=\"245\" width=\"22\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Annotation_1_di\" bpmnElement=\"Annotation_1\">\n        <dc:Bounds x=\"300\" y=\"330\" width=\"300\" height=\"64\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNEdge id=\"Flow_start_dept_di\" bpmnElement=\"Flow_start_dept\">\n        <di:waypoint x=\"196\" y=\"220\" />\n        <di:waypoint x=\"240\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_dept_gw_di\" bpmnElement=\"Flow_dept_gw\">\n        <di:waypoint x=\"340\" y=\"220\" />\n        <di:waypoint x=\"390\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_gw_legal_di\" bpmnElement=\"Flow_gw_legal\">\n        <di:waypoint x=\"415\" y=\"195\" />\n        <di:waypoint x=\"415\" y=\"30\" />\n        <di:waypoint x=\"550\" y=\"30\" />\n        <di:waypoint x=\"550\" y=\"60\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"447\" y=\"86\" width=\"46\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_legal_leader_di\" bpmnElement=\"Flow_legal_leader\">\n        <di:waypoint x=\"600\" y=\"100\" />\n        <di:waypoint x=\"650\" y=\"100\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_leader_finance_di\" bpmnElement=\"Flow_leader_finance\">\n        <di:waypoint x=\"750\" y=\"100\" />\n        <di:waypoint x=\"775\" y=\"100\" />\n        <di:waypoint x=\"775\" y=\"220\" />\n        <di:waypoint x=\"800\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_gw_finance_di\" bpmnElement=\"Flow_gw_finance\">\n        <di:waypoint x=\"440\" y=\"220\" />\n        <di:waypoint x=\"800\" y=\"220\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"592\" y=\"202\" width=\"46\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_finance_cc_di\" bpmnElement=\"Flow_finance_cc\">\n        <di:waypoint x=\"900\" y=\"220\" />\n        <di:waypoint x=\"960\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_cc_end_di\" bpmnElement=\"Flow_cc_end\">\n        <di:waypoint x=\"1060\" y=\"220\" />\n        <di:waypoint x=\"1120\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Association_1_di\" bpmnElement=\"Association_1\">\n        <di:waypoint x=\"415\" y=\"245\" />\n        <di:waypoint x=\"415\" y=\"330\" />\n      </bpmndi:BPMNEdge>\n    </bpmndi:BPMNPlane>\n  </bpmndi:BPMNDiagram>\n</bpmn:definitions>', '2116893774049964034', '流程设计器截图演示数据', 0, 'admin4', '2026-11-13 15:55:00', NULL, NULL);
+INSERT INTO `bpm_definition` VALUES ('2116894356189999106', '流程审批-测试001', 'LCSP_TEST001', 'common', 1, 1, '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xc=\"http://xuanchen-monolithic.cn/schema/bpmn/xc\" xmlns:di=\"http://www.omg.org/spec/DD/20100524/DI\" id=\"xc-definitions\" targetNamespace=\"http://bpmn.io/schema/bpmn\">\n  <bpmn:process id=\"xc-process\" isExecutable=\"false\">\n    <bpmn:startEvent id=\"StartEvent_1\" name=\"开始\">\n      <bpmn:outgoing>Flow_1nyf6hn</bpmn:outgoing>\n    </bpmn:startEvent>\n    <bpmn:userTask id=\"Activity_1ltn8xy\" xc:rules=\"[{&#34;ruleType&#34;:1,&#34;ruleValue&#34;:&#34;admin4&#34;}]\">\n      <bpmn:incoming>Flow_1nyf6hn</bpmn:incoming>\n      <bpmn:outgoing>Flow_00cs2gv</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:endEvent id=\"Event_1xv0kf8\">\n      <bpmn:incoming>Flow_00cs2gv</bpmn:incoming>\n    </bpmn:endEvent>\n    <bpmn:sequenceFlow id=\"Flow_1nyf6hn\" sourceRef=\"StartEvent_1\" targetRef=\"Activity_1ltn8xy\" />\n    <bpmn:sequenceFlow id=\"Flow_00cs2gv\" sourceRef=\"Activity_1ltn8xy\" targetRef=\"Event_1xv0kf8\" />\n  </bpmn:process>\n  <bpmndi:BPMNDiagram id=\"xc-diagram\">\n    <bpmndi:BPMNPlane id=\"xc-plane\" bpmnElement=\"xc-process\">\n      <bpmndi:BPMNShape id=\"StartEvent_1_di\" bpmnElement=\"StartEvent_1\">\n        <dc:Bounds x=\"-188\" y=\"142\" width=\"36\" height=\"36\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"-181\" y=\"178\" width=\"22\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_1ltn8xy_di\" bpmnElement=\"Activity_1ltn8xy\">\n        <dc:Bounds x=\"-50\" y=\"120\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Event_1xv0kf8_di\" bpmnElement=\"Event_1xv0kf8\">\n        <dc:Bounds x=\"142\" y=\"142\" width=\"36\" height=\"36\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNEdge id=\"Flow_1nyf6hn_di\" bpmnElement=\"Flow_1nyf6hn\">\n        <di:waypoint x=\"-152\" y=\"160\" />\n        <di:waypoint x=\"-50\" y=\"160\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_00cs2gv_di\" bpmnElement=\"Flow_00cs2gv\">\n        <di:waypoint x=\"50\" y=\"160\" />\n        <di:waypoint x=\"142\" y=\"160\" />\n      </bpmndi:BPMNEdge>\n    </bpmndi:BPMNPlane>\n  </bpmndi:BPMNDiagram>\n</bpmn:definitions>\n', '2116893774049964034', '', 0, 'admin4', '2026-11-01 22:05:19', 'admin4', '2026-11-01 22:07:53');
+INSERT INTO `bpm_definition` VALUES ('demo-editor-bpmn-001', '采购合同用印审批流程（演示）', 'DEMO_PURCHASE_FLOW', 'common', 1, 0, '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xc=\"http://xuanchen-monolithic.cn/schema/bpmn/xc\" xmlns:di=\"http://www.omg.org/spec/DD/20100524/DI\" id=\"xc-definitions\" targetNamespace=\"http://bpmn.io/schema/bpmn\">\n  <bpmn:process id=\"xc-process\" isExecutable=\"false\">\n    <bpmn:startEvent id=\"StartEvent_1\" name=\"开始\">\n      <bpmn:outgoing>Flow_start_dept</bpmn:outgoing>\n    </bpmn:startEvent>\n    <bpmn:userTask id=\"Activity_dept\" name=\"部门经理审批\" xc:approvalMode=\"1\" xc:rules=\"[{&#34;ruleType&#34;:4,&#34;ruleValue&#34;:&#34;&#34;}]\">\n      <bpmn:incoming>Flow_start_dept</bpmn:incoming>\n      <bpmn:outgoing>Flow_dept_gw</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:exclusiveGateway id=\"Gateway_amount\" name=\"金额 ≥ 1万？\" default=\"Flow_gw_finance\">\n      <bpmn:incoming>Flow_dept_gw</bpmn:incoming>\n      <bpmn:outgoing>Flow_gw_legal</bpmn:outgoing>\n      <bpmn:outgoing>Flow_gw_finance</bpmn:outgoing>\n    </bpmn:exclusiveGateway>\n    <bpmn:userTask id=\"Activity_legal\" name=\"法务合规审核\" xc:approvalMode=\"1\" xc:rules=\"[{&#34;ruleType&#34;:2,&#34;ruleValue&#34;:&#34;admin&#34;}]\">\n      <bpmn:incoming>Flow_gw_legal</bpmn:incoming>\n      <bpmn:outgoing>Flow_legal_leader</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:userTask id=\"Activity_leader\" name=\"分管领导审批\" xc:approvalMode=\"2\" xc:rules=\"[{&#34;ruleType&#34;:1,&#34;ruleValue&#34;:&#34;admin4,admin&#34;}]\">\n      <bpmn:incoming>Flow_legal_leader</bpmn:incoming>\n      <bpmn:outgoing>Flow_leader_finance</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:userTask id=\"Activity_finance\" name=\"财务复核\" xc:approvalMode=\"1\" xc:rules=\"[{&#34;ruleType&#34;:5,&#34;ruleValue&#34;:&#34;2&#34;}]\">\n      <bpmn:incoming>Flow_leader_finance</bpmn:incoming>\n      <bpmn:incoming>Flow_gw_finance</bpmn:incoming>\n      <bpmn:outgoing>Flow_finance_cc</bpmn:outgoing>\n    </bpmn:userTask>\n    <bpmn:sendTask id=\"Activity_cc\" name=\"抄送归档\" xc:rules=\"[{&#34;ruleType&#34;:1,&#34;ruleValue&#34;:&#34;admin&#34;}]\">\n      <bpmn:incoming>Flow_finance_cc</bpmn:incoming>\n      <bpmn:outgoing>Flow_cc_end</bpmn:outgoing>\n    </bpmn:sendTask>\n    <bpmn:endEvent id=\"Event_end\" name=\"结束\">\n      <bpmn:incoming>Flow_cc_end</bpmn:incoming>\n    </bpmn:endEvent>\n    <bpmn:textAnnotation id=\"Annotation_1\">\n      <bpmn:text>金额 ≥ 1 万元：\n先法务合规审查 → 分管领导审批\n金额 &lt; 1 万元：直接财务复核</bpmn:text>\n    </bpmn:textAnnotation>\n    <bpmn:association id=\"Association_1\" sourceRef=\"Gateway_amount\" targetRef=\"Annotation_1\" />\n    <bpmn:sequenceFlow id=\"Flow_start_dept\" sourceRef=\"StartEvent_1\" targetRef=\"Activity_dept\" />\n    <bpmn:sequenceFlow id=\"Flow_dept_gw\" sourceRef=\"Activity_dept\" targetRef=\"Gateway_amount\" />\n    <bpmn:sequenceFlow id=\"Flow_gw_legal\" name=\"≥ 1万\" sourceRef=\"Gateway_amount\" targetRef=\"Activity_legal\" xc:condition=\"amount &gt;= 10000\" />\n    <bpmn:sequenceFlow id=\"Flow_legal_leader\" sourceRef=\"Activity_legal\" targetRef=\"Activity_leader\" />\n    <bpmn:sequenceFlow id=\"Flow_leader_finance\" sourceRef=\"Activity_leader\" targetRef=\"Activity_finance\" />\n    <bpmn:sequenceFlow id=\"Flow_gw_finance\" name=\"&lt; 1万\" sourceRef=\"Gateway_amount\" targetRef=\"Activity_finance\" />\n    <bpmn:sequenceFlow id=\"Flow_finance_cc\" sourceRef=\"Activity_finance\" targetRef=\"Activity_cc\" />\n    <bpmn:sequenceFlow id=\"Flow_cc_end\" sourceRef=\"Activity_cc\" targetRef=\"Event_end\" />\n  </bpmn:process>\n  <bpmndi:BPMNDiagram id=\"xc-diagram\">\n    <bpmndi:BPMNPlane id=\"xc-plane\" bpmnElement=\"xc-process\">\n      <bpmndi:BPMNShape id=\"StartEvent_1_di\" bpmnElement=\"StartEvent_1\">\n        <dc:Bounds x=\"160\" y=\"202\" width=\"36\" height=\"36\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"167\" y=\"245\" width=\"22\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_dept_di\" bpmnElement=\"Activity_dept\">\n        <dc:Bounds x=\"240\" y=\"180\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Gateway_amount_di\" bpmnElement=\"Gateway_amount\" isMarkerVisible=\"true\">\n        <dc:Bounds x=\"390\" y=\"195\" width=\"50\" height=\"50\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"352\" y=\"172\" width=\"126\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_legal_di\" bpmnElement=\"Activity_legal\">\n        <dc:Bounds x=\"500\" y=\"60\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_leader_di\" bpmnElement=\"Activity_leader\">\n        <dc:Bounds x=\"650\" y=\"60\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_finance_di\" bpmnElement=\"Activity_finance\">\n        <dc:Bounds x=\"800\" y=\"180\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Activity_cc_di\" bpmnElement=\"Activity_cc\">\n        <dc:Bounds x=\"960\" y=\"180\" width=\"100\" height=\"80\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Event_end_di\" bpmnElement=\"Event_end\">\n        <dc:Bounds x=\"1120\" y=\"202\" width=\"36\" height=\"36\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"1127\" y=\"245\" width=\"22\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNShape id=\"Annotation_1_di\" bpmnElement=\"Annotation_1\">\n        <dc:Bounds x=\"300\" y=\"330\" width=\"300\" height=\"64\" />\n      </bpmndi:BPMNShape>\n      <bpmndi:BPMNEdge id=\"Flow_start_dept_di\" bpmnElement=\"Flow_start_dept\">\n        <di:waypoint x=\"196\" y=\"220\" />\n        <di:waypoint x=\"240\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_dept_gw_di\" bpmnElement=\"Flow_dept_gw\">\n        <di:waypoint x=\"340\" y=\"220\" />\n        <di:waypoint x=\"390\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_gw_legal_di\" bpmnElement=\"Flow_gw_legal\">\n        <di:waypoint x=\"415\" y=\"195\" />\n        <di:waypoint x=\"415\" y=\"30\" />\n        <di:waypoint x=\"550\" y=\"30\" />\n        <di:waypoint x=\"550\" y=\"60\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"447\" y=\"86\" width=\"46\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_legal_leader_di\" bpmnElement=\"Flow_legal_leader\">\n        <di:waypoint x=\"600\" y=\"100\" />\n        <di:waypoint x=\"650\" y=\"100\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_leader_finance_di\" bpmnElement=\"Flow_leader_finance\">\n        <di:waypoint x=\"750\" y=\"100\" />\n        <di:waypoint x=\"775\" y=\"100\" />\n        <di:waypoint x=\"775\" y=\"220\" />\n        <di:waypoint x=\"800\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_gw_finance_di\" bpmnElement=\"Flow_gw_finance\">\n        <di:waypoint x=\"440\" y=\"220\" />\n        <di:waypoint x=\"800\" y=\"220\" />\n        <bpmndi:BPMNLabel>\n          <dc:Bounds x=\"592\" y=\"202\" width=\"46\" height=\"14\" />\n        </bpmndi:BPMNLabel>\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_finance_cc_di\" bpmnElement=\"Flow_finance_cc\">\n        <di:waypoint x=\"900\" y=\"220\" />\n        <di:waypoint x=\"960\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Flow_cc_end_di\" bpmnElement=\"Flow_cc_end\">\n        <di:waypoint x=\"1060\" y=\"220\" />\n        <di:waypoint x=\"1120\" y=\"220\" />\n      </bpmndi:BPMNEdge>\n      <bpmndi:BPMNEdge id=\"Association_1_di\" bpmnElement=\"Association_1\">\n        <di:waypoint x=\"415\" y=\"245\" />\n        <di:waypoint x=\"415\" y=\"330\" />\n      </bpmndi:BPMNEdge>\n    </bpmndi:BPMNPlane>\n  </bpmndi:BPMNDiagram>\n</bpmn:definitions>', '2116893774049964034', '流程设计器截图演示数据', 0, 'admin4', '2026-11-13 15:55:00', NULL, NULL);
 
 -- ----------------------------
 -- Table structure for bpm_delegate
@@ -604,6 +661,36 @@ INSERT INTO `bpm_node` VALUES ('2116895000309264386', '2116894356189999106', 'Ac
 INSERT INTO `bpm_node` VALUES ('2116895000309264387', '2116894356189999106', 'Event_1xv0kf8', '结束', 3, NULL, 2);
 
 -- ----------------------------
+-- Table structure for bpm_node_execution
+-- ----------------------------
+DROP TABLE IF EXISTS `bpm_node_execution`;
+CREATE TABLE `bpm_node_execution`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键',
+  `instance_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '流程实例ID',
+  `node_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '节点标识（BPMN id）',
+  `node_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '节点名称',
+  `handler_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '处理器标识（BpmNodeHandler.code）',
+  `phase` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）',
+  `enter_round` int NOT NULL DEFAULT 1 COMMENT '节点轮次（同一节点第几次进入，驳回重入递增）',
+  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '状态（0待执行 1成功 2失败 3跳过）',
+  `params` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '入参（JSON，已替换变量）',
+  `result` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '出参（JSON）',
+  `error` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '错误信息',
+  `cost_ms` int NULL DEFAULT NULL COMMENT '耗时（毫秒）',
+  `retry_count` int NULL DEFAULT 0 COMMENT '重试次数',
+  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建者（操作人）',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_bpm_node_execution`(`instance_id` ASC, `node_key` ASC, `handler_code` ASC, `phase` ASC, `enter_round` ASC) USING BTREE,
+  INDEX `idx_bpm_node_execution_status`(`status` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '审批流程节点处理器执行记录' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of bpm_node_execution
+-- ----------------------------
+
+-- ----------------------------
 -- Table structure for bpm_node_rule
 -- ----------------------------
 DROP TABLE IF EXISTS `bpm_node_rule`;
@@ -616,7 +703,7 @@ CREATE TABLE `bpm_node_rule`  (
   `sort_no` int NULL DEFAULT NULL COMMENT '排序码',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_bpm_rule_def`(`definition_id` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '节点审批人规则' ROW_FORMAT = DYNAMIC;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '审批节点审批人规则' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of bpm_node_rule
@@ -724,6 +811,8 @@ CREATE TABLE `file_folder`  (
 -- ----------------------------
 INSERT INTO `file_folder` VALUES ('2116891628806074370', '萱晨', '0', 'admin4', 0, 'admin4', '2026-11-01 21:54:29', 'admin4', '2026-11-01 21:54:29');
 INSERT INTO `file_folder` VALUES ('2116891772804919298', '烈鹰', '0', 'admin4', 0, 'admin4', '2026-11-01 21:55:03', 'admin4', '2026-11-01 21:55:03');
+INSERT INTO `file_folder` VALUES ('2126106250654191618', '个人文件', '0', 'admin', 0, 'admin', '2026-11-27 08:10:06', 'admin', '2026-11-27 08:10:06');
+INSERT INTO `file_folder` VALUES ('2126106286288998402', '公司文件', '0', 'admin', 0, 'admin', '2026-11-27 08:10:14', 'admin', '2026-11-27 08:10:14');
 
 -- ----------------------------
 -- Table structure for file_info
@@ -780,6 +869,26 @@ INSERT INTO `file_info` VALUES ('demo-dash-file-ad-05', 'xc-attach', 'common/202
 INSERT INTO `file_info` VALUES ('demo-dash-file-ad-06', 'xc-attach', 'common/202611/ad-06-06', '数据大屏设计稿-归档.zip', 'zip', 'application/zip', 15728640, 1, 'common', 'admin', NULL, NULL, 0, NULL, 'admin', '2026-11-10 15:30:00', 'admin', '2026-11-10 15:30:00');
 
 -- ----------------------------
+-- Table structure for file_media_transcript
+-- ----------------------------
+DROP TABLE IF EXISTS `file_media_transcript`;
+CREATE TABLE `file_media_transcript`  (
+  `id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键（fileId + - + seq）',
+  `file_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '文件ID（= file_info.id）',
+  `seq` int NOT NULL DEFAULT 0 COMMENT '第几句（从1开始）',
+  `start_ms` bigint NOT NULL DEFAULT 0 COMMENT '开始时间（毫秒）',
+  `end_ms` bigint NOT NULL DEFAULT 0 COMMENT '结束时间（毫秒）',
+  `content` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '该句转写文本',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_fmt_file`(`file_id` ASC, `seq` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '文件音视频转写时间轴' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of file_media_transcript
+-- ----------------------------
+
+-- ----------------------------
 -- Table structure for file_ocr_text
 -- ----------------------------
 DROP TABLE IF EXISTS `file_ocr_text`;
@@ -799,26 +908,6 @@ CREATE TABLE `file_ocr_text`  (
 
 -- ----------------------------
 -- Records of file_ocr_text
--- ----------------------------
-
--- ----------------------------
--- Table structure for file_media_transcript
--- ----------------------------
-DROP TABLE IF EXISTS `file_media_transcript`;
-CREATE TABLE `file_media_transcript`  (
-  `id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键（fileId + - + seq）',
-  `file_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '文件ID（= file_info.id）',
-  `seq` int NOT NULL DEFAULT 0 COMMENT '第几句（从1开始）',
-  `start_ms` bigint NOT NULL DEFAULT 0 COMMENT '开始时间（毫秒）',
-  `end_ms` bigint NOT NULL DEFAULT 0 COMMENT '结束时间（毫秒）',
-  `content` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '该句转写文本',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  INDEX `idx_fmt_file`(`file_id` ASC, `seq` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '音视频转写时间轴' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of file_media_transcript
 -- ----------------------------
 
 -- ----------------------------
@@ -931,7 +1020,7 @@ CREATE TABLE `gantt_project`  (
 -- Records of gantt_project
 -- ----------------------------
 INSERT INTO `gantt_project` VALUES ('2026111304000000301', 'DEMO-001', '示例项目：甘特图模块上线', 'admin', '2026-11-16', '2026-12-31', '迁移脚本内置的演示数据，可在项目管理中删除', 1, 0, 'admin', '2026-11-13 09:00:00', NULL, NULL);
-INSERT INTO `gantt_project` VALUES ('demo-editor-gantt-001', 'DEMO-EDITOR-GANTT-001', '示例项目：轩辰中台 V2.0 迭代计划', 'admin4', '2026-11-02', '2026-12-31', '系统截图演示项目：四阶段迭代、里程碑与任务依赖', 1, 0, 'admin4', '2026-11-13 14:30:00', NULL, NULL);
+INSERT INTO `gantt_project` VALUES ('demo-editor-gantt-001', 'DEMO-EDITOR-GANTT-001', '示例项目：萱晨中台 V2.0 迭代计划', 'admin4', '2026-11-02', '2026-12-31', '系统截图演示项目：四阶段迭代、里程碑与任务依赖', 1, 0, 'admin4', '2026-11-13 14:30:00', NULL, NULL);
 
 -- ----------------------------
 -- Table structure for gantt_task
@@ -1018,6 +1107,33 @@ CREATE TABLE `gen_project_profile`  (
 
 -- ----------------------------
 -- Records of gen_project_profile
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for gen_record
+-- ----------------------------
+DROP TABLE IF EXISTS `gen_record`;
+CREATE TABLE `gen_record`  (
+  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键',
+  `table_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '表配置ID',
+  `table_name` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '物理表名',
+  `table_comment` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '表注释',
+  `module_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '模块名',
+  `package_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '包名',
+  `generate_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '生成方式（DISK落盘/ZIP下载/PREVIEW预览）',
+  `template` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '使用的模板',
+  `file_count` int NULL DEFAULT 0 COMMENT '文件数',
+  `file_list` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '文件清单（换行分隔）',
+  `success` tinyint(1) NULL DEFAULT 1 COMMENT '是否成功（1成功，0失败）',
+  `message` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '结果说明/失败原因',
+  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '操作人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '生成时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_gen_record_table_id`(`table_id` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '代码生成记录' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of gen_record
 -- ----------------------------
 
 -- ----------------------------
@@ -1161,63 +1277,6 @@ CREATE TABLE `log_api`  (
 -- ----------------------------
 
 -- ----------------------------
--- Table structure for log_bpm_node
--- ----------------------------
-DROP TABLE IF EXISTS `log_bpm_node`;
-CREATE TABLE `log_bpm_node`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键',
-  `instance_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '流程实例ID',
-  `node_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '节点标识（BPMN id）',
-  `node_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '节点名称',
-  `handler_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '处理器标识（BpmNodeHandler.code）',
-  `phase` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）',
-  `enter_round` int NOT NULL DEFAULT 1 COMMENT '节点轮次（同一节点第几次进入，驳回重入递增）',
-  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '状态（0待执行 1成功 2失败 3跳过）',
-  `params` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '入参（JSON，已替换变量）',
-  `result` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '出参（JSON）',
-  `error` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '错误信息',
-  `cost_ms` int NULL DEFAULT NULL COMMENT '耗时（毫秒）',
-  `retry_count` int NULL DEFAULT 0 COMMENT '重试次数',
-  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '创建者（操作人）',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `uk_log_bpm_node`(`instance_id` ASC, `node_key` ASC, `handler_code` ASC, `phase` ASC, `enter_round` ASC) USING BTREE,
-  INDEX `idx_log_bpm_node_status`(`status` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '日志 流程节点处理器执行' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of log_bpm_node
--- ----------------------------
-
--- ----------------------------
--- Table structure for log_generator
--- ----------------------------
-DROP TABLE IF EXISTS `log_generator`;
-CREATE TABLE `log_generator`  (
-  `id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '主键',
-  `table_id` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '表配置ID',
-  `table_name` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '物理表名',
-  `table_comment` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '表注释',
-  `module_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '模块名',
-  `package_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '包名',
-  `generate_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '生成方式（DISK落盘/ZIP下载/PREVIEW预览）',
-  `template` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '使用的模板',
-  `file_count` int NULL DEFAULT 0 COMMENT '文件数',
-  `file_list` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '文件清单（换行分隔）',
-  `success` tinyint(1) NULL DEFAULT 1 COMMENT '是否成功（1成功，0失败）',
-  `message` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '结果说明/失败原因',
-  `create_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '操作人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '生成时间',
-  PRIMARY KEY (`id`) USING BTREE,
-  INDEX `idx_table_id`(`table_id` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '日志 代码生成' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of log_generator
--- ----------------------------
-
--- ----------------------------
 -- Table structure for log_job
 -- ----------------------------
 DROP TABLE IF EXISTS `log_job`;
@@ -1242,6 +1301,7 @@ CREATE TABLE `log_job`  (
 -- ----------------------------
 -- Records of log_job
 -- ----------------------------
+INSERT INTO `log_job` VALUES ('2126102382105006082', '2026112104000000101', 'aiQuotaClean', 'host:14616@LieYing:78e49664', 1, 0, '2026-11-27 07:54:44', '2026-11-27 07:54:44', 14, 1, NULL, '2026-11-27 07:54:44');
 
 -- ----------------------------
 -- Table structure for log_login
@@ -1515,7 +1575,7 @@ CREATE TABLE `online_mindmap`  (
 -- Records of online_mindmap
 -- ----------------------------
 INSERT INTO `online_mindmap` VALUES ('2116891899250601985', '思维导图-测试001', '{\"data\":{\"text\":\"思维导图-测试001\",\"expand\":true,\"uid\":\"f5fc3025-aeab-42fd-b2df-26b9d21327ef\",\"isActive\":false},\"children\":[{\"data\":{\"text\":\"二级节点1\",\"uid\":\"4923cc83-81ec-4a97-b784-77014f68676e\",\"expand\":true,\"richText\":false,\"isActive\":false},\"children\":[{\"data\":{\"text\":\"分支主题\",\"uid\":\"912d7bc2-69cf-47e3-a6af-87c1eac02c21\",\"expand\":true,\"richText\":false,\"isActive\":false},\"children\":[{\"data\":{\"text\":\"分支主题\",\"uid\":\"d4241245-a10d-4014-848c-a3deb1dd1454\",\"expand\":true,\"richText\":false,\"isActive\":false},\"children\":[]}]},{\"data\":{\"text\":\"分支主题\",\"expand\":true,\"richText\":false,\"isActive\":false,\"uid\":\"feb54549-a79b-4346-95b5-26d9b44d75e2\"},\"children\":[{\"data\":{\"text\":\"分支主题\",\"uid\":\"108f5b6d-9b24-4d56-b63c-b49eb4c606d1\",\"expand\":true,\"richText\":false,\"isActive\":false},\"children\":[{\"data\":{\"text\":\"分支主题\",\"uid\":\"8e06c61c-1160-42da-a222-39540408dd12\",\"expand\":true,\"richText\":false,\"isActive\":false},\"children\":[]}]}]}]},{\"data\":{\"text\":\"二级节点2\",\"expand\":true,\"richText\":false,\"isActive\":false,\"uid\":\"8317841c-20df-4162-8b85-73a87bf272cb\"},\"children\":[{\"data\":{\"text\":\"分支主题\",\"uid\":\"010dec47-a04d-469f-a59e-103af85814ea\",\"expand\":true,\"richText\":false,\"isActive\":false},\"children\":[{\"data\":{\"text\":\"分支主题\",\"uid\":\"d7e70c8a-fd03-4b09-93f9-4edde82cd790\",\"expand\":true,\"richText\":false,\"isActive\":false},\"children\":[]}]},{\"data\":{\"text\":\"分支主题\",\"expand\":true,\"richText\":false,\"isActive\":false,\"uid\":\"c769f19f-9bc1-4d68-b055-187796e11b9e\"},\"children\":[{\"data\":{\"text\":\"分支主题\",\"uid\":\"b3086095-6191-4f45-abe1-af978aff2638\",\"expand\":true,\"richText\":false,\"isActive\":false},\"children\":[]}]}]}],\"smmVersion\":\"0.14.0-fix.3\"}', 0, 'admin4', '2026-11-01 21:55:33', 'admin4', '2026-11-01 21:56:39');
-INSERT INTO `online_mindmap` VALUES ('demo-editor-mindmap-001', '示例：轩辰中台产品规划', '{\"version\":2,\"root\":{\"data\":{\"text\":\"轩辰中台 · 产品规划\",\"expand\":true,\"uid\":\"demo-mm-047\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"平台底座\",\"expand\":true,\"uid\":\"demo-mm-009\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"双版本后端\",\"expand\":true,\"uid\":\"demo-mm-003\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"Spring Boot 3 · JDK 17\",\"expand\":true,\"uid\":\"demo-mm-001\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"Spring Boot 4 · JDK 25\",\"expand\":true,\"uid\":\"demo-mm-002\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"统一鉴权与会话\",\"expand\":true,\"uid\":\"demo-mm-006\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"Shiro\",\"expand\":true,\"uid\":\"demo-mm-004\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"Spring Security + JWT\",\"expand\":true,\"uid\":\"demo-mm-005\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"三级缓存与分布式锁\",\"expand\":true,\"uid\":\"demo-mm-007\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"代码生成器\",\"expand\":true,\"uid\":\"demo-mm-008\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"协同办公\",\"expand\":true,\"uid\":\"demo-mm-019\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"在线 Office 文档\",\"expand\":true,\"uid\":\"demo-mm-012\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"Word / Excel / PPT\",\"expand\":true,\"uid\":\"demo-mm-010\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"ONLYOFFICE 协同\",\"expand\":true,\"uid\":\"demo-mm-011\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"思维导图编辑\",\"expand\":true,\"uid\":\"demo-mm-013\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"流程图编辑\",\"expand\":true,\"uid\":\"demo-mm-014\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"甘特计划\",\"expand\":true,\"uid\":\"demo-mm-018\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"任务排期\",\"expand\":true,\"uid\":\"demo-mm-015\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"依赖连线\",\"expand\":true,\"uid\":\"demo-mm-016\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"进度跟踪\",\"expand\":true,\"uid\":\"demo-mm-017\",\"isActive\":false,\"richText\":false},\"children\":[]}]}]},{\"data\":{\"text\":\"业务流程\",\"expand\":true,\"uid\":\"demo-mm-026\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"自研 BPM 引擎\",\"expand\":true,\"uid\":\"demo-mm-020\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"在线表单设计\",\"expand\":true,\"uid\":\"demo-mm-021\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"待办与审批\",\"expand\":true,\"uid\":\"demo-mm-025\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"待我审批\",\"expand\":true,\"uid\":\"demo-mm-022\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"我已审批\",\"expand\":true,\"uid\":\"demo-mm-023\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"委托转办\",\"expand\":true,\"uid\":\"demo-mm-024\",\"isActive\":false,\"richText\":false},\"children\":[]}]}]},{\"data\":{\"text\":\"数据能力\",\"expand\":true,\"uid\":\"demo-mm-033\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"报表模板设计\",\"expand\":true,\"uid\":\"demo-mm-027\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"数据集与数据源\",\"expand\":true,\"uid\":\"demo-mm-028\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"可视化大屏\",\"expand\":true,\"uid\":\"demo-mm-031\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"组件拖拽\",\"expand\":true,\"uid\":\"demo-mm-029\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"首页大屏\",\"expand\":true,\"uid\":\"demo-mm-030\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"接口服务编排\",\"expand\":true,\"uid\":\"demo-mm-032\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"文件与知识\",\"expand\":true,\"uid\":\"demo-mm-040\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"文件中心\",\"expand\":true,\"uid\":\"demo-mm-036\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"秒传与分片\",\"expand\":true,\"uid\":\"demo-mm-034\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"分享与配额\",\"expand\":true,\"uid\":\"demo-mm-035\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"CAD / 文本预览\",\"expand\":true,\"uid\":\"demo-mm-037\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"AI 知识库 RAG\",\"expand\":true,\"uid\":\"demo-mm-038\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"回收站\",\"expand\":true,\"uid\":\"demo-mm-039\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"安全与运维\",\"expand\":true,\"uid\":\"demo-mm-046\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"菜单级动态路由\",\"expand\":true,\"uid\":\"demo-mm-041\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"接口级鉴权\",\"expand\":true,\"uid\":\"demo-mm-042\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"登录失败锁定\",\"expand\":true,\"uid\":\"demo-mm-043\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"日志与监控\",\"expand\":true,\"uid\":\"demo-mm-044\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"通知公告\",\"expand\":true,\"uid\":\"demo-mm-045\",\"isActive\":false,\"richText\":false},\"children\":[]}]}]},\"layout\":\"mindMap\",\"style\":\"blue\",\"config\":{\"backgroundColor\":\"#f4f8ff\",\"lineColor\":\"#3b6fc0\",\"lineWidth\":2}}', 0, 'admin4', '2026-11-13 14:30:00', NULL, NULL);
+INSERT INTO `online_mindmap` VALUES ('demo-editor-mindmap-001', '示例：萱晨中台产品规划', '{\"version\":2,\"root\":{\"data\":{\"text\":\"萱晨中台 · 产品规划\",\"expand\":true,\"uid\":\"demo-mm-047\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"平台底座\",\"expand\":true,\"uid\":\"demo-mm-009\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"双版本后端\",\"expand\":true,\"uid\":\"demo-mm-003\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"Spring Boot 3 · JDK 17\",\"expand\":true,\"uid\":\"demo-mm-001\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"Spring Boot 4 · JDK 25\",\"expand\":true,\"uid\":\"demo-mm-002\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"统一鉴权与会话\",\"expand\":true,\"uid\":\"demo-mm-006\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"Shiro\",\"expand\":true,\"uid\":\"demo-mm-004\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"Spring Security + JWT\",\"expand\":true,\"uid\":\"demo-mm-005\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"三级缓存与分布式锁\",\"expand\":true,\"uid\":\"demo-mm-007\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"代码生成器\",\"expand\":true,\"uid\":\"demo-mm-008\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"协同办公\",\"expand\":true,\"uid\":\"demo-mm-019\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"在线 Office 文档\",\"expand\":true,\"uid\":\"demo-mm-012\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"Word / Excel / PPT\",\"expand\":true,\"uid\":\"demo-mm-010\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"ONLYOFFICE 协同\",\"expand\":true,\"uid\":\"demo-mm-011\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"思维导图编辑\",\"expand\":true,\"uid\":\"demo-mm-013\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"流程图编辑\",\"expand\":true,\"uid\":\"demo-mm-014\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"甘特计划\",\"expand\":true,\"uid\":\"demo-mm-018\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"任务排期\",\"expand\":true,\"uid\":\"demo-mm-015\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"依赖连线\",\"expand\":true,\"uid\":\"demo-mm-016\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"进度跟踪\",\"expand\":true,\"uid\":\"demo-mm-017\",\"isActive\":false,\"richText\":false},\"children\":[]}]}]},{\"data\":{\"text\":\"业务流程\",\"expand\":true,\"uid\":\"demo-mm-026\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"自研 BPM 引擎\",\"expand\":true,\"uid\":\"demo-mm-020\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"在线表单设计\",\"expand\":true,\"uid\":\"demo-mm-021\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"待办与审批\",\"expand\":true,\"uid\":\"demo-mm-025\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"待我审批\",\"expand\":true,\"uid\":\"demo-mm-022\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"我已审批\",\"expand\":true,\"uid\":\"demo-mm-023\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"委托转办\",\"expand\":true,\"uid\":\"demo-mm-024\",\"isActive\":false,\"richText\":false},\"children\":[]}]}]},{\"data\":{\"text\":\"数据能力\",\"expand\":true,\"uid\":\"demo-mm-033\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"报表模板设计\",\"expand\":true,\"uid\":\"demo-mm-027\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"数据集与数据源\",\"expand\":true,\"uid\":\"demo-mm-028\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"可视化大屏\",\"expand\":true,\"uid\":\"demo-mm-031\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"组件拖拽\",\"expand\":true,\"uid\":\"demo-mm-029\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"首页大屏\",\"expand\":true,\"uid\":\"demo-mm-030\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"接口服务编排\",\"expand\":true,\"uid\":\"demo-mm-032\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"文件与知识\",\"expand\":true,\"uid\":\"demo-mm-040\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"文件中心\",\"expand\":true,\"uid\":\"demo-mm-036\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"秒传与分片\",\"expand\":true,\"uid\":\"demo-mm-034\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"分享与配额\",\"expand\":true,\"uid\":\"demo-mm-035\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"CAD / 文本预览\",\"expand\":true,\"uid\":\"demo-mm-037\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"AI 知识库 RAG\",\"expand\":true,\"uid\":\"demo-mm-038\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"回收站\",\"expand\":true,\"uid\":\"demo-mm-039\",\"isActive\":false,\"richText\":false},\"children\":[]}]},{\"data\":{\"text\":\"安全与运维\",\"expand\":true,\"uid\":\"demo-mm-046\",\"isActive\":false,\"richText\":false},\"children\":[{\"data\":{\"text\":\"菜单级动态路由\",\"expand\":true,\"uid\":\"demo-mm-041\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"接口级鉴权\",\"expand\":true,\"uid\":\"demo-mm-042\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"登录失败锁定\",\"expand\":true,\"uid\":\"demo-mm-043\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"日志与监控\",\"expand\":true,\"uid\":\"demo-mm-044\",\"isActive\":false,\"richText\":false},\"children\":[]},{\"data\":{\"text\":\"通知公告\",\"expand\":true,\"uid\":\"demo-mm-045\",\"isActive\":false,\"richText\":false},\"children\":[]}]}]},\"layout\":\"mindMap\",\"style\":\"blue\",\"config\":{\"backgroundColor\":\"#f4f8ff\",\"lineColor\":\"#3b6fc0\",\"lineWidth\":2}}', 0, 'admin4', '2026-11-13 14:30:00', NULL, NULL);
 
 -- ----------------------------
 -- Table structure for rpt_dataset
@@ -1887,7 +1947,7 @@ INSERT INTO `sys_job` VALUES ('2026111504000000105', 'apiDataTtlClean', '采集�
 INSERT INTO `sys_job` VALUES ('2026111504000000106', 'cacheReconcile', '缓存全量对齐', 'cache', 1, 'cacheReconcile', NULL, '0 0 * * * ?', NULL, 0, 0, 120, 600, 2, 300, 1, '2026-11-21 22:00:00', '2026-11-21 21:41:58', 1, 27, NULL, 0, 0, NULL, 'admin', '递增各域版本号使旧缓存键失效', 0, 'admin', '2026-11-15 00:00:00', 'admin', '2026-11-21 21:46:47');
 INSERT INTO `sys_job` VALUES ('2026111504000000107', 'jobLogClean', '执行日志清理', 'system', 1, 'jobLogClean', NULL, '0 20 3 * * ?', NULL, 0, 0, 600, 600, 1, 600, 1, '2026-11-22 03:20:00', '2026-11-21 09:31:52', 1, 16, NULL, 0, 0, NULL, 'admin', '清理超过保留天数的 log_job', 0, 'admin', '2026-11-15 00:00:00', 'admin', '2026-11-21 21:46:51');
 INSERT INTO `sys_job` VALUES ('2026111504000000108', 'exportArtifactClean', '导出残留清理', 'system', 1, 'exportArtifactClean', NULL, '0 40 3 * * ?', NULL, 0, 0, 600, 600, 1, 600, 1, '2026-11-22 03:40:00', '2026-11-21 09:31:52', 1, 12, NULL, 0, 0, NULL, 'admin', '兜底清理异步导出临时目录中超过 24 小时的残留文件', 0, 'admin', '2026-11-15 00:00:00', 'admin', '2026-11-21 21:46:50');
-INSERT INTO `sys_job` VALUES ('2026112104000000101', 'aiQuotaClean', 'AI配额清理', 'ai', 1, 'aiQuotaClean', NULL, '0 50 3 * * ?', NULL, 1, 0, 600, 600, 1, 600, 1, '2026-11-22 03:50:00', NULL, NULL, NULL, NULL, 0, 0, NULL, 'admin', '清理超过90天的 ai_quota 按日计数行', 0, 'admin', '2026-11-21 22:10:00', 'admin', '2026-11-21 22:10:00');
+INSERT INTO `sys_job` VALUES ('2026112104000000101', 'aiQuotaClean', 'AI配额清理', 'ai', 1, 'aiQuotaClean', NULL, '0 50 3 * * ?', NULL, 0, 0, 600, 600, 1, 600, 1, '2026-11-28 03:50:00', '2026-11-27 07:54:44', 1, 14, NULL, 0, 0, NULL, 'admin', '清理超过90天的 ai_quota 按日计数行', 0, 'admin', '2026-11-21 22:10:00', 'admin', '2026-11-27 07:55:01');
 
 -- ----------------------------
 -- Table structure for sys_menu
@@ -1918,24 +1978,24 @@ CREATE TABLE `sys_menu`  (
 -- Records of sys_menu
 -- ----------------------------
 INSERT INTO `sys_menu` VALUES ('1749431870600404994', NULL, '/system', 'system', NULL, NULL, '系统管理', 'SettingOutlined', 'M', 0, 2, 1, 0, NULL, NULL, 'admin4', '2026-10-22 14:02:19');
-INSERT INTO `sys_menu` VALUES ('1749432380376113154', '1749431870600404994', '/system/role', 'role', 'system/role/RoleList', 'system:role:list', '角色管理', 'UserSwitchOutlined', 'C', 1, 3, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:21:15');
+INSERT INTO `sys_menu` VALUES ('1749432380376113154', '1749431870600404994', '/system/role', 'systemrole', 'system/role/RoleList', 'system:role:list', '角色管理', 'UserSwitchOutlined', 'C', 1, 3, 1, 0, NULL, NULL, 'admin', '2026-11-27 07:59:14');
 INSERT INTO `sys_menu` VALUES ('1749432380376113155', '2113149146301628418', '/masterdata/dept', 'masterdatadept', 'masterdata/dept/DeptList', 'system:dept:list', '部门管理', 'ApartmentOutlined', 'C', 1, 4, 1, 0, NULL, NULL, 'admin4', '2026-10-22 14:05:20');
-INSERT INTO `sys_menu` VALUES ('1749432617295568897', '1749431870600404994', '/system/menu', 'menu', 'system/menu/MenuList', 'system:menu:list', '菜单管理', 'MenuOutlined', 'C', 1, 6, 1, 0, NULL, NULL, 'admin', '2026-01-10 23:00:42');
-INSERT INTO `sys_menu` VALUES ('1749432617295568898', '1749431870600404994', '/system/dict', 'dict', 'system/dict/DictList', 'system:dict:list', '字典管理', 'CopyOutlined', 'C', 1, 7, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:16:02');
+INSERT INTO `sys_menu` VALUES ('1749432617295568897', '1749431870600404994', '/system/menu', 'systemmenu', 'system/menu/MenuList', 'system:menu:list', '菜单管理', 'MenuOutlined', 'C', 1, 6, 1, 0, NULL, NULL, 'admin', '2026-11-27 07:59:19');
+INSERT INTO `sys_menu` VALUES ('1749432617295568898', '1749431870600404994', '/system/dict', 'systemdict', 'system/dict/DictList', 'system:dict:list', '字典管理', 'CopyOutlined', 'C', 1, 7, 1, 0, NULL, NULL, 'admin', '2026-11-27 07:59:25');
 INSERT INTO `sys_menu` VALUES ('1754784215470551042', NULL, '/monitor', 'monitor', NULL, NULL, '系统监控', 'FundProjectionScreenOutlined', 'M', 0, 3, 1, 0, NULL, NULL, 'admin4', '2026-10-22 14:02:16');
-INSERT INTO `sys_menu` VALUES ('1754785169498550273', '1754784215470551042', '/monitor/onlineuser', 'onlineuser', 'monitor/onlineuser/OnLineUserList', 'monitor:onlineuser:list', '在线用户', 'TeamOutlined', 'C', 1, 1, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:26:01');
-INSERT INTO `sys_menu` VALUES ('1754788628566224898', '1754784215470551042', '/monitor/server', 'server', 'monitor/server/ServerIndex', 'monitor:server:list', '性能监控', 'ThunderboltOutlined', 'C', 1, 2, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:28:39');
-INSERT INTO `sys_menu` VALUES ('1754788962474766338', '2026111705000000101', '/monitor/loglogin', 'loglogin', 'monitor/loglogin/LogLoginList', 'monitor:log:list', '登录日志', 'FileTextOutlined', 'C', 1, 1, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:27:17');
-INSERT INTO `sys_menu` VALUES ('1755046069899927554', '1754784215470551042', '/monitor/cache', 'cache', 'monitor/cache/CacheIndex', 'monitor:cache:list', '缓存监控', 'HddOutlined', 'C', 1, 3, 1, 0, NULL, NULL, 'admin4', '2026-10-10 16:29:05');
+INSERT INTO `sys_menu` VALUES ('1754785169498550273', '1754784215470551042', '/monitor/onlineuser', 'monitoronlineuser', 'auth/onlineuser/OnLineUserList', 'auth:onlineuser:list', '在线用户', 'TeamOutlined', 'C', 1, 1, 1, 0, NULL, NULL, 'admin', '2026-11-27 08:00:53');
+INSERT INTO `sys_menu` VALUES ('1754788628566224898', '1754784215470551042', '/monitor/server', 'monitorserver', 'monitor/server/ServerIndex', 'monitor:server:list', '性能监控', 'ThunderboltOutlined', 'C', 1, 2, 1, 0, NULL, NULL, 'admin', '2026-11-27 08:00:25');
+INSERT INTO `sys_menu` VALUES ('1754788962474766338', '2026111705000000101', '/log/login', 'loglogin', 'auth/loglogin/LogLoginList', 'auth:log:list', '登录日志', 'FileTextOutlined', 'C', 1, 1, 1, 0, NULL, NULL, 'admin', '2026-11-27 07:56:59');
+INSERT INTO `sys_menu` VALUES ('1755046069899927554', '1754784215470551042', '/monitor/cache', 'monitorcache', 'monitor/cache/CacheIndex', 'monitor:cache:list', '缓存监控', 'HddOutlined', 'C', 1, 3, 1, 0, NULL, NULL, 'admin', '2026-11-27 08:00:33');
 INSERT INTO `sys_menu` VALUES ('1755046069899927566', '2113139662246281218', '/generator/generator', 'generatorgenerator', 'generator/gentable/GenTableList', 'tool:generator:Index', '代码生成', 'CodeOutlined', 'C', 1, 3, 1, 0, NULL, NULL, 'admin4', '2026-10-22 13:42:07');
 INSERT INTO `sys_menu` VALUES ('1980379819136446465', NULL, '/notice', 'notice', '', '', '通知公告', 'SoundOutlined', 'M', 0, 9, 1, 0, 'admin', '2025-10-21 05:05:17', 'admin4', '2026-10-25 15:18:29');
 INSERT INTO `sys_menu` VALUES ('1980380019431239681', '1980379819136446465', '/notice/issue', 'noticeissue', 'system/notice/Issue', 'system:notice:Issue', '发布通知', 'SoundOutlined', 'C', 1, 1, 1, 0, 'admin', '2025-10-21 05:06:05', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('1980380162117267458', '1980379819136446465', '/notice/manage', 'noticemanage', 'system/notice/ManageList', 'system:notice:Manage', '通知管理', 'SoundOutlined', 'C', 1, 2, 1, 0, 'admin', '2025-10-21 05:06:39', 'admin4', '2026-10-10 16:30:04');
 INSERT INTO `sys_menu` VALUES ('1980380293801635841', '1980379819136446465', '/notice/list', 'noticelist', 'system/notice/NoticeList', 'system:notice:Index', '通知列表', 'SoundOutlined', 'C', 1, 3, 1, 0, 'admin', '2025-10-21 05:07:10', 'admin4', '2026-10-10 16:18:42');
 INSERT INTO `sys_menu` VALUES ('2010005313825574914', '2113149146301628418', '/masterdata/post', 'masterdatapost', 'masterdata/post/PostList', '', '岗位管理', 'ContactsOutlined', NULL, 1, 5, 1, 0, 'admin', '2026-01-10 23:06:26', 'admin4', '2026-10-22 14:05:29');
-INSERT INTO `sys_menu` VALUES ('2010005751476031490', '1749431870600404994', '/system/config', 'config', 'system/config/ConfigList', '', '参数配置', 'SettingOutlined', NULL, 1, 8, 1, 0, 'admin', '2026-01-10 23:08:10', 'admin4', '2026-10-10 16:13:37');
-INSERT INTO `sys_menu` VALUES ('2018684546272215041', '2026111705000000101', '/monitor/logoperation', 'logoperation', 'monitor/logoperation/LogOperationList', '', '操作日志', 'FileTextOutlined', NULL, 1, 2, 1, 0, 'admin', '2026-02-03 21:54:36', 'admin4', '2026-10-10 16:27:51');
-INSERT INTO `sys_menu` VALUES ('2026101704000000001', '1749431870600404994', '/system/account', 'account', 'system/account/AccountList', 'system:account:list', '账号管理', 'UserOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-17 04:02:00', NULL, NULL);
+INSERT INTO `sys_menu` VALUES ('2010005751476031490', '1749431870600404994', '/system/config', 'systemconfig', 'system/config/ConfigList', '', '参数配置', 'SettingOutlined', NULL, 1, 8, 1, 0, 'admin', '2026-01-10 23:08:10', 'admin', '2026-11-27 07:59:31');
+INSERT INTO `sys_menu` VALUES ('2018684546272215041', '2026111705000000101', '/log/logoperation', 'logoperation', 'monitor/logoperation/LogOperationList', '', '操作日志', 'FileTextOutlined', NULL, 1, 2, 1, 0, 'admin', '2026-02-03 21:54:36', 'admin', '2026-11-27 07:56:34');
+INSERT INTO `sys_menu` VALUES ('2026101704000000001', '1749431870600404994', '/system/account', 'systemaccount', 'system/account/AccountList', 'system:account:list', '账号管理', 'UserOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-17 04:02:00', 'admin', '2026-11-27 07:59:07');
 INSERT INTO `sys_menu` VALUES ('2026101704000000002', '2113149146301628418', '/masterdata/person', 'masterdataperson', 'masterdata/person/PersonList', 'system:person:list', '人员管理', 'IdcardOutlined', 'C', 1, 3, 1, 0, 'admin4', '2026-10-17 04:02:00', 'admin4', '2026-10-22 14:05:11');
 INSERT INTO `sys_menu` VALUES ('2026102204000000001', NULL, '/report', 'report', NULL, NULL, '报表管理', 'BarChartOutlined', 'M', 0, 6, 1, 0, NULL, NULL, 'admin4', '2026-10-22 14:02:06');
 INSERT INTO `sys_menu` VALUES ('2026102204000000002', '2026102204000000001', '/report/list', 'reportlist', 'report/ReportList', 'report:list', '报表列表', 'TableOutlined', 'C', 1, 2, 1, 0, 'admin', '2026-10-22 13:23:18', 'admin4', '2026-10-22 13:29:36');
@@ -1955,35 +2015,36 @@ INSERT INTO `sys_menu` VALUES ('2026102515000000101', NULL, '/onlinedoc', 'onlin
 INSERT INTO `sys_menu` VALUES ('2026102515000000102', '2026102515000000101', '/onlinedoc/mindmap', 'onlinedocmindmap', 'online/mindmap/MindMapList', 'online:mindmap:list', '思维导图', 'PartitionOutlined', 'C', 1, 1, 1, 0, 'admin4', '2026-10-25 15:05:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102515000000103', '2026102515000000101', '/onlinedoc/diagram', 'onlinedocdiagram', 'online/diagram/DiagramList', 'online:diagram:list', '流程图', 'ApartmentOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-25 15:05:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102515000000104', '2026102515000000101', '/onlinedoc/doc', 'onlinedocdoc', 'online/doc/DocList', 'online:doc:list', 'Office文档', 'FileTextOutlined', 'C', 1, 4, 1, 0, 'admin4', '2026-11-07 22:10:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102516000000101', NULL, '/openapi', 'api', NULL, NULL, '接口服务', 'ApiOutlined', 'M', 0, 6, 1, 0, NULL, NULL, 'admin4', '2026-10-25 16:20:00');
-INSERT INTO `sys_menu` VALUES ('2026102516000000102', '2026102516000000101', '/openapi/api', 'apiapi', 'api/designer/ApiList', 'api:api:list', '接口管理', 'LinkOutlined', 'C', 1, 1, 1, 0, 'admin4', '2026-10-25 16:20:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102516000000103', '2026102516000000106', '/collect/data', 'apidata', 'api/data/DataList', 'api:data:list', '采集数据', 'DatabaseOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-25 16:20:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102516000000104', '2026102516000000101', '/openapi/consumer', 'apiconsumer', 'api/consumer/ConsumerList', 'api:consumer:list', '接入方管理', 'TeamOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-11-14 08:00:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102516000000105', '2026102516000000101', '/openapi/docs', 'apidocs', 'api/docs/OpenDocs', 'api:docs:list', '接口文档', 'BookOutlined', 'C', 1, 3, 1, 0, 'admin4', '2026-11-14 08:00:00', NULL, NULL);
+INSERT INTO `sys_menu` VALUES ('2026102516000000101', NULL, '/api', 'api', NULL, NULL, '接口服务', 'ApiOutlined', 'M', 0, 6, 1, 0, NULL, NULL, 'admin', '2026-11-27 08:01:55');
+INSERT INTO `sys_menu` VALUES ('2026102516000000102', '2026102516000000101', '/api/api', 'apiapi', 'api/designer/ApiList', 'api:api:list', '接口管理', 'LinkOutlined', 'C', 1, 1, 1, 0, 'admin4', '2026-10-25 16:20:00', 'admin', '2026-11-27 08:02:00');
+INSERT INTO `sys_menu` VALUES ('2026102516000000103', '2026102516000000106', '/collect/data', 'collectdata', 'api/data/DataList', 'api:data:list', '采集数据', 'DatabaseOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-25 16:20:00', 'admin', '2026-11-27 08:03:06');
+INSERT INTO `sys_menu` VALUES ('2026102516000000104', '2026102516000000101', '/api/consumer', 'apiconsumer', 'api/consumer/ConsumerList', 'api:consumer:list', '接入方管理', 'TeamOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-11-14 08:00:00', 'admin', '2026-11-27 08:02:07');
+INSERT INTO `sys_menu` VALUES ('2026102516000000105', '2026102516000000101', '/api/docs', 'apidocs', 'api/docs/OpenDocs', 'api:docs:list', '接口文档', 'BookOutlined', 'C', 1, 3, 1, 0, 'admin4', '2026-11-14 08:00:00', 'admin', '2026-11-27 08:02:13');
 INSERT INTO `sys_menu` VALUES ('2026102516000000106', NULL, '/collect', 'collect', NULL, NULL, '数据采集', 'CloudDownloadOutlined', 'M', 0, 7, 1, 0, NULL, NULL, 'admin4', '2026-11-14 08:00:00');
 INSERT INTO `sys_menu` VALUES ('2026102516000000107', '2026102516000000106', '/collect/task', 'collecttask', 'api/collect/CollectList', 'api:collect:list', '采集任务', 'CloudSyncOutlined', 'C', 1, 1, 1, 0, 'admin4', '2026-11-14 08:00:00', NULL, NULL);
 INSERT INTO `sys_menu` VALUES ('2026102804000000101', '2026102304000000101', '/businessprocess/form', 'businessprocessform', 'businessprocess/form/FormList', 'businessprocess:form:list', '在线表单', 'FormOutlined', 'C', 1, 1, 1, 0, 'admin', '2026-10-28 11:00:00', 'admin4', '2026-11-01 22:06:30');
-INSERT INTO `sys_menu` VALUES ('2026102807000000101', '2026111705000000101', '/monitor/logapi', 'logapi', 'monitor/logapi/LogApiList', 'monitor:logapi:list', '接口日志', 'ApiOutlined', 'C', 1, 3, 1, 0, 'admin', '2026-10-28 13:00:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102807000000102', '2026111705000000101', '/monitor/loggenerator', 'loggenerator', 'monitor/loggenerator/LogGeneratorList', 'monitor:loggenerator:list', '代码生成日志', 'CodeOutlined', 'C', 1, 6, 1, 0, 'admin', '2026-10-28 13:00:00', 'admin', '2026-11-21 21:43:30');
-INSERT INTO `sys_menu` VALUES ('2026102914000000001', NULL, '/aiknowledge', 'aiknowledge', NULL, NULL, 'AI管理', 'RobotOutlined', NULL, 0, 11, 1, 0, 'admin', '2026-10-29 14:06:45', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102914000000002', '2026102914000000001', '/aiknowledge/knowledge', 'aiknowledgeknowledge', 'ai/knowledge/KnowledgeList', NULL, '知识库管理', 'BookOutlined', 'C', 1, 1, 1, 0, 'admin', '2026-10-29 14:06:45', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102914000000003', '2026102914000000001', '/aiknowledge/searchtest', 'aiknowledgesearchtest', 'ai/knowledge/SearchTest', NULL, '检索测试', 'SearchOutlined', 'C', 1, 2, 1, 0, 'admin', '2026-10-29 14:06:45', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026102914000000004', '2026102914000000001', '/aiknowledge/prompt', 'aiknowledgeprompt', 'ai/prompt/PromptList', 'ai:prompt:list', '提示词模板', 'BulbOutlined', 'C', 1, 3, 1, 0, 'admin', '2026-11-21 07:00:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026110501000000001', '1749431870600404994', '/system/datasource', 'datasource', 'system/datasource/DatasourceList', 'system:datasource:list', '数据源配置', 'DatabaseOutlined', 'C', 1, 9, 1, 0, 'admin', '2026-11-05 12:00:00', NULL, NULL);
+INSERT INTO `sys_menu` VALUES ('2026102807000000101', '2026111705000000101', '/log/api', 'logapi', 'api/logapi/LogApiList', 'api:logapi:list', '接口日志', 'ApiOutlined', 'C', 1, 3, 1, 0, 'admin', '2026-10-28 13:00:00', 'admin', '2026-11-27 07:56:48');
+INSERT INTO `sys_menu` VALUES ('2026102807000000102', '2113139662246281218', '/generator/record', 'generatorrecord', 'generator/genrecord/GenRecordList', 'generator:genrecord:list', '生成记录', 'CodeOutlined', 'C', 1, 4, 1, 0, 'admin', '2026-10-28 13:00:00', 'admin', '2026-11-27 08:13:23');
+INSERT INTO `sys_menu` VALUES ('2026102914000000001', NULL, '/ai', 'ai', NULL, NULL, 'AI管理', 'RobotOutlined', NULL, 0, 11, 1, 0, 'admin', '2026-10-29 14:06:45', 'admin', '2026-11-27 08:04:03');
+INSERT INTO `sys_menu` VALUES ('2026102914000000002', '2026102914000000001', '/ai/kb', 'aikb', 'ai/knowledge/KnowledgeList', NULL, '知识库管理', 'BookOutlined', 'C', 1, 1, 1, 0, 'admin', '2026-10-29 14:06:45', 'admin', '2026-11-27 08:04:33');
+INSERT INTO `sys_menu` VALUES ('2026102914000000003', '2026102914000000001', '/ai/kbsearchtest', 'aikbsearchtest', 'ai/knowledge/SearchTest', NULL, '检索测试', 'SearchOutlined', 'C', 1, 2, 1, 0, 'admin', '2026-10-29 14:06:45', 'admin', '2026-11-27 08:05:16');
+INSERT INTO `sys_menu` VALUES ('2026102914000000004', '2026102914000000001', '/ai/prompt', 'aiprompt', 'ai/prompt/PromptList', 'ai:prompt:list', '提示词模板', 'BulbOutlined', 'C', 1, 3, 1, 0, 'admin', '2026-11-21 07:00:00', 'admin', '2026-11-27 08:05:34');
+INSERT INTO `sys_menu` VALUES ('2026110501000000001', '1749431870600404994', '/system/datasource', 'systemdatasource', 'system/datasource/DatasourceList', 'system:datasource:list', '数据源配置', 'DatabaseOutlined', 'C', 1, 9, 1, 0, 'admin', '2026-11-05 12:00:00', 'admin', '2026-11-27 07:59:39');
 INSERT INTO `sys_menu` VALUES ('2026111305000000102', '2026102515000000101', '/onlinedoc/gantt', 'onlinedocgantt', 'plan/PlanList', 'gantt:project:list', '甘特图', 'BarChartOutlined', 'C', 1, 3, 1, 0, 'admin', '2026-11-13 12:00:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026111504000000201', '1749431870600404994', '/system/job', 'job', 'system/job/JobList', 'system:job:list', '定时任务', 'ScheduleOutlined', 'C', 1, 50, 1, 0, NULL, NULL, 'admin', '2026-11-15 00:00:00');
-INSERT INTO `sys_menu` VALUES ('2026111504000000202', '2026111705000000101', '/system/job/log', 'joblog', 'system/job/JobLog', 'system:job:log', '定时任务日志', 'FileTextOutlined', 'C', 1, 5, 1, 0, NULL, NULL, 'admin', '2026-11-15 00:00:00');
+INSERT INTO `sys_menu` VALUES ('2026111504000000201', '1749431870600404994', '/system/job', 'systemjob', 'system/job/JobList', 'system:job:list', '定时任务', 'ScheduleOutlined', 'C', 1, 50, 1, 0, NULL, NULL, 'admin', '2026-11-27 07:59:47');
+INSERT INTO `sys_menu` VALUES ('2026111504000000202', '2026111705000000101', '/log/job', 'logjob', 'system/job/JobLog', 'system:job:log', '定时任务', 'FileTextOutlined', 'C', 1, 5, 1, 0, NULL, NULL, 'admin', '2026-11-27 07:58:06');
 INSERT INTO `sys_menu` VALUES ('2026111705000000101', NULL, '/log', 'log', NULL, NULL, '日志管理', 'FileTextOutlined', 'M', 0, 4, 1, 0, 'admin', '2026-11-17 05:30:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026112101000000101', '2026111705000000101', '/monitor/aiaudit', 'aiaudit', 'monitor/aiaudit/AiAuditList', 'monitor:aiaudit:list', 'AI日志', 'AuditOutlined', 'C', 1, 4, 1, 0, 'admin', '2026-11-21 01:00:00', 'admin', '2026-11-21 21:43:15');
-INSERT INTO `sys_menu` VALUES ('2026112101000000102', '2026102914000000001', '/monitor/aiquota', 'aiquota', 'monitor/aiquota/AiQuotaList', 'monitor:aiquota:list', '配额管理', 'DashboardOutlined', 'C', 1, 4, 1, 0, 'admin', '2026-11-21 01:00:00', 'admin', '2026-11-21 21:44:09');
-INSERT INTO `sys_menu` VALUES ('2026112101000000103', '2026102914000000001', '/monitor/aiusage', 'aiusage', 'monitor/aiusage/AiUsageList', 'monitor:aiusage:list', '用量看板', 'BarChartOutlined', 'C', 1, 5, 1, 0, 'admin', '2026-11-21 08:10:00', 'admin', '2026-11-21 21:44:26');
-INSERT INTO `sys_menu` VALUES ('2026112201000000104', '2026102914000000001', '/aiconfig', 'aiconfig', 'ai/config/ConfigList', 'ai:config:list', 'AI配置', 'SettingOutlined', 'C', 1, 6, 1, 0, 'admin', '2026-11-22 08:00:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026112201000000105', '2026102914000000001', '/aihealth', 'aihealth', 'ai/health/HealthList', 'ai:health:list', '健康检查', 'HeartOutlined', 'C', 1, 7, 1, 0, 'admin', '2026-11-22 08:40:00', NULL, NULL);
-INSERT INTO `sys_menu` VALUES ('2026112201000000106', '2026102914000000001', '/aisession', 'aisession', 'ai/session/SessionList', 'ai:session:list', '会话管理', 'MessageOutlined', 'C', 1, 8, 1, 0, 'admin', '2026-11-22 08:45:00', NULL, NULL);
+INSERT INTO `sys_menu` VALUES ('2026112101000000101', '2026111705000000101', '/log/ai', 'logai', 'ai/aiaudit/AiAuditList', 'ai:aiaudit:list', 'AI日志', 'AuditOutlined', 'C', 1, 4, 1, 0, 'admin', '2026-11-21 01:00:00', 'admin', '2026-11-27 07:57:57');
+INSERT INTO `sys_menu` VALUES ('2026112101000000102', '2026102914000000001', '/ai/quota', 'aiquota', 'ai/aiquota/AiQuotaList', 'ai:aiquota:list', '配额管理', 'DashboardOutlined', 'C', 1, 4, 1, 0, 'admin', '2026-11-21 01:00:00', 'admin', '2026-11-27 08:06:46');
+INSERT INTO `sys_menu` VALUES ('2026112101000000103', '2026102914000000001', '/ai/usage', 'aiusage', 'ai/aiusage/AiUsageList', 'ai:aiusage:list', '用量看板', 'BarChartOutlined', 'C', 1, 5, 1, 0, 'admin', '2026-11-21 08:10:00', 'admin', '2026-11-27 08:06:52');
+INSERT INTO `sys_menu` VALUES ('2026112201000000104', '2026102914000000001', '/ai/config', 'aiconfig', 'ai/config/ConfigList', 'ai:config:list', 'AI配置', 'SettingOutlined', 'C', 1, 6, 1, 0, 'admin', '2026-11-22 08:00:00', 'admin', '2026-11-27 08:07:00');
+INSERT INTO `sys_menu` VALUES ('2026112201000000105', '2026102914000000001', '/ai/health', 'aihealth', 'ai/health/HealthList', 'ai:health:list', '健康检查', 'HeartOutlined', 'C', 1, 7, 1, 0, 'admin', '2026-11-22 08:40:00', 'admin', '2026-11-27 08:07:07');
+INSERT INTO `sys_menu` VALUES ('2026112201000000106', '2026102914000000001', '/ai/session', 'aisession', 'ai/session/SessionList', 'ai:session:list', '会话管理', 'MessageOutlined', 'C', 1, 8, 1, 0, 'admin', '2026-11-22 08:45:00', 'admin', '2026-11-27 08:07:14');
 INSERT INTO `sys_menu` VALUES ('2111231618197430273', NULL, '/visualization', 'visualization', 'visualization/VisualizationDesign', 'visualization:design', '数据大屏', 'FundProjectionScreenOutlined', 'C', 1, 7, 1, 0, 'admin4', '2026-10-17 07:03:37', 'admin', '2026-10-23 16:41:17');
 INSERT INTO `sys_menu` VALUES ('2112062509100000001', '2113139662246281218', '/generator/profile', 'generatorprofile', 'generator/profile/GenProfileList', '', '项目预设', 'SettingOutlined', 'C', 1, 2, 1, 0, 'admin4', '2026-10-20 09:10:00', 'admin4', '2026-10-22 13:42:54');
-INSERT INTO `sys_menu` VALUES ('2113139662246281218', NULL, '/generator', 'generator', '', '', '代码生成器', 'CodeOutlined', NULL, 0, 10, 1, 0, 'admin4', '2026-10-22 13:25:30', 'admin4', '2026-10-25 15:18:32');
+INSERT INTO `sys_menu` VALUES ('2113139662246281218', NULL, '/generator', 'generator', '', '', '代码生成', 'CodeOutlined', NULL, 0, 10, 1, 0, 'admin4', '2026-10-22 13:25:30', 'admin', '2026-11-27 08:13:16');
 INSERT INTO `sys_menu` VALUES ('2113149146301628418', NULL, '/masterdata', 'masterdata', '', '', '基础数据', 'DatabaseOutlined', NULL, 0, 1, 1, 0, 'admin4', '2026-10-22 14:03:12', 'admin4', '2026-10-22 14:03:50');
+INSERT INTO `sys_menu` VALUES ('2026112915000000001', NULL, '/helpcenter', 'helpcenter', 'system/helpcenter/HelpCenter', 'system:helpcenter:list', '帮助中心', 'QuestionCircleOutlined', 'C', 1, 12, 1, 0, 'admin', '2026-11-29 15:06:08', NULL, NULL);
 
 -- ----------------------------
 -- Table structure for sys_notice
@@ -2117,93 +2178,96 @@ CREATE TABLE `sys_role_menu`  (
 -- ----------------------------
 -- Records of sys_role_menu
 -- ----------------------------
-INSERT INTO `sys_role_menu` VALUES ('2026111305000000202', '1750881083171422209', '2026111305000000102');
-INSERT INTO `sys_role_menu` VALUES ('2026111408000000101', '1750881083171422209', '2026102516000000104');
-INSERT INTO `sys_role_menu` VALUES ('2026111408000000102', '1750881083171422209', '2026102516000000105');
-INSERT INTO `sys_role_menu` VALUES ('2026111408000000103', '1750881083171422209', '2026102516000000106');
-INSERT INTO `sys_role_menu` VALUES ('2026111408000000104', '1750881083171422209', '2026102516000000107');
-INSERT INTO `sys_role_menu` VALUES ('2026111504000000301', '1750881083171422209', '2026111504000000201');
-INSERT INTO `sys_role_menu` VALUES ('2026111504000000302', '1750881083171422209', '2026111504000000202');
-INSERT INTO `sys_role_menu` VALUES ('2026111705000000301', '1750881083171422209', '2026111705000000101');
-INSERT INTO `sys_role_menu` VALUES ('2026112101000000301', '1750881083171422209', '2026112101000000101');
-INSERT INTO `sys_role_menu` VALUES ('2026112101000000302', '1750881083171422209', '2026112101000000102');
-INSERT INTO `sys_role_menu` VALUES ('2026112101000000303', '1750881083171422209', '2026102914000000004');
-INSERT INTO `sys_role_menu` VALUES ('2026112101000000304', '1750881083171422209', '2026112101000000103');
-INSERT INTO `sys_role_menu` VALUES ('2026112201000000305', '1750881083171422209', '2026112201000000104');
-INSERT INTO `sys_role_menu` VALUES ('2026112201000000306', '1750881083171422209', '2026112201000000105');
-INSERT INTO `sys_role_menu` VALUES ('2026112201000000307', '1750881083171422209', '2026112201000000106');
-INSERT INTO `sys_role_menu` VALUES ('2118426673517613057', '1750881083171422209', '2026102304000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426673517613058', '1750881083171422209', '2026102304000000102');
-INSERT INTO `sys_role_menu` VALUES ('2118426673517613059', '1750881083171422209', '1754784215470551042');
-INSERT INTO `sys_role_menu` VALUES ('2118426673517613060', '1750881083171422209', '1754788628566224898');
-INSERT INTO `sys_role_menu` VALUES ('2118426673517613061', '1750881083171422209', '2026102304000000103');
-INSERT INTO `sys_role_menu` VALUES ('2118426673517613062', '1750881083171422209', '2026102304000000104');
-INSERT INTO `sys_role_menu` VALUES ('2118426673517613063', '1750881083171422209', '1749431870600404994');
-INSERT INTO `sys_role_menu` VALUES ('2118426673517613064', '1750881083171422209', '1749432617295568897');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721921', '1750881083171422209', '2010005751476031490');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721922', '1750881083171422209', '2026102304000000001');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721923', '1750881083171422209', '1749432617295568898');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721924', '1750881083171422209', '2113149146301628418');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721925', '1750881083171422209', '2026101704000000002');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721926', '1750881083171422209', '2026101704000000001');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721927', '1750881083171422209', '1755046069899927554');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721928', '1750881083171422209', '2026102204000000001');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721929', '1750881083171422209', '2026102204000000010');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721930', '1750881083171422209', '2026102914000000001');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721931', '1750881083171422209', '2026102914000000003');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721932', '1750881083171422209', '1980379819136446465');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721933', '1750881083171422209', '1980380162117267458');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721934', '1750881083171422209', '1754785169498550273');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721935', '1750881083171422209', '2010005313825574914');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721936', '1750881083171422209', '2113139662246281218');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721937', '1750881083171422209', '2112062509100000001');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721938', '1750881083171422209', '2026102304000000105');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721939', '1750881083171422209', '2026102914000000002');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721940', '1750881083171422209', '2026102304000000106');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721941', '1750881083171422209', '1749432380376113155');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721942', '1750881083171422209', '1749432380376113154');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721943', '1750881083171422209', '1980380293801635841');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721944', '1750881083171422209', '2026102504000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721945', '1750881083171422209', '2026102504000000105');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721946', '1750881083171422209', '2026110501000000001');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721947', '1750881083171422209', '1754788962474766338');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721948', '1750881083171422209', '1755046069899927566');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721949', '1750881083171422209', '2026102504000000104');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721950', '1750881083171422209', '2026102804000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426673584721951', '1750881083171422209', '2026102807000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830786', '1750881083171422209', '2111231618197430273');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830787', '1750881083171422209', '2026102504000000102');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830788', '1750881083171422209', '2026102807000000102');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830789', '1750881083171422209', '2026102516000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830790', '1750881083171422209', '2026102516000000103');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830791', '1750881083171422209', '2026102516000000102');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830792', '1750881083171422209', '2026102515000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830793', '1750881083171422209', '2026102515000000104');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830794', '1750881083171422209', '2026102515000000103');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830795', '1750881083171422209', '2026102515000000102');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830796', '1750881083171422209', '2026102204000000002');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830797', '1750881083171422209', '1980380019431239681');
-INSERT INTO `sys_role_menu` VALUES ('2118426673651830798', '1750881083171422209', '2018684546272215041');
-INSERT INTO `sys_role_menu` VALUES ('2118426760163545089', '1745438525662351362', '1980379819136446465');
-INSERT INTO `sys_role_menu` VALUES ('2118426760163545090', '1745438525662351362', '1980380293801635841');
-INSERT INTO `sys_role_menu` VALUES ('2118426760163545091', '1745438525662351362', '2026102304000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653954', '1745438525662351362', '2026102304000000103');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653955', '1745438525662351362', '2026102504000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653956', '1745438525662351362', '2026102504000000104');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653957', '1745438525662351362', '2111231618197430273');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653958', '1745438525662351362', '2026102504000000102');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653959', '1745438525662351362', '2026102304000000001');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653960', '1745438525662351362', '2113149146301628418');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653961', '1745438525662351362', '2026101704000000002');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653962', '1745438525662351362', '2026102515000000101');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653963', '1745438525662351362', '2026102515000000104');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653964', '1745438525662351362', '2026102515000000103');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653965', '1745438525662351362', '2026102515000000102');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653966', '1745438525662351362', '2026102204000000001');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653967', '1745438525662351362', '2026102204000000002');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653968', '1745438525662351362', '2010005313825574914');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653969', '1745438525662351362', '2026102304000000105');
-INSERT INTO `sys_role_menu` VALUES ('2118426760230653970', '1745438525662351362', '1749432380376113155');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696449', '1750881083171422209', '2026102304000000001');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696450', '1750881083171422209', '1754784215470551042');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696451', '1750881083171422209', '1755046069899927554');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696452', '1750881083171422209', '2026102204000000001');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696453', '1750881083171422209', '2026102204000000010');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696454', '1750881083171422209', '2026102914000000001');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696455', '1750881083171422209', '2026102914000000003');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696456', '1750881083171422209', '2026102914000000004');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696457', '1750881083171422209', '1980379819136446465');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696458', '1750881083171422209', '1980380162117267458');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696459', '1750881083171422209', '1754785169498550273');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696460', '1750881083171422209', '2113139662246281218');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696461', '1750881083171422209', '2112062509100000001');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696462', '1750881083171422209', '2026102914000000002');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696463', '1750881083171422209', '2113149146301628418');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696464', '1750881083171422209', '1749432380376113155');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696465', '1750881083171422209', '1749431870600404994');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696466', '1750881083171422209', '1749432380376113154');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696467', '1750881083171422209', '2026111705000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696468', '1750881083171422209', '2026111504000000202');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696469', '1750881083171422209', '1754788962474766338');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696470', '1750881083171422209', '1755046069899927566');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696471', '1750881083171422209', '2026111504000000201');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696472', '1750881083171422209', '2026102304000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696473', '1750881083171422209', '2026102804000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696474', '1750881083171422209', '2026102515000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696475', '1750881083171422209', '2026111305000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696476', '1750881083171422209', '2026102304000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696477', '1750881083171422209', '1754788628566224898');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696478', '1750881083171422209', '2026102304000000103');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696479', '1750881083171422209', '2026102304000000104');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696480', '1750881083171422209', '1749432617295568897');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696481', '1750881083171422209', '2010005751476031490');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696482', '1750881083171422209', '1749432617295568898');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696483', '1750881083171422209', '2026101704000000002');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696484', '1750881083171422209', '2026101704000000001');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696485', '1750881083171422209', '2010005313825574914');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696486', '1750881083171422209', '2026102304000000105');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696487', '1750881083171422209', '2026102304000000106');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696488', '1750881083171422209', '1980380293801635841');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696489', '1750881083171422209', '2026102504000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696490', '1750881083171422209', '2026102504000000105');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696491', '1750881083171422209', '2026110501000000001');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696492', '1750881083171422209', '2026102504000000104');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696493', '1750881083171422209', '2026102807000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696494', '1750881083171422209', '2111231618197430273');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696495', '1750881083171422209', '2026102504000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696496', '1750881083171422209', '2026102807000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696497', '1750881083171422209', '2026102516000000106');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696498', '1750881083171422209', '2026102516000000107');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696499', '1750881083171422209', '2026112201000000106');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696500', '1750881083171422209', '2026102516000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696501', '1750881083171422209', '2026102516000000105');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696502', '1750881083171422209', '2026102516000000104');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696503', '1750881083171422209', '2026102516000000103');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696504', '1750881083171422209', '2026102516000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696505', '1750881083171422209', '2026112201000000104');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696506', '1750881083171422209', '2026112201000000105');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696507', '1750881083171422209', '2026102515000000104');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696508', '1750881083171422209', '2026102515000000103');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696509', '1750881083171422209', '2026102515000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696510', '1750881083171422209', '2026102204000000002');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696511', '1750881083171422209', '2026112101000000103');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696512', '1750881083171422209', '1980380019431239681');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696513', '1750881083171422209', '2026112101000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696514', '1750881083171422209', '2026112101000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105747790696515', '1750881083171422209', '2018684546272215041');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546498', '1745438525662351362', '1980379819136446465');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546499', '1745438525662351362', '1980380293801635841');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546500', '1745438525662351362', '2026102304000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546501', '1745438525662351362', '2026102304000000103');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546502', '1745438525662351362', '2026102504000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546503', '1745438525662351362', '2026102504000000104');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546504', '1745438525662351362', '2111231618197430273');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546505', '1745438525662351362', '2026102504000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546506', '1745438525662351362', '2026102304000000001');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546507', '1745438525662351362', '2026101704000000002');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546508', '1745438525662351362', '2113149146301628418');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546509', '1745438525662351362', '2026102515000000104');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546510', '1745438525662351362', '2026102515000000103');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546511', '1745438525662351362', '2026102515000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546512', '1745438525662351362', '2026102204000000001');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546513', '1745438525662351362', '2026102204000000002');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546514', '1745438525662351362', '2026102515000000101');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546515', '1745438525662351362', '2010005313825574914');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546516', '1745438525662351362', '2026111305000000102');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546517', '1745438525662351362', '2026102304000000105');
+INSERT INTO `sys_role_menu` VALUES ('2126105932285546518', '1745438525662351362', '1749432380376113155');
+INSERT INTO `sys_role_menu` VALUES ('2126112915000000001', '1750881083171422209', '2026112915000000001');
+INSERT INTO `sys_role_menu` VALUES ('2126112915000000002', '1745438525662351362', '2026112915000000001');
 
 -- ----------------------------
 -- Table structure for sys_todo
@@ -2368,6 +2432,6 @@ CREATE TABLE `vis_screen`  (
 -- ----------------------------
 -- Records of vis_screen
 -- ----------------------------
-INSERT INTO `vis_screen` VALUES ('2116897896685891585', 'DP_TEST001', '大屏-测试001', '{\"canvas\":{\"width\":1920,\"height\":1080,\"background\":\"#0b1020\",\"backgroundImage\":\"\",\"scaleMode\":\"fit\",\"showGrid\":true},\"widgets\":[{\"id\":\"w_mvxx24c2_n9rxt\",\"type\":\"number\",\"name\":\"数值指标\",\"x\":100,\"y\":100,\"w\":320,\"h\":150,\"zIndex\":1,\"props\":{\"title\":\"指标名称\",\"unit\":\"\",\"precision\":0,\"fontSize\":40,\"color\":\"#40a9ff\",\"titleColor\":\"#cfe3ff\",\"background\":\"rgba(23,44,86,0.55)\",\"borderColor\":\"rgba(64,169,255,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx27nb_mgr9f\",\"type\":\"text\",\"name\":\"文本\",\"x\":596,\"y\":40,\"w\":420,\"h\":64,\"zIndex\":2,\"props\":{\"text\":\"文本内容\",\"fontSize\":28,\"color\":\"#ffffff\",\"fontWeight\":\"bold\",\"align\":\"left\",\"background\":\"transparent\",\"letterSpacing\":0},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}},{\"id\":\"w_mvxx2cub_4ubtm\",\"type\":\"bar\",\"name\":\"柱状图\",\"x\":556,\"y\":144,\"w\":620,\"h\":340,\"zIndex\":3,\"props\":{\"title\":\"柱状图\",\"color\":\"\",\"showLegend\":true},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx2wd5_wbu6i\",\"type\":\"line\",\"name\":\"折线图\",\"x\":1280,\"y\":104,\"w\":620,\"h\":340,\"zIndex\":4,\"props\":{\"title\":\"折线图\",\"color\":\"\",\"showLegend\":true,\"smooth\":true,\"area\":true},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx32lb_xugo7\",\"type\":\"number\",\"name\":\"数值指标\",\"x\":100,\"y\":292,\"w\":320,\"h\":150,\"zIndex\":5,\"props\":{\"title\":\"指标名称\",\"unit\":\"\",\"precision\":0,\"fontSize\":40,\"color\":\"#40a9ff\",\"titleColor\":\"#cfe3ff\",\"background\":\"rgba(23,44,86,0.55)\",\"borderColor\":\"rgba(64,169,255,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3a45_mow9e\",\"type\":\"pie\",\"name\":\"饼图\",\"x\":100,\"y\":544,\"w\":460,\"h\":340,\"zIndex\":6,\"props\":{\"title\":\"饼图\",\"color\":\"\",\"showLegend\":true,\"roseType\":false},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3eel_c3jnu\",\"type\":\"table\",\"name\":\"表格\",\"x\":612,\"y\":552,\"w\":720,\"h\":360,\"zIndex\":7,\"props\":{\"title\":\"数据表格\",\"headerBg\":\"rgba(64,169,255,0.18)\",\"fontSize\":14,\"color\":\"#e6f0ff\",\"striped\":true,\"maxRows\":10},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3i8u_3fgh4\",\"type\":\"image\",\"name\":\"图片\",\"x\":1436,\"y\":548,\"w\":400,\"h\":260,\"zIndex\":8,\"props\":{\"src\":\"\",\"fit\":\"cover\",\"radius\":4},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}},{\"id\":\"w_mvxx3lto_i15r3\",\"type\":\"border\",\"name\":\"边框容器\",\"x\":1360,\"y\":508,\"w\":528,\"h\":368,\"zIndex\":9,\"props\":{\"title\":\"分组标题\",\"borderColor\":\"rgba(64,169,255,0.45)\",\"color\":\"#40a9ff\",\"background\":\"rgba(13,32,64,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}}]}', '', 1, 0, '2026-11-01 22:21:03', '', 0, 'admin4', '2026-11-01 22:19:23', 'admin4', '2026-11-01 22:21:03', 0);
+INSERT INTO `vis_screen` VALUES ('2116897896685891585', 'DP_TEST001', '大屏-测试001', '{\"canvas\":{\"width\":1920,\"height\":1080,\"background\":\"#0b1020\",\"backgroundImage\":\"\",\"scaleMode\":\"fit\",\"showGrid\":true},\"widgets\":[{\"id\":\"w_mvxx24c2_n9rxt\",\"type\":\"number\",\"name\":\"数值指标\",\"x\":100,\"y\":100,\"w\":320,\"h\":150,\"zIndex\":1,\"props\":{\"title\":\"指标名称\",\"unit\":\"\",\"precision\":0,\"fontSize\":40,\"color\":\"#40a9ff\",\"titleColor\":\"#cfe3ff\",\"background\":\"rgba(23,44,86,0.55)\",\"borderColor\":\"rgba(64,169,255,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx27nb_mgr9f\",\"type\":\"text\",\"name\":\"文本\",\"x\":596,\"y\":40,\"w\":420,\"h\":64,\"zIndex\":2,\"props\":{\"text\":\"文本内容\",\"fontSize\":28,\"color\":\"#ffffff\",\"fontWeight\":\"bold\",\"align\":\"left\",\"background\":\"transparent\",\"letterSpacing\":0},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}},{\"id\":\"w_mvxx2cub_4ubtm\",\"type\":\"bar\",\"name\":\"柱状图\",\"x\":556,\"y\":144,\"w\":620,\"h\":340,\"zIndex\":3,\"props\":{\"title\":\"柱状图\",\"color\":\"\",\"showLegend\":true},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx2wd5_wbu6i\",\"type\":\"line\",\"name\":\"折线图\",\"x\":1280,\"y\":104,\"w\":620,\"h\":340,\"zIndex\":4,\"props\":{\"title\":\"折线图\",\"color\":\"\",\"showLegend\":true,\"smooth\":true,\"area\":true},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx32lb_xugo7\",\"type\":\"number\",\"name\":\"数值指标\",\"x\":100,\"y\":292,\"w\":320,\"h\":150,\"zIndex\":5,\"props\":{\"title\":\"指标名称\",\"unit\":\"\",\"precision\":0,\"fontSize\":40,\"color\":\"#40a9ff\",\"titleColor\":\"#cfe3ff\",\"background\":\"rgba(23,44,86,0.55)\",\"borderColor\":\"rgba(64,169,255,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3a45_mow9e\",\"type\":\"pie\",\"name\":\"饼图\",\"x\":100,\"y\":544,\"w\":460,\"h\":340,\"zIndex\":6,\"props\":{\"title\":\"饼图\",\"color\":\"\",\"showLegend\":true,\"roseType\":false},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3eel_c3jnu\",\"type\":\"table\",\"name\":\"表格\",\"x\":612,\"y\":552,\"w\":720,\"h\":360,\"zIndex\":7,\"props\":{\"title\":\"数据表格\",\"headerBg\":\"rgba(64,169,255,0.18)\",\"fontSize\":14,\"color\":\"#e6f0ff\",\"striped\":true,\"maxRows\":10},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[{\"name\":\"一月\",\"value\":120},{\"name\":\"二月\",\"value\":180},{\"name\":\"三月\",\"value\":150},{\"name\":\"四月\",\"value\":240}],\"mapping\":{\"x\":\"name\",\"y\":\"value\",\"name\":\"name\",\"value\":\"value\"}}},{\"id\":\"w_mvxx3i8u_3fgh4\",\"type\":\"image\",\"name\":\"图片\",\"x\":1436,\"y\":548,\"w\":400,\"h\":260,\"zIndex\":8,\"props\":{\"src\":\"\",\"fit\":\"cover\",\"radius\":4},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}},{\"id\":\"w_mvxx3lto_i15r3\",\"type\":\"border\",\"name\":\"边框容器\",\"x\":1360,\"y\":508,\"w\":528,\"h\":368,\"zIndex\":9,\"props\":{\"title\":\"分组标题\",\"borderColor\":\"rgba(64,169,255,0.45)\",\"color\":\"#40a9ff\",\"background\":\"rgba(13,32,64,0.35)\"},\"data\":{\"mode\":\"static\",\"datasetKey\":\"\",\"staticRows\":[],\"mapping\":{}}}]}', '', 1, 1, '2026-11-01 22:21:03', '', 0, 'admin4', '2026-11-01 22:19:23', 'admin', '2026-11-27 08:12:28', 0);
 
 SET FOREIGN_KEY_CHECKS = 1;

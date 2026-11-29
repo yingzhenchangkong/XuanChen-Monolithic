@@ -3,6 +3,14 @@
 -- 说明：主键为应用层雪花 ID（varchar(32)），不使用自增/序列；
 --       时间由应用层写入；json/长文本统一映射为长文本类型。
 
+CREATE TABLE `ai_config` (
+  `config_key` varchar(64) NOT NULL COMMENT '配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines',
+  `config_value` longtext NULL COMMENT '配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串',
+  `update_by` varchar(64) NULL DEFAULT NULL COMMENT '最后修改人',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '最后修改时间',
+  PRIMARY KEY (`config_key`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）';
+
 CREATE TABLE `ai_document` (
   `id` varchar(32) NOT NULL COMMENT '主键',
   `kb_id` varchar(32) NOT NULL COMMENT '所属知识库id',
@@ -43,6 +51,18 @@ CREATE TABLE `ai_kb` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI知识库';
 CREATE INDEX idx_ai_kb_name ON `ai_kb` (`kb_name`);
 
+CREATE TABLE `ai_kb_collaborator` (
+  `id` varchar(32) NOT NULL COMMENT '主键（雪花）',
+  `kb_id` varchar(32) NOT NULL COMMENT '知识库id（ai_kb.id）',
+  `username` varchar(64) NOT NULL COMMENT '协作者登录名',
+  `permission` tinyint(1) NOT NULL DEFAULT 2 COMMENT '协作权限（1=可编辑，2=只读）',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建者（知识库属主）',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI知识库协作成员';
+CREATE UNIQUE INDEX uk_kb_collab ON `ai_kb_collaborator` (`kb_id`, `username`);
+CREATE INDEX idx_kb_collab_user ON `ai_kb_collaborator` (`username`);
+
 CREATE TABLE `ai_kb_snapshot` (
   `id` varchar(32) NOT NULL COMMENT '主键（雪花）',
   `kb_id` varchar(32) NOT NULL COMMENT '所属知识库id（ai_kb.id）',
@@ -56,18 +76,6 @@ CREATE TABLE `ai_kb_snapshot` (
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI知识库快照（配置+文档清单，回滚走重新解析）';
 CREATE INDEX idx_ai_kbsnap_kb ON `ai_kb_snapshot` (`kb_id`);
-
-CREATE TABLE `ai_kb_collaborator` (
-  `id` varchar(32) NOT NULL COMMENT '主键（雪花）',
-  `kb_id` varchar(32) NOT NULL COMMENT '知识库id（ai_kb.id）',
-  `username` varchar(64) NOT NULL COMMENT '协作者登录名',
-  `permission` tinyint(1) NOT NULL DEFAULT 2 COMMENT '协作权限（1=可编辑，2=只读）',
-  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建者（知识库属主）',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI知识库协作成员';
-CREATE UNIQUE INDEX uk_kb_collab ON `ai_kb_collaborator` (`kb_id`, `username`);
-CREATE INDEX idx_kb_collab_user ON `ai_kb_collaborator` (`username`);
 
 CREATE TABLE `ai_message` (
   `id` varchar(32) NOT NULL COMMENT '主键',
@@ -131,14 +139,6 @@ CREATE TABLE `ai_quota_rule` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI差异化配额规则';
 CREATE UNIQUE INDEX uk_ai_quota_rule_scope ON `ai_quota_rule` (`scope_type`, `scope_value`);
 
-CREATE TABLE `ai_config` (
-  `config_key` varchar(64) NOT NULL COMMENT '配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines',
-  `config_value` longtext NULL COMMENT '配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串',
-  `update_by` varchar(64) NULL DEFAULT NULL COMMENT '最后修改人',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '最后修改时间',
-  PRIMARY KEY (`config_key`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）';
-
 CREATE TABLE `ai_session` (
   `id` varchar(32) NOT NULL COMMENT '主键',
   `user_name` varchar(64) NOT NULL COMMENT '所属用户（关联 sys_user_account.user_name）',
@@ -149,6 +149,51 @@ CREATE TABLE `ai_session` (
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI问答会话';
 CREATE INDEX idx_ai_session_user ON `ai_session` (`user_name`);
+
+-- ----------------------------
+-- Table structure for log_ai_web_search
+-- ----------------------------
+DROP TABLE IF EXISTS `log_ai_web_search`;
+CREATE TABLE `log_ai_web_search` (
+  `id` varchar(32) NOT NULL COMMENT '主键（雪花ID）',
+  `username` varchar(64) NULL COMMENT '操作人',
+  `session_id` varchar(32) NULL COMMENT '会话id',
+  `question` varchar(500) NULL COMMENT '用户原始问题（截断500字）',
+  `search_query` varchar(500) NULL COMMENT 'Query改写后的检索词（截断500字）',
+  `trace_id` varchar(64) NULL COMMENT '与app.log对齐的traceId',
+  `client_ip` varchar(64) NULL COMMENT '客户端IP',
+  `cache_hit` tinyint(1) NULL DEFAULT 0 COMMENT '是否命中内存缓存',
+  `success` tinyint(1) NULL DEFAULT 0 COMMENT '本次联网是否拿到结果',
+  `result_count` int NULL DEFAULT 0 COMMENT '联网返回的引用条数（裁剪前）',
+  `engine_count` int NULL DEFAULT 0 COMMENT '参与的引擎尝试次数',
+  `fail_count` int NULL DEFAULT 0 COMMENT '失败的引擎次数',
+  `total_ms` int NULL DEFAULT 0 COMMENT '整次检索耗时（毫秒）',
+  `error_msg` varchar(500) NULL COMMENT '汇总错误信息（截断500字）',
+  `create_time` datetime NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI联网搜索审计（主表，一次联网检索一行）';
+CREATE INDEX idx_ai_web_search_user_time ON `log_ai_web_search` (`username`, `create_time`);
+CREATE INDEX idx_ai_web_search_time ON `log_ai_web_search` (`create_time`);
+
+-- ----------------------------
+-- Table structure for log_ai_web_search_attempt
+-- ----------------------------
+DROP TABLE IF EXISTS `log_ai_web_search_attempt`;
+CREATE TABLE `log_ai_web_search_attempt` (
+  `id` varchar(32) NOT NULL COMMENT '主键（雪花ID）',
+  `log_id` varchar(32) NULL COMMENT '关联主表id',
+  `engine` varchar(32) NULL COMMENT '引擎标识（cache命中为-）',
+  `status` varchar(20) NULL COMMENT '状态：success/empty/fail/cooldown_skip/cache',
+  `http_status` int NULL COMMENT 'HTTP状态码（缓存/熔断跳过为null）',
+  `result_count` int NULL DEFAULT 0 COMMENT '该引擎返回条数',
+  `cost_ms` int NULL DEFAULT 0 COMMENT '该引擎耗时（毫秒）',
+  `error_msg` varchar(500) NULL COMMENT '错误信息（截断500字）',
+  `top_urls` longtext NULL COMMENT '脱敏后的Top URL列表（JSON数组字符串）',
+  `create_time` datetime NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'AI联网搜索审计明细（每个被引擎尝试一行）';
+CREATE INDEX idx_ai_web_search_attempt_log ON `log_ai_web_search_attempt` (`log_id`);
+CREATE INDEX idx_ai_web_search_attempt_engine ON `log_ai_web_search_attempt` (`engine`, `create_time`);
 
 CREATE TABLE `api_collect` (
   `id` varchar(32) NOT NULL COMMENT '雪花ID',
@@ -383,6 +428,28 @@ CREATE TABLE `bpm_node` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '审批流程节点';
 CREATE INDEX idx_bpm_node_def ON `bpm_node` (`definition_id`);
 
+CREATE TABLE `bpm_node_execution` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `instance_id` varchar(32) NOT NULL COMMENT '流程实例ID',
+  `node_key` varchar(64) NOT NULL COMMENT '节点标识（BPMN id）',
+  `node_name` varchar(100) NULL DEFAULT NULL COMMENT '节点名称',
+  `handler_code` varchar(64) NOT NULL COMMENT '处理器标识（BpmNodeHandler.code）',
+  `phase` varchar(16) NOT NULL COMMENT '执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）',
+  `enter_round` int NOT NULL DEFAULT 1 COMMENT '节点轮次（同一节点第几次进入，驳回重入递增）',
+  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '状态（0待执行 1成功 2失败 3跳过）',
+  `params` longtext NULL COMMENT '入参（JSON，已替换变量）',
+  `result` longtext NULL COMMENT '出参（JSON）',
+  `error` varchar(1000) NULL DEFAULT NULL COMMENT '错误信息',
+  `cost_ms` int NULL DEFAULT NULL COMMENT '耗时（毫秒）',
+  `retry_count` int NULL DEFAULT 0 COMMENT '重试次数',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建者（操作人）',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '审批流程节点处理器执行记录';
+CREATE UNIQUE INDEX uk_bpm_node_execution ON `bpm_node_execution` (`instance_id`, `node_key`, `handler_code`, `phase`, `enter_round`);
+CREATE INDEX idx_bpm_node_execution_status ON `bpm_node_execution` (`status`);
+
 CREATE TABLE `bpm_node_rule` (
   `id` varchar(32) NOT NULL COMMENT '主键',
   `definition_id` varchar(32) NOT NULL COMMENT '流程定义ID',
@@ -391,7 +458,7 @@ CREATE TABLE `bpm_node_rule` (
   `rule_value` varchar(500) NULL DEFAULT NULL COMMENT '规则值（用户名逗号分隔/角色编码）',
   `sort_no` int NULL DEFAULT NULL COMMENT '排序码',
   PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '节点审批人规则';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '审批节点审批人规则';
 CREATE INDEX idx_bpm_rule_def ON `bpm_node_rule` (`definition_id`);
 
 CREATE TABLE `bpm_record` (
@@ -476,6 +543,18 @@ CREATE INDEX idx_file_info_md5 ON `file_info` (`md5`);
 CREATE INDEX idx_file_info_recycle ON `file_info` (`username`, `delete_time`);
 CREATE INDEX idx_file_info_folder ON `file_info` (`username`, `folder_id`);
 
+CREATE TABLE `file_media_transcript` (
+  `id` varchar(64) NOT NULL COMMENT '主键（fileId + - + seq）',
+  `file_id` varchar(32) NOT NULL COMMENT '文件ID（= file_info.id）',
+  `seq` int NOT NULL DEFAULT 0 COMMENT '第几句（从1开始）',
+  `start_ms` bigint NOT NULL DEFAULT 0 COMMENT '开始时间（毫秒）',
+  `end_ms` bigint NOT NULL DEFAULT 0 COMMENT '结束时间（毫秒）',
+  `content` longtext NULL COMMENT '该句转写文本',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '文件音视频转写时间轴';
+CREATE INDEX idx_fmt_file ON `file_media_transcript` (`file_id`, `seq`);
+
 CREATE TABLE `file_ocr_text` (
   `id` varchar(32) NOT NULL COMMENT '主键（= file_info.id）',
   `file_name` varchar(255) NULL DEFAULT NULL COMMENT '文件名冗余（列表展示）',
@@ -489,18 +568,6 @@ CREATE TABLE `file_ocr_text` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '文件 OCR 识别文本';
 CREATE INDEX idx_file_ocr_user ON `file_ocr_text` (`username`, `create_time`);
 CREATE INDEX idx_file_ocr_status ON `file_ocr_text` (`status`);
-
-CREATE TABLE `file_media_transcript` (
-  `id` varchar(64) NOT NULL COMMENT '主键（fileId + - + seq）',
-  `file_id` varchar(32) NOT NULL COMMENT '文件ID（= file_info.id）',
-  `seq` int NOT NULL DEFAULT 0 COMMENT '第几句（从1开始）',
-  `start_ms` bigint NOT NULL DEFAULT 0 COMMENT '开始时间（毫秒）',
-  `end_ms` bigint NOT NULL DEFAULT 0 COMMENT '结束时间（毫秒）',
-  `content` longtext NULL COMMENT '该句转写文本',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '音视频转写时间轴';
-CREATE INDEX idx_fmt_file ON `file_media_transcript` (`file_id`, `seq`);
 
 CREATE TABLE `file_quota` (
   `id` varchar(32) NOT NULL COMMENT '主键（雪花）',
@@ -614,6 +681,25 @@ CREATE TABLE `gen_project_profile` (
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '代码生成 项目预设';
 
+CREATE TABLE `gen_record` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `table_id` varchar(32) NULL DEFAULT NULL COMMENT '表配置ID',
+  `table_name` varchar(200) NULL DEFAULT NULL COMMENT '物理表名',
+  `table_comment` varchar(500) NULL DEFAULT NULL COMMENT '表注释',
+  `module_name` varchar(100) NULL DEFAULT NULL COMMENT '模块名',
+  `package_name` varchar(100) NULL DEFAULT NULL COMMENT '包名',
+  `generate_type` varchar(20) NULL DEFAULT NULL COMMENT '生成方式（DISK落盘/ZIP下载/PREVIEW预览）',
+  `template` varchar(50) NULL DEFAULT NULL COMMENT '使用的模板',
+  `file_count` int NULL DEFAULT 0 COMMENT '文件数',
+  `file_list` longtext NULL COMMENT '文件清单（换行分隔）',
+  `success` tinyint(1) NULL DEFAULT 1 COMMENT '是否成功（1成功，0失败）',
+  `message` varchar(1000) NULL DEFAULT NULL COMMENT '结果说明/失败原因',
+  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '操作人',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '生成时间',
+  PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '代码生成记录';
+CREATE INDEX idx_gen_record_table_id ON `gen_record` (`table_id`);
+
 CREATE TABLE `gen_table` (
   `id` varchar(32) NOT NULL COMMENT '主键',
   `database_id` varchar(32) NULL DEFAULT NULL COMMENT '统一数据源ID（sys_datasource.id）',
@@ -714,47 +800,6 @@ CREATE TABLE `log_api` (
 CREATE INDEX idx_open_log_code_time ON `log_api` (`api_code`, `create_time`);
 CREATE INDEX idx_log_api_time ON `log_api` (`create_time`);
 
-CREATE TABLE `log_bpm_node` (
-  `id` varchar(32) NOT NULL COMMENT '主键',
-  `instance_id` varchar(32) NOT NULL COMMENT '流程实例ID',
-  `node_key` varchar(64) NOT NULL COMMENT '节点标识（BPMN id）',
-  `node_name` varchar(100) NULL DEFAULT NULL COMMENT '节点名称',
-  `handler_code` varchar(64) NOT NULL COMMENT '处理器标识（BpmNodeHandler.code）',
-  `phase` varchar(16) NOT NULL COMMENT '执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）',
-  `enter_round` int NOT NULL DEFAULT 1 COMMENT '节点轮次（同一节点第几次进入，驳回重入递增）',
-  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '状态（0待执行 1成功 2失败 3跳过）',
-  `params` longtext NULL COMMENT '入参（JSON，已替换变量）',
-  `result` longtext NULL COMMENT '出参（JSON）',
-  `error` varchar(1000) NULL DEFAULT NULL COMMENT '错误信息',
-  `cost_ms` int NULL DEFAULT NULL COMMENT '耗时（毫秒）',
-  `retry_count` int NULL DEFAULT 0 COMMENT '重试次数',
-  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '创建者（操作人）',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日志 流程节点处理器执行';
-CREATE UNIQUE INDEX uk_log_bpm_node ON `log_bpm_node` (`instance_id`, `node_key`, `handler_code`, `phase`, `enter_round`);
-CREATE INDEX idx_log_bpm_node_status ON `log_bpm_node` (`status`);
-
-CREATE TABLE `log_generator` (
-  `id` varchar(32) NOT NULL COMMENT '主键',
-  `table_id` varchar(32) NULL DEFAULT NULL COMMENT '表配置ID',
-  `table_name` varchar(200) NULL DEFAULT NULL COMMENT '物理表名',
-  `table_comment` varchar(500) NULL DEFAULT NULL COMMENT '表注释',
-  `module_name` varchar(100) NULL DEFAULT NULL COMMENT '模块名',
-  `package_name` varchar(100) NULL DEFAULT NULL COMMENT '包名',
-  `generate_type` varchar(20) NULL DEFAULT NULL COMMENT '生成方式（DISK落盘/ZIP下载/PREVIEW预览）',
-  `template` varchar(50) NULL DEFAULT NULL COMMENT '使用的模板',
-  `file_count` int NULL DEFAULT 0 COMMENT '文件数',
-  `file_list` longtext NULL COMMENT '文件清单（换行分隔）',
-  `success` tinyint(1) NULL DEFAULT 1 COMMENT '是否成功（1成功，0失败）',
-  `message` varchar(1000) NULL DEFAULT NULL COMMENT '结果说明/失败原因',
-  `create_by` varchar(32) NULL DEFAULT NULL COMMENT '操作人',
-  `create_time` datetime NULL DEFAULT NULL COMMENT '生成时间',
-  PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日志 代码生成';
-CREATE INDEX idx_table_id ON `log_generator` (`table_id`);
-
 CREATE TABLE `log_job` (
   `id` varchar(32) NOT NULL,
   `job_id` varchar(32) NOT NULL,
@@ -782,6 +827,8 @@ CREATE TABLE `log_login` (
   `description` longtext NULL COMMENT '描述信息',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日志 登录';
+CREATE INDEX idx_log_login_user_time ON `log_login` (`user_name`, `login_time`);
+CREATE INDEX idx_log_login_status_time ON `log_login` (`status`, `login_time`);
 
 CREATE TABLE `log_operation` (
   `id` varchar(32) NOT NULL COMMENT '主键',
@@ -796,12 +843,14 @@ CREATE TABLE `log_operation` (
   `description` longtext NULL COMMENT '操作描述',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日志 操作';
+CREATE INDEX idx_log_operation_user_time ON `log_operation` (`user_name`, `operation_time`);
+CREATE INDEX idx_log_operation_time ON `log_operation` (`operation_time`);
 
 CREATE TABLE `md_dept` (
   `id` varchar(32) NOT NULL COMMENT '部门ID',
   `dept_code` varchar(255) NULL DEFAULT NULL COMMENT '部门编码',
   `parent_dept_code` varchar(32) NULL DEFAULT NULL COMMENT '父部门编码',
-  `dept_name` varchar(50) NULL DEFAULT 'NULL' COMMENT '部门名称',
+  `dept_name` varchar(50) NULL DEFAULT NULL COMMENT '部门名称',
   `is_leaf` tinyint(1) NULL DEFAULT NULL COMMENT '是否叶子节点（1是，0不是）',
   `order_no` int NULL DEFAULT NULL COMMENT '排序码',
   `status` tinyint(1) NULL DEFAULT NULL COMMENT '状态（1启用，0停用）',
@@ -846,15 +895,15 @@ CREATE TABLE `md_person` (
 
 CREATE TABLE `md_person_dept` (
   `id` varchar(32) NOT NULL COMMENT '主键',
-  `person_id` varchar(32) NULL DEFAULT 'NULL' COMMENT '人员ID',
-  `dept_id` varchar(32) NULL DEFAULT 'NULL' COMMENT '部门ID',
+  `person_id` varchar(32) NULL DEFAULT NULL COMMENT '人员ID',
+  `dept_id` varchar(32) NULL DEFAULT NULL COMMENT '部门ID',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '主数据 人员 部门 关系表';
 
 CREATE TABLE `md_person_post` (
   `id` varchar(32) NOT NULL COMMENT '主键',
-  `person_id` varchar(32) NULL DEFAULT 'NULL' COMMENT '人员ID',
-  `post_id` varchar(32) NULL DEFAULT 'NULL' COMMENT '岗位ID',
+  `person_id` varchar(32) NULL DEFAULT NULL COMMENT '人员ID',
+  `post_id` varchar(32) NULL DEFAULT NULL COMMENT '岗位ID',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '主数据 人员 岗位 关系表';
 
@@ -990,8 +1039,8 @@ CREATE TABLE `sys_account` (
 
 CREATE TABLE `sys_account_role` (
   `id` varchar(32) NOT NULL COMMENT '主键',
-  `account_id` varchar(32) NULL DEFAULT 'NULL' COMMENT '账号ID',
-  `role_id` varchar(32) NULL DEFAULT 'NULL' COMMENT '角色ID',
+  `account_id` varchar(32) NULL DEFAULT NULL COMMENT '账号ID',
+  `role_id` varchar(32) NULL DEFAULT NULL COMMENT '角色ID',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '账号角色关系表';
 
@@ -1054,6 +1103,7 @@ CREATE TABLE `sys_dict_item` (
   `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
   `update_by` varchar(32) NULL DEFAULT NULL COMMENT '更新人',
   `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  `color` varchar(32) NULL DEFAULT NULL COMMENT '标签颜色（ant-design-vue 预设色名，如 green/blue/volcano/default）',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '字典明细表';
 
@@ -1098,7 +1148,7 @@ CREATE TABLE `sys_menu` (
   `id` varchar(32) NOT NULL COMMENT '菜单ID',
   `parent_id` varchar(32) NULL DEFAULT NULL COMMENT '父菜单ID',
   `path` varchar(255) NULL DEFAULT NULL COMMENT '路由地址',
-  `name` varchar(50) NULL DEFAULT 'NULL' COMMENT '路由名称',
+  `name` varchar(50) NULL DEFAULT NULL COMMENT '路由名称',
   `component` varchar(255) NULL DEFAULT NULL COMMENT '组件路径',
   `perms` varchar(100) NULL DEFAULT NULL COMMENT '权限标识',
   `title` varchar(50) NULL DEFAULT NULL COMMENT '标题',
@@ -1171,8 +1221,8 @@ CREATE TABLE `sys_role` (
 
 CREATE TABLE `sys_role_menu` (
   `id` varchar(32) NOT NULL COMMENT '主键',
-  `role_id` varchar(32) NULL DEFAULT 'NULL' COMMENT '角色ID',
-  `menu_id` varchar(32) NULL DEFAULT 'NULL' COMMENT '权限ID',
+  `role_id` varchar(32) NULL DEFAULT NULL COMMENT '角色ID',
+  `menu_id` varchar(32) NULL DEFAULT NULL COMMENT '权限ID',
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '角色权限关系表';
 

@@ -100,6 +100,12 @@
             <groupId>com.xuanchen</groupId>
             <artifactId>xuanchen-ai</artifactId>
         </dependency>
+
+        <!-- API 文档：原生 Swagger UI + 自定义皮肤（皮肤资源与配置类随 boot 模块打包） -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

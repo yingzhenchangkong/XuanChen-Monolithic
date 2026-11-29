@@ -596,7 +596,14 @@ onMounted(async () => {
     const { bpmnXml, name, onlineFormId } = await getDiagramApi(definitionId);
     definitionName.value = name;
     boundFormId.value = onlineFormId || '';
-    await modeler.importXML(bpmnXml && bpmnXml.trim() ? bpmnXml : EMPTY_DIAGRAM_XML);
+    // 历史 XML 曾用另一个 xc 命名空间 URI；导入前归一化，否则 moddle 不认扩展属性，
+    // 写规则时会导出成 xc_1:rules，后端读不到并误报「未配置审批人规则」。
+    const rawXml = bpmnXml && bpmnXml.trim() ? bpmnXml : EMPTY_DIAGRAM_XML;
+    const normalizedXml = rawXml.replace(
+      /http:\/\/xuanchen\.workbuddy\.cn\/schema\/bpmn\/xc/g,
+      'http://xuanchen-monolithic.cn/schema/bpmn/xc',
+    );
+    await modeler.importXML(normalizedXml);
     modeler.get('canvas').zoom('fit-viewport', 'auto');
     dirty.value = false;
   } catch (e: any) {

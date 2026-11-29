@@ -10,7 +10,7 @@ import com.xuanchen.auth.utils.JwtUtil;
 import com.xuanchen.common.constant.AuthConst;
 import com.xuanchen.common.constant.CommonConst;
 import com.xuanchen.common.entity.Result;
-import com.xuanchen.common.service.ILogLoginServiceCommon;
+import com.xuanchen.auth.loglogin.service.ILogLoginService;
 import com.xuanchen.common.utils.IPUtil;
 import com.xuanchen.common.utils.JsonUtils;
 import com.xuanchen.common.utils.RedisUtil;
@@ -41,7 +41,7 @@ public class AuthController {
     private RedisUtil redisUtil;
 
     @Autowired
-    private ILogLoginServiceCommon logLoginServiceCommon;
+    private ILogLoginService logLoginService;
 
     @RequestMapping(value = "/login", method = RequestMethod.POST)
     public Result<UserInfo> login(@RequestBody Auth auth, HttpServletRequest request,
@@ -57,17 +57,17 @@ public class AuthController {
         Auth sysUser = authService.getByUserName(username);
         //2、校验登录失败次数（用户名 + 来源 IP 双维度，任一超限即拒绝）
         if (authService.isLoginFailOverTimes(username, clientIp)) {
-            logLoginServiceCommon.recordLoginLog(username, false, "登录失败次数过多", request);
+            logLoginService.recordLoginLog(username, false, "登录失败次数过多", request);
             return Result.error("登录失败次数过多，请稍后再试！");
         }
         //2.1、校验账号状态：冻结账号禁止登录（在密码校验之前拦截，且不累计登录失败次数）
         if (sysUser != null && (sysUser.getStatus() == null || sysUser.getStatus() != 1)) {
-            logLoginServiceCommon.recordLoginLog(username, false, "账号已冻结", request);
+            logLoginService.recordLoginLog(username, false, "账号已冻结", request);
             return Result.error("账号已被冻结，请联系管理员！");
         }
         //3、校验用户是否存在，校验用户名密码是否正确
         if (!authService.isLoginSuccess(username, password, sysUser, clientIp)) {
-            logLoginServiceCommon.recordLoginLog(username, false, "用户名或密码错误", request);
+            logLoginService.recordLoginLog(username, false, "用户名或密码错误", request);
             return Result.error("用户名或密码错误！");
         }
         //4、返回用户信息
@@ -83,7 +83,7 @@ public class AuthController {
             issueRefreshToken(username, sessionId, request, response);
         }
 
-        logLoginServiceCommon.recordLoginLog(username, true, "登录成功", request);
+        logLoginService.recordLoginLog(username, true, "登录成功", request);
         return Result.success("登录成功，欢迎回来！", userInfo);
     }
 

@@ -24,7 +24,7 @@ import java.util.Map;
 
 /**
  * AI 配额管理（后台）。
- * <p>路径挂在 /monitor/ai/** 下，自动继承 SecurityConfig 的 admin URL 拦截，
+ * <p>路径挂在 /ai/** 下，自动继承 SecurityConfig 的 admin URL 拦截，
  * 类级 @PreAuthorize 为第二道防线。包含用量监控与差异化规则维护；
  * 计数由对话链路的 tryConsume 负责，规则保存即热生效。</p>
  *
@@ -32,7 +32,7 @@ import java.util.Map;
  * @date 2026-11-21
  */
 @RestController
-@RequestMapping("/monitor/ai/quota")
+@RequestMapping("/ai/quota")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('admin')")
 public class AiQuotaController {

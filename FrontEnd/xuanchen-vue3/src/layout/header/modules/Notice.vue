@@ -281,7 +281,7 @@ const goMyTodo = () => {
 }
 
 .row-count {
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--xc-text-sub, rgba(0, 0, 0, 0.45));
   font-size: 12px;
   white-space: nowrap;
 }

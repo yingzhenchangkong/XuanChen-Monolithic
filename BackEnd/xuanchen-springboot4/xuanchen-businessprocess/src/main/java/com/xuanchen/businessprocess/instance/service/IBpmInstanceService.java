@@ -52,4 +52,19 @@ public interface IBpmInstanceService extends IService<BpmInstance> {
      * @return 错误原因；null 成功
      */
     String urge(String userName, String instanceId);
+
+    /**
+     * 审批附件取数：预签名地址（先校验文件在本实例 formData 附件白名单内 + 当前用户有权审批/查看）
+     */
+    String fileViewUrl(String instanceId, String fileId, String username, boolean isAdmin, boolean inline);
+
+    /**
+     * 审批附件取数：文本预览内容（权限口径同 {@link #fileViewUrl}）
+     */
+    Map<String, Object> fileText(String instanceId, String fileId, String username, boolean isAdmin, String charset);
+
+    /**
+     * 审批附件取数：ONLYOFFICE 只读预览配置（权限口径同 {@link #fileViewUrl}）
+     */
+    Map<String, Object> fileOfficeConfig(String instanceId, String fileId, String username, boolean isAdmin, String theme);
 }

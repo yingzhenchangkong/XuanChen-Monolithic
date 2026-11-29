@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { useAuthStore } from '@/stores';
+import { normalizeApiDateTimes } from '@/utils/timeFormat';
 
 /** 心跳间隔：小于 Nginx 默认 proxy_read_timeout(60s)，保证空闲连接不被代理切断 */
 const HEARTBEAT_INTERVAL = 25000;
@@ -186,7 +187,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
       // 否则回调中断、连接被误判异常
       let payload: unknown;
       try {
-        payload = JSON.parse(raw);
+        payload = normalizeApiDateTimes(JSON.parse(raw));
       } catch (e) {
         console.warn('【WebSocket消息】收到无法解析的消息，已忽略:', raw, e);
         return;

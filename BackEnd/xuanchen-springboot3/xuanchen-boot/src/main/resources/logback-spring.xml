@@ -10,7 +10,7 @@
      日志根默认 = 程序所在磁盘根目录/xclogs（见下方 <define> 注释）。
 
   临时开 SQL：把 dev 的 logging.level.com.xuanchen 设为 debug（见 application-dev.yml 注释），
-  或只开单个 mapper：logging.level.com.xuanchen.monitor.loglogin.mapper: debug
+  或只开单个 mapper：logging.level.com.xuanchen.auth.loglogin.mapper: debug
 
   注意：配色用的 %highlight/%cyan 是 logback 内置转换器，刻意不引入 Spring Boot 的
   conversionRule（ColorConverter 等内部类在 Boot 3/4 包路径有差异），双端通用。

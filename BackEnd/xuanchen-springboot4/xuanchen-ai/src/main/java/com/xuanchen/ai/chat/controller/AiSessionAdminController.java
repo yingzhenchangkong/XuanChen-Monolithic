@@ -25,7 +25,7 @@ import java.util.Map;
 
 /**
  * AI 会话管理（后台 admin）。
- * <p>路径挂在 /monitor/ai/** 下，自动继承 SecurityConfig 的 admin URL 拦截，
+ * <p>路径挂在 /ai/** 下，自动继承 SecurityConfig 的 admin URL 拦截，
  * 类级 @PreAuthorize 为第二道防线。与用户侧 /ai/session/** 的区别：
  * 管理端可查看全部用户会话、按用户/标题筛选、回看任意会话消息、强制删除。</p>
  *
@@ -33,7 +33,7 @@ import java.util.Map;
  * @date 2026-11-22
  */
 @RestController
-@RequestMapping("/monitor/ai/session")
+@RequestMapping("/ai/session/admin")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('admin')")
 public class AiSessionAdminController {

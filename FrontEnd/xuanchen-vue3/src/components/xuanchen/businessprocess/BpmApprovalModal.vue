@@ -14,13 +14,29 @@
           </a-descriptions-item>
         </a-descriptions>
 
-        <div v-if="formEntries.length" class="bpm-approval-form">
+        <div v-if="normalEntries.length" class="bpm-approval-form">
           <h4>申请内容</h4>
           <a-descriptions :column="2" size="small">
-            <a-descriptions-item v-for="entry in formEntries" :key="entry[0]" :label="entry[0]">
+            <a-descriptions-item v-for="entry in normalEntries" :key="entry[0]" :label="entry[0]">
               {{ entry[1] }}
             </a-descriptions-item>
           </a-descriptions>
+        </div>
+
+        <div v-if="richEntries.length" class="bpm-approval-form">
+          <div v-for="entry in richEntries" :key="entry[0]" class="bpm-approval-rich">
+            <h4>{{ entry[0] }}</h4>
+            <XCRichContentView :html="richTextToHtml(String(entry[1]))" class="bpm-approval-rich-body" />
+          </div>
+        </div>
+
+        <div v-if="fileEntries.length" class="bpm-approval-form">
+          <h4>申请文件</h4>
+          <div class="bpm-approval-files">
+            <a-tag v-for="file in fileEntries" :key="file.id" class="bpm-approval-file">
+              <a @click="openFilePreview(file)">{{ file.name }}</a>
+            </a-tag>
+          </div>
         </div>
 
         <h4 class="bpm-approval-diagram-title">流程图</h4>
@@ -77,6 +93,11 @@
         </a-form-item>
       </a-form>
     </a-modal>
+
+    <!-- 文件预览：走审批业务侧接口（文件 ID 白名单 + 审批身份校验），不要求审批人成为文件协作者 -->
+    <XCFilePreviewModal v-model:open="previewOpen" :file-id="previewFile?.id || ''"
+      :file-name="previewFile?.name || ''" :fetch-url="fetchPreviewUrl" :fetch-text="fetchPreviewText"
+      :fetch-office-config="fetchPreviewOfficeConfig" />
   </XCModal>
 </template>
 
@@ -86,12 +107,19 @@ import { message } from 'ant-design-vue';
 import { SendOutlined } from '@ant-design/icons-vue';
 
 import XCModal from '@/components/xuanchen/XCModal.vue';
+import XCFilePreviewModal from '@/components/xuanchen/XCFilePreviewModal.vue';
+import XCRichContentView from '@/components/xuanchen/rich/XCRichContentView.vue';
+import { generateHTML } from '@tiptap/core';
+import { parseDoc } from '@/components/xuanchen/rich/richContent';
+import { buildExtensions } from '@/components/xuanchen/rich/presets';
 import BpmnPreview from '@/components/xuanchen/businessprocess/BpmnPreview.vue';
 import {
-  approveTaskApi, getDiagramStateApi, getInstanceRecordsApi, getRejectTargetsApi,
+  approveTaskApi, getDiagramStateApi, getInstanceFileOfficeConfigApi, getInstanceFileTextApi,
+  getInstanceFileViewUrlApi, getInstanceRecordsApi, getRejectTargetsApi,
   getUserOptionsApi, rejectTaskApi, rejectTaskToNodeApi, transferTaskApi,
 } from '@/views/businessprocess/businessprocess.api';
-import type { BpmUserOption } from '@/views/businessprocess/businessprocess.types';
+import type { BpmUserOption, FormFileItem } from '@/views/businessprocess/businessprocess.types';
+import { useSettingsStore } from '@/stores';
 import {
   instanceStatusColor, instanceStatusText, recordActionColor, recordActionText,
 } from '@/views/businessprocess/businessprocess.data';
@@ -147,8 +175,73 @@ const formEntries = computed<Array<[string, unknown]>>(() => {
   }
 });
 
+/** formData 里的文件字段值形如 {id,name}（数组或单值），与后端文件白名单提取规则一致 */
+interface ApprovalFile extends FormFileItem {
+  field: string;
+}
+
+const isFileItem = (value: unknown): value is FormFileItem => {
+  if (!value || typeof value !== 'object') return false;
+  const obj = value as Record<string, unknown>;
+  return obj.id != null && obj.name != null;
+};
+
+const fileEntries = computed<ApprovalFile[]>(() => {
+  const result: ApprovalFile[] = [];
+  for (const [key, value] of formEntries.value) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (isFileItem(item)) {
+        result.push({ id: String(item.id), name: String(item.name), field: key });
+      }
+    }
+  }
+  return result;
+});
+const fileKeys = computed(() => new Set(fileEntries.value.map((f) => f.field)));
+
+/** 富文本值是 TipTap JSON 字符串（type=doc），与普通文本区分渲染 */
+const isRichTextValue = (value: unknown): boolean => {
+  if (typeof value !== 'string' || !value.trim().startsWith('{')) return false;
+  try {
+    return JSON.parse(value)?.type === 'doc';
+  } catch {
+    return false;
+  }
+};
+
+const richEntries = computed(() => formEntries.value.filter(([, value]) => isRichTextValue(value)));
+const richKeys = computed(() => new Set(richEntries.value.map(([key]) => key)));
+const normalEntries = computed(() => formEntries.value.filter(([key]) =>
+  !fileKeys.value.has(key) && !richKeys.value.has(key)));
+
+/** TipTap JSON → 净化后的只读 HTML */
+const richTextToHtml = (json: string): string => {
+  try {
+    return generateHTML(parseDoc(json), buildExtensions('notice'));
+  } catch {
+    return '';
+  }
+};
+
+/** 文件预览：取数全部走业务侧接口，注入到共享预览组件 */
+const settingsStore = useSettingsStore();
+const previewOpen = ref(false);
+const previewFile = ref<ApprovalFile | null>(null);
+const openFilePreview = (file: ApprovalFile) => {
+  previewFile.value = file;
+  previewOpen.value = true;
+};
+const fetchPreviewUrl = (fileId: string, inline: boolean) =>
+  getInstanceFileViewUrlApi(instance.value?.id || '', fileId, inline);
+const fetchPreviewText = (fileId: string, charset?: string) =>
+  getInstanceFileTextApi(instance.value?.id || '', fileId, charset);
+const fetchPreviewOfficeConfig = (fileId: string) =>
+  getInstanceFileOfficeConfigApi(instance.value?.id || '', fileId, settingsStore.themeKey);
+
 const open = async (instanceRow?: BpmInstanceRecord, instanceIdOverride?: string) => {
   visible.value = true;
+  previewOpen.value = false;
+  previewFile.value = null;
   opinion.value = '';
   records.value = [];
   bpmnXml.value = '';
@@ -288,6 +381,41 @@ defineExpose({ open });
 .bpm-approval-right h4 {
   font-size: 13px;
   margin: 8px 0 8px;
+}
+
+.bpm-approval-rich+.bpm-approval-rich {
+  margin-top: 12px;
+}
+
+.bpm-approval-rich-body {
+  border: 1px solid var(--xc-border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--xc-text-main);
+}
+
+.bpm-approval-rich-body :deep(img) {
+  max-width: 100%;
+  height: auto;
+}
+
+.bpm-approval-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bpm-approval-file {
+  margin: 0;
+  cursor: pointer;
+}
+
+.bpm-approval-file a {
+  color: inherit;
 }
 
 .bpm-approval-diagram-title {

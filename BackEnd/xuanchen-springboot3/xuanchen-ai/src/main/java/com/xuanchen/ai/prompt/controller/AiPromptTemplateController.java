@@ -18,7 +18,7 @@ import java.util.Map;
 
 /**
  * AI 提示词模板管理（后台）。
- * <p>路径挂 /monitor/ai/prompt/** 继承 admin URL 拦截，类级 @RequiresRoles 为第二道防线；
+ * <p>路径挂 /ai/prompt/** 继承 admin URL 拦截，类级 @RequiresRoles 为第二道防线；
  * 助手侧只读选项走 {@link AiPromptOptionController}（登录用户可用，不带 admin 注解）。</p>
  *
  * @author XuanChen
@@ -26,7 +26,7 @@ import java.util.Map;
  */
 @RestController
 @RequiresRoles("admin")
-@RequestMapping("/monitor/ai/prompt")
+@RequestMapping("/ai/prompt")
 public class AiPromptTemplateController {
 
     @Autowired

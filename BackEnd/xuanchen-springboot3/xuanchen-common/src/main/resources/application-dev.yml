@@ -32,7 +32,7 @@ mybatis-plus:
 # logging:
 #   level:
 #     com.xuanchen: debug                                          # 全部 mapper（量很大，慎用）
-#     com.xuanchen.monitor.loglogin.mapper: debug                  # 单个 mapper
+#     com.xuanchen.auth.loglogin.mapper: debug                     # 单个 mapper
 #     com.xuanchen.common.api.DictApi.mapper: debug
 
 xuanchen:

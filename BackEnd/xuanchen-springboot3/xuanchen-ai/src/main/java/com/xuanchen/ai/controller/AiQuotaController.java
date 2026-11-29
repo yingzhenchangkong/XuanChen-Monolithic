@@ -24,14 +24,14 @@ import java.util.Map;
 
 /**
  * AI 配额管理（后台，sb3 Shiro 版）。
- * <p>路径挂在 /monitor/ai/** 下，类级 @RequiresRoles 为第二道防线。用量监控与差异化规则维护。</p>
+ * <p>路径挂在 /ai/** 下，类级 @RequiresRoles 为第二道防线。用量监控与差异化规则维护。</p>
  *
  * @author XuanChen
  * @date 2026-11-21
  */
 @RestController
 @RequiresRoles("admin")
-@RequestMapping("/monitor/ai/quota")
+@RequestMapping("/ai/quota")
 public class AiQuotaController {
 
     @Autowired

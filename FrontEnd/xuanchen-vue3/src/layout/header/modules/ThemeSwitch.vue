@@ -36,7 +36,7 @@ import { computed } from 'vue';
 import { message } from 'ant-design-vue';
 import { useAuthStore, useSettingsStore } from '@/stores';
 import { THEMES, XC_VAR_PRIMARY, type XcTheme } from '@/themes';
-import { saveTheme } from '@/views/auth/auth.api';
+import { saveTheme } from '@/views/auth/auth/auth.api';
 
 const settingsStore = useSettingsStore();
 const authStore = useAuthStore();

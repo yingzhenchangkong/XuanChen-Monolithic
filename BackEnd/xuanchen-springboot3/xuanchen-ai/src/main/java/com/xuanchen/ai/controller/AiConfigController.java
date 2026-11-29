@@ -18,13 +18,13 @@ import java.util.Map;
 /**
  * AI 运行时配置（后台）：模型清单 / 检索参数 / 联网引擎页面化。
  * <p>覆盖值存 ai_config，保存即应用到运行时；未配置的键继续用 application-ai.yml。
- * 路径挂在 /monitor/ai/** 下继承 admin URL 拦截，类级 @RequiresRoles 为第二道防线。</p>
+ * 路径挂在 /ai/** 下继承 admin URL 拦截，类级 @RequiresRoles 为第二道防线。</p>
  *
  * @author XuanChen
  * @date 2026-11-22
  */
 @RestController
-@RequestMapping("/monitor/ai/config")
+@RequestMapping("/ai/config")
 @RequiredArgsConstructor
 @RequiresRoles("admin")
 public class AiConfigController {

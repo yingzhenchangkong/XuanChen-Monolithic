@@ -93,11 +93,43 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/ws/**", "anon");//websocket
         filterChainDefinitionMap.put("/ws", "anon");//websocket
         filterChainDefinitionMap.put("/auth/refresh", "anon");//刷新令牌（凭 httpOnly Cookie 签发新访问令牌）
+        //API 文档：页面/皮肤/配置匿名放行（浏览器无法预置 XC-ACCESS-TOKEN 自定义头，
+        //需先打开页面再在 Authorize 填 token）；真正的接口定义 /v3/api-docs 仍限管理员
+        filterChainDefinitionMap.put("/api-docs-ui", "anon");
+        filterChainDefinitionMap.put("/api-docs-ui/**", "anon");
+        filterChainDefinitionMap.put("/swagger-ui/**", "anon");
+        filterChainDefinitionMap.put("/api-doc-skin/**", "anon");
+        filterChainDefinitionMap.put("/v3/api-docs/swagger-config", "anon");
+        // 接口定义也匿名放行：文档加载失败时 UI 不渲染 Authorize 按钮，无法填 token（死锁）。
+        // 生产请设 SWAGGER_ENABLED=false 关闭文档
+        filterChainDefinitionMap.put("/v3/api-docs/**", "anon");
 
         //管理类URL前缀：仅管理员可访问（方法级 @RequiresRoles 之外的第二道防线，按首次匹配生效）
         filterChainDefinitionMap.put("/system/dict/select", "jwt");//字典下拉：登录即可用
         String adminChain = "jwt,roles[" + ROLE_ADMIN + "]";
-        filterChainDefinitionMap.put("/monitor/**", adminChain);//服务监控/缓存/在线用户/日志
+        filterChainDefinitionMap.put("/monitor/**", adminChain);//服务监控/缓存/操作日志（仍留在 monitor 的模块）
+        filterChainDefinitionMap.put("/auth/log/login/**", adminChain);//登录日志（迁入 auth）
+        filterChainDefinitionMap.put("/auth/onlineUser/**", adminChain);//在线用户（迁入 auth）
+        //AI 管理接口（前缀从 /monitor/ai 迁入 /ai）；注意 /ai/quota/mine、/ai/prompt/options 以及
+        //用户侧 /ai/session/** 都是普通用户接口，不能整段设为 admin，仅对管理侧具体路径加第二道防线
+        //（管理端会话接口已迁至 /ai/session/admin/**；方法级 @RequiresRoles("admin") 仍为主防线）
+        filterChainDefinitionMap.put("/ai/audit/**", adminChain);
+        filterChainDefinitionMap.put("/ai/websearch-audit/**", adminChain);//联网搜索审计（admin 只读）
+        filterChainDefinitionMap.put("/ai/config/**", adminChain);
+        filterChainDefinitionMap.put("/ai/feedback/**", adminChain);
+        filterChainDefinitionMap.put("/ai/metric/**", adminChain);
+        filterChainDefinitionMap.put("/ai/session/admin/**", adminChain);
+        filterChainDefinitionMap.put("/ai/quota/list", adminChain);
+        filterChainDefinitionMap.put("/ai/quota/stats", adminChain);
+        filterChainDefinitionMap.put("/ai/quota/config", adminChain);
+        filterChainDefinitionMap.put("/ai/quota/rule/**", adminChain);
+        filterChainDefinitionMap.put("/ai/prompt/list", adminChain);
+        filterChainDefinitionMap.put("/ai/prompt/save", adminChain);
+        filterChainDefinitionMap.put("/ai/prompt/delete", adminChain);
+        filterChainDefinitionMap.put("/ai/prompt/changeStatus", adminChain);
+        filterChainDefinitionMap.put("/ai/prompt/setDefault", adminChain);
+        filterChainDefinitionMap.put("/api/log/**", adminChain);//接口调用日志（api 模块）
+        filterChainDefinitionMap.put("/generator/record/**", adminChain);//代码生成记录（generator 模块）
         filterChainDefinitionMap.put("/tool/**", adminChain);//代码生成器（数据源/表管理）
         filterChainDefinitionMap.put("/codeGenerator/**", adminChain);//代码生成
         filterChainDefinitionMap.put("/system/role/**", adminChain);//角色管理

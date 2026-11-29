@@ -10,8 +10,14 @@
       <ChangePassword />
     </a-col>
   </a-row>
+  <a-row :gutter="20" style="margin-top: 20px;">
+    <a-col :span="24">
+      <HelpCenter />
+    </a-col>
+  </a-row>
 </template>
 <script setup lang="ts">
+import HelpCenter from './components/HelpCenter.vue';
 import ChangePassword from './components/ChangePassword.vue';
 import UserAvatar from './components/UserAvatar.vue';
 import UserInfo from './components/UserInfo.vue';

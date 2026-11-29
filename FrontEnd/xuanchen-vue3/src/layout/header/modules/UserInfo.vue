@@ -10,6 +10,9 @@
         <a-menu-item key="userCenter" @click="goUserCenter">
           用户中心
         </a-menu-item>
+        <a-menu-item key="helpCenter" @click="openHelpCenter">
+          帮助中心
+        </a-menu-item>
         <a-menu-item key="changePassword" @click="changePassword">
           修改密码
         </a-menu-item>
@@ -23,6 +26,7 @@
     </template>
   </a-dropdown>
   <ChangePassword ref="refChangePassword" />
+  <HelpCenterModal ref="refHelpCenter" />
 </template>
 
 <script setup lang="ts">
@@ -33,6 +37,7 @@ import { postAction } from '@/utils/httpAction';
 import { useMenuStore, useAuthStore, useWebSocketStore, useTabsStore } from '@/stores';
 import { getImageView } from '@/utils/ImageUtil';
 import ChangePassword from './ChangePassword.vue';
+import HelpCenterModal from './HelpCenterModal.vue';
 
 // 响应式取值：用户中心更新头像（setUserInfo 整体替换）后这里自动刷新，不能 setup 取一次快照
 const authStore = useAuthStore();
@@ -44,8 +49,12 @@ const url = {
 }
 
 const refChangePassword = ref();
+const refHelpCenter = ref();
 const changePassword = () => {
   refChangePassword.value.show();
+};
+const openHelpCenter = () => {
+  refHelpCenter.value.show();
 };
 const goUserCenter = () => {
   router.push({ name: 'userCenter' });

@@ -9,6 +9,8 @@ import com.xuanchen.businessprocess.instance.dto.BpmSubmitDTO;
 import com.xuanchen.businessprocess.instance.entity.BpmInstance;
 import com.xuanchen.businessprocess.instance.service.IBpmInstanceService;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.shiro.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +27,7 @@ import java.util.Map;
  * @author XuanChen
  * @date 2026-10-23
  */
+@Slf4j
 @RestController
 @RequestMapping("/businessprocess/instance")
 public class BpmInstanceController {
@@ -107,5 +110,66 @@ public class BpmInstanceController {
             return Result.badRequest(error);
         }
         return Result.success("已催办!");
+    }
+
+    // ---------- 审批附件预览（权限由 instanceService 做白名单 + 审批身份校验） ----------
+
+    /** 预签名预览地址：图片/PDF/CAD/音视频/PDF 内联预览 */
+    @GetMapping("/file/viewUrl")
+    public Result<String> fileViewUrl(@RequestParam(name = "instanceId") String instanceId,
+                                      @RequestParam(name = "fileId") String fileId,
+                                      @RequestParam(name = "inline", defaultValue = "true") boolean inline,
+                                      HttpServletRequest request) {
+        String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        try {
+            return Result.success("获取成功!",
+                    instanceService.fileViewUrl(instanceId, fileId, username, isAdmin(), inline));
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        } catch (Exception e) {
+            log.error("审批附件预览地址失败 instanceId={} fileId={}", instanceId, fileId, e);
+            return Result.error("获取预览地址失败，请重试！");
+        }
+    }
+
+    /** 文本类附件预览内容（服务端探测编码，前端可切换） */
+    @GetMapping("/file/text")
+    public Result<Map<String, Object>> fileText(@RequestParam(name = "instanceId") String instanceId,
+                                                @RequestParam(name = "fileId") String fileId,
+                                                @RequestParam(name = "charset", required = false) String charset,
+                                                HttpServletRequest request) {
+        String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        try {
+            return Result.success("获取成功!",
+                    instanceService.fileText(instanceId, fileId, username, isAdmin(), charset));
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        } catch (Exception e) {
+            log.error("审批附件文本预览失败 instanceId={} fileId={}", instanceId, fileId, e);
+            return Result.error("文本预览失败，请重试！");
+        }
+    }
+
+    /** ONLYOFFICE 原格式只读预览配置 */
+    @GetMapping("/file/officeConfig")
+    public Result<Map<String, Object>> fileOfficeConfig(@RequestParam(name = "instanceId") String instanceId,
+                                                        @RequestParam(name = "fileId") String fileId,
+                                                        @RequestParam(name = "theme", required = false) String theme,
+                                                        HttpServletRequest request) {
+        String username = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
+        try {
+            return Result.success("获取成功!",
+                    instanceService.fileOfficeConfig(instanceId, fileId, username, isAdmin(), theme));
+        } catch (IllegalArgumentException e) {
+            return Result.badRequest(e.getMessage());
+        } catch (Exception e) {
+            log.error("审批附件 Office 配置失败 instanceId={} fileId={}", instanceId, fileId, e);
+            return Result.error("获取预览配置失败，请重试！");
+        }
+    }
+
+    private static boolean isAdmin() {
+        //sb3 鉴权走 Shiro；与 sb4 的 Spring Security hasRole('admin') 同构
+        return SecurityUtils.getSubject().hasRole("admin");
     }
 }

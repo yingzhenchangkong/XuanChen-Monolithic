@@ -14,7 +14,7 @@
                      自动落到 log4j2 ThreadContext，代码零改动
 
   日志目录：${sys:xc.log.home} 由 XuanChenApplication.main 启动首行写入，
-  与 logback 的 LogPathDefiner 同一规则（程序所在盘符根/xclogs，LOG_PATH 可覆盖）；
+  与 logback 的 LogPathDefiner 共用 LogPathUtil.resolve() 单一事实源（程序盘符根/xclogs，LOG_PATH 可覆盖）；
   属性缺失时退回 user.dir/xclogs 兜底。
 
   高并发采集进阶：加入 com.lmax:disruptor 依赖并加 JVM 参数

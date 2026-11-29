@@ -30,7 +30,7 @@ import java.util.List;
 public class BpmnDiagramParser {
 
     /** 自定义扩展命名空间（与前端 bpmn-js moddle 扩展描述符一致） */
-    public static final String XC_NS = "http://xuanchen.workbuddy.cn/schema/bpmn/xc";
+    public static final String XC_NS = "http://xuanchen-monolithic.cn/schema/bpmn/xc";
 
     /**
      * 解析 BPMN XML → 图模型

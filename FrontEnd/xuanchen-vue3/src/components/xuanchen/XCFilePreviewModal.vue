@@ -39,7 +39,8 @@
           <div v-else class="preview-markdown" v-html="mdHtml"></div>
         </div>
         <XCCadViewer v-else-if="previewKind === 'cad'" :url="previewSrc" class="preview-cad" />
-        <XCOfficeViewer v-else-if="previewKind === 'office'" :file-id="fileId" class="preview-office" />
+        <XCOfficeViewer v-else-if="previewKind === 'office'" :file-id="fileId" :fetch-config="fetchOfficeConfig"
+          class="preview-office" />
         <!-- 视频/音频：无论是否开启识别面板都用播放器渲染（iframe 兜底会触发浏览器下载媒体文件）；
              OCR 图片：开启面板时与媒体共用此布局 -->
         <div v-else-if="previewKind === 'video' || previewKind === 'audio' || showImageTranscript"
@@ -122,6 +123,11 @@ interface FileTextData {
 
 type FetchUrl = (id: string, inline: boolean) => Promise<{ code: number; msg?: string; data: string }>;
 type FetchText = (id: string, charset?: string) => Promise<{ code: number; msg?: string; data: FileTextData | null }>;
+type FetchOfficeConfig = (id: string) => Promise<{
+  code: number;
+  msg?: string;
+  data: { dsUrl: string; config: Record<string, unknown> } | null;
+}>;
 
 const props = defineProps<{
   fileId: string;
@@ -132,6 +138,8 @@ const props = defineProps<{
   fetchUrl?: FetchUrl;
   /** 文本内容取数（默认文件中心） */
   fetchText?: FetchText;
+  /** Office 预览配置取数（默认文件中心 /office/config；共享预览需业务侧整签配置） */
+  fetchOfficeConfig?: FetchOfficeConfig;
   /** 媒体预览是否展示识别文字/时间轴面板（文件中心开启，知识库共享预览默认关闭） */
   showTranscript?: boolean;
 }>();

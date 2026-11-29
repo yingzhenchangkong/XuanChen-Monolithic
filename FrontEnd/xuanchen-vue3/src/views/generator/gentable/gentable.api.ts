@@ -25,8 +25,8 @@ enum GenTableApiUrl {
   DOWNLOAD_ZIP = '/codeGenerator/downloadZip',
   PREVIEW = '/codeGenerator/preview',
 
-  LOG_LIST = '/tool/generator/log/list',
-  LOG_CLEAR = '/tool/generator/log/clear',
+  RECORD_LIST = '/tool/generator/record/list',
+  RECORD_CLEAR = '/tool/generator/record/clear',
 
   RECBIN_LIST = '/tool/generator/table/listRecycleBin',
   RECBIN_DELETE = '/tool/generator/table/deleteRecycleBin',
@@ -160,7 +160,7 @@ export const getGenerateLogs = async (
     records: [], total: 0, current: pageNo, size: pageSize,
   } as PageResult<GenGenerateLog>;
   try {
-    const res = await getAction<PageResult<GenGenerateLog>>(GenTableApiUrl.LOG_LIST, { tableId, pageNo, pageSize });
+    const res = await getAction<PageResult<GenGenerateLog>>(GenTableApiUrl.RECORD_LIST, { tableId, pageNo, pageSize });
     return res.code === 200 && res.data ? res.data : empty;
   } catch {
     return empty;
@@ -169,7 +169,7 @@ export const getGenerateLogs = async (
 
 /** 清空某表配置的生成记录 */
 export const clearGenerateLogs = (tableId: string): Promise<Result<unknown>> => {
-  return deleteAction(GenTableApiUrl.LOG_CLEAR, { tableId });
+  return deleteAction(GenTableApiUrl.RECORD_CLEAR, { tableId });
 };
 
 /**

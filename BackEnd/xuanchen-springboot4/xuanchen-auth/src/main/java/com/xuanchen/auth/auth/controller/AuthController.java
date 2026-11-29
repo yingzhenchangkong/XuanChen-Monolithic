@@ -9,7 +9,7 @@ import com.xuanchen.auth.utils.JwtUtil;
 import com.xuanchen.common.constant.AuthConst;
 import com.xuanchen.common.constant.CommonConst;
 import com.xuanchen.common.entity.Result;
-import com.xuanchen.common.service.ILogLoginServiceCommon;
+import com.xuanchen.auth.loglogin.service.ILogLoginService;
 import com.xuanchen.common.utils.DeviceTypeUtil;
 import com.xuanchen.common.utils.IPUtil;
 import com.xuanchen.common.utils.JsonUtils;
@@ -36,7 +36,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthController {
     private final IAuthService authService;
-    private final ILogLoginServiceCommon logLoginServiceCommon;
+    private final ILogLoginService logLoginService;
     private final RedisUtil redisUtil;
 
     /**
@@ -59,19 +59,19 @@ public class AuthController {
         String password = auth.getPassword();
         String clientIp = IPUtil.getClientIpAddress(request);
         if (authService.isLoginFailOverTimes(username, clientIp)) {
-            logLoginServiceCommon.recordLoginLog(username, false, "登录失败次数过多", request);
+            logLoginService.recordLoginLog(username, false, "登录失败次数过多", request);
             return Result.badRequest("登录失败次数过多，请稍后再试！");
         }
         Auth sysUser = authService.getByUserName(username);
         //3、校验用户名密码
         if (!authService.isLoginSuccess(password, sysUser)) {
             authService.addLoginFailOvertimes(username, clientIp);
-            logLoginServiceCommon.recordLoginLog(username, false, "用户名或密码错误", request);
+            logLoginService.recordLoginLog(username, false, "用户名或密码错误", request);
             return Result.badRequest("用户名或密码错误！");
         }
         //3.1、校验账号状态（status=1正常，2冻结），冻结账号不允许登录
         if (sysUser.getStatus() == null || sysUser.getStatus() != 1) {
-            logLoginServiceCommon.recordLoginLog(username, false, "账号已冻结", request);
+            logLoginService.recordLoginLog(username, false, "账号已冻结", request);
             return Result.badRequest("账号已被冻结，请联系管理员！");
         }
         //4. 获取终端类型，生成 token 并执行同IP踢下线逻辑（clientIp 已在上方取得）
@@ -88,7 +88,7 @@ public class AuthController {
             issueRefreshToken(username, sessionId, request, response);
         }
 
-        logLoginServiceCommon.recordLoginLog(username, true, "登录成功", request);
+        logLoginService.recordLoginLog(username, true, "登录成功", request);
         return Result.success("登录成功，欢迎回来！", userInfo);
     }
 

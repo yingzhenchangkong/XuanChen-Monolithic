@@ -23,7 +23,17 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { getOfficeConfigApi } from '@/views/filemanage/filemanage.api';
 import { useSettingsStore } from '@/stores';
 
-const props = defineProps<{ fileId: string }>();
+/** 配置取数可注入：知识库/审批文件等共享预览场景由业务侧接口返回整签 config */
+type FetchOfficeConfig = (fileId: string) => Promise<{
+  code: number;
+  msg?: string;
+  data: { dsUrl: string; config: Record<string, unknown> } | null;
+}>;
+
+const props = defineProps<{
+  fileId: string;
+  fetchConfig?: FetchOfficeConfig;
+}>();
 
 /** ONLYOFFICE DocsAPI 最小类型声明（api.js 运行时挂 window.DocsAPI） */
 interface DocsApiEditor {
@@ -72,7 +82,9 @@ async function boot() {
   editorInstance?.destroyEditor();
   editorInstance = null;
   try {
-    const res = await getOfficeConfigApi(props.fileId, 'view', useSettingsStore().themeKey);
+    const res = props.fetchConfig
+      ? await props.fetchConfig(props.fileId)
+      : await getOfficeConfigApi(props.fileId, 'view', useSettingsStore().themeKey);
     if (res.code !== 200 || !res.data) {
       throw new Error(res.msg || '获取预览配置失败');
     }

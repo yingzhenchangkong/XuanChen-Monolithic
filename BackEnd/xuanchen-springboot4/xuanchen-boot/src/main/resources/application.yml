@@ -15,6 +15,63 @@ spring:
     #    db-${XC_DB_PROFILE} 同时激活两份方言配置，优先级由顺序决定、行为不确定。
     active: ${SPRING_PROFILES_ACTIVE:dev}
     include: common, ai, job, db-${XC_DB_PROFILE:mysql}
+
+# API 文档（原生 Swagger UI + 自定义皮肤）：页面/规范匿名放行，生产用 SWAGGER_ENABLED=false 关闭
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    path: /api-docs-ui
+    operations-sorter: method
+    tags-sorter: alpha
+  # 🔴 不要在这里配置全局 packages-to-scan：springdoc 2.7/3.2 的 isPackageToScan()
+  #    会优先使用全局值（非空即忽略 group-configs 自己的 packages-to-scan），
+  #    结果每个分组都扫描 com.xuanchen、返回同一份全量规范（实测 464 条）。
+  #    扫描包统一写进下方各分组，default 组即全量。
+  # 项目统一返回 Result<T>，关掉自动泛型响应包装，避免文档里出现 Result«Result<T>» 双层
+  override-with-generic-response: false
+  # 分组：每组一个 /v3/api-docs/{group} 规范，UI 右上角下拉切换；display-name 为中文显示名。
+  # default 保留全量便于对照；小模块按业务域合并，公开分发接口单独成组便于对外查阅。
+  group-configs:
+    - group: default
+      display-name: 全部接口
+      packages-to-scan: com.xuanchen
+    - group: auth
+      display-name: 认证与登录
+      packages-to-scan: com.xuanchen.auth
+    - group: system
+      display-name: 系统管理
+      packages-to-scan: com.xuanchen.system,com.xuanchen.common
+    - group: masterdata
+      display-name: 主数据
+      packages-to-scan: com.xuanchen.masterdata
+    - group: businessprocess
+      display-name: 流程审批
+      packages-to-scan: com.xuanchen.businessprocess
+    - group: file
+      display-name: 文件与协同
+      packages-to-scan: com.xuanchen.filemanage,com.xuanchen.online
+    - group: ai
+      display-name: AI 智能
+      packages-to-scan: com.xuanchen.ai
+    - group: visual
+      display-name: 大屏与报表
+      packages-to-scan: com.xuanchen.visualization,com.xuanchen.report
+    - group: api
+      display-name: 接口服务
+      packages-to-scan: com.xuanchen.api
+    - group: generator
+      display-name: 代码生成
+      packages-to-scan: com.xuanchen.generator
+    - group: monitor
+      display-name: 监控运维
+      packages-to-scan: com.xuanchen.monitor
+    - group: open
+      display-name: 公开接口
+      paths-to-match:
+        - /open/**
+
 xuanchen:
   sys:
     # 统一数据源口令 AES 密钥：生产必须通过环境变量 XC_SYS_ENCRYPT_KEY 覆盖（16/24/32 字节）。

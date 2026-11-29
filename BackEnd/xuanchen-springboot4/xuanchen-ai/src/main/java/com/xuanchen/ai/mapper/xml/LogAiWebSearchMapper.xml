@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xuanchen.ai.mapper.LogAiWebSearchMapper">
+    <!-- 联网检索次数 -->
+    <select id="countSince" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM log_ai_web_search WHERE create_time &gt;= #{begin}
+    </select>
+
+    <!-- 按天趋势：总次数 / 成功次数 / 平均耗时 -->
+    <select id="trendSince" resultType="java.util.Map">
+        SELECT CAST(create_time AS DATE) AS date, COUNT(*) AS calls,
+               SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS successes,
+               ROUND(AVG(total_ms)) AS avgMs
+        FROM log_ai_web_search
+        WHERE create_time &gt;= #{begin}
+        GROUP BY CAST(create_time AS DATE)
+        ORDER BY date
+    </select>
+
+    <!-- 活跃用户 TOP -->
+    <select id="userTopSince" resultType="java.util.Map">
+        SELECT username, COUNT(*) AS calls
+        FROM log_ai_web_search
+        WHERE create_time &gt;= #{begin} AND username IS NOT NULL
+        GROUP BY username
+        ORDER BY calls DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 引擎统计：次数 / 失败数 / 平均耗时（排除熔断跳过） -->
+    <select id="engineStatsSince" resultType="java.util.Map">
+        SELECT a.engine AS engine, COUNT(*) AS calls,
+               SUM(CASE WHEN a.status = 'fail' THEN 1 ELSE 0 END) AS fails,
+               ROUND(AVG(a.cost_ms)) AS avgMs
+        FROM log_ai_web_search_attempt a
+        WHERE a.create_time &gt;= #{begin} AND a.status NOT IN ('cooldown_skip', 'cache')
+        GROUP BY a.engine
+        ORDER BY calls DESC
+    </select>
+</mapper>

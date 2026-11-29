@@ -103,9 +103,45 @@ public class SecurityConfig {
                         .requestMatchers("/ai/health").permitAll()
                         //WebSocket
                         .requestMatchers("/ws").permitAll()
+                        //API 文档：页面/皮肤/配置是纯静态资源与 UI 元信息，必须匿名可访问。
+                        //否则浏览器直接打开 /api-docs-ui 时无法携带 XC-ACCESS-TOKEN 自定义头，
+                        //连页面都打不开，更无法在 Authorize 里填 token；真正的接口定义
+                        ///v3/api-docs 仍在下方限管理员，Authorize 后请求才会带上 token
+                        .requestMatchers(
+                                "/api-docs-ui",
+                                "/api-docs-ui/**",
+                                "/swagger-ui/**",
+                                "/api-doc-skin/**",
+                                "/v3/api-docs/swagger-config",
+                                // 接口定义也匿名放行：否则文档加载失败时 UI 不会渲染 Authorize 按钮，
+                                // 用户没有地方填 token，形成死锁。生产请设 SWAGGER_ENABLED=false 关闭文档
+                                "/v3/api-docs/**"
+                        ).permitAll()
                         //管理类URL前缀：仅管理员角色可访问（方法级 @PreAuthorize 之外的第二道防线）
                         .requestMatchers(
                                 "/monitor/**",
+                                "/auth/log/login/**",   //登录日志（迁入 auth）
+                                "/auth/onlineUser/**",  //在线用户（迁入 auth）
+                                // AI 管理接口（前缀从 /monitor/ai 迁入 /ai）；/ai/quota/mine、
+                                // /ai/prompt/options 及用户侧 /ai/session/** 是普通用户接口，只列管理侧路径
+                                // （管理端会话接口已迁至 /ai/session/admin/**）
+                                "/ai/audit/**",
+                                "/ai/websearch-audit/**",  //联网搜索审计（admin 只读）
+                                "/ai/config/**",
+                                "/ai/feedback/**",
+                                "/ai/metric/**",
+                                "/ai/session/admin/**",
+                                "/ai/quota/list",
+                                "/ai/quota/stats",
+                                "/ai/quota/config",
+                                "/ai/quota/rule/**",
+                                "/ai/prompt/list",
+                                "/ai/prompt/save",
+                                "/ai/prompt/delete",
+                                "/ai/prompt/changeStatus",
+                                "/ai/prompt/setDefault",
+                                "/api/log/**",         //接口调用日志（api 模块）
+                                "/generator/record/**",   //代码生成记录（generator 模块）
                                 //代码生成器（数据源/表管理/代码生成）：与三个 Controller 类级
                                 // @PreAuthorize("hasRole('admin')") 形成双层鉴权
                                 "/tool/**",

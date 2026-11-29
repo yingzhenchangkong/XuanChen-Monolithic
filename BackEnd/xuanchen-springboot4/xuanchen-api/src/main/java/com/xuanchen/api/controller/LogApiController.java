@@ -24,7 +24,7 @@ import java.util.Map;
  */
 @RestController
 @PreAuthorize("hasRole('admin')")
-@RequestMapping("/monitor/log/api")
+@RequestMapping("/api/log")
 public class LogApiController {
 
     @Autowired

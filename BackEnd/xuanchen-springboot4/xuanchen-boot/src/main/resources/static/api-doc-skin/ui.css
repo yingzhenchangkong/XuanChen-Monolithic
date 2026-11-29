@@ -1,0 +1,790 @@
+/* ============================================================
+ * 萱晨 API 文档皮肤 · 全套美化（P0 视觉骨架 / P1 信息架构 / P2 交互增强）
+ *
+ * 由 ApiDocConfig 注入 swagger-ui 入口页 <head>，与 i18n.js / ui.js 配套：
+ *   - 8 套主题变量映射自前端 themes/index.ts（localStorage xc-theme → html[data-xc-theme]）
+ *   - 无主题标记时按系统 prefers-color-scheme 兜底
+ *   - 侧栏 / 工具条 / 徽章等 DOM 由 ui.js 动态注入，本文件只负责样式
+ * 🔴 双端共用同一份，修改后同步 sb4，保持逐字一致
+ * ============================================================ */
+
+/* ---------- 主题变量：默认经典（亮色） ---------- */
+:root {
+  --xc-doc-primary: #1677ff;
+  --xc-doc-primary-hover: #4096ff;
+  --xc-doc-primary-bg: #e6f4ff;
+  --xc-doc-bg: #f5f7fa;
+  --xc-doc-panel: #ffffff;
+  --xc-doc-panel-alt: #fafafa;
+  --xc-doc-text: rgba(0, 0, 0, 0.88);
+  --xc-doc-text-sub: rgba(0, 0, 0, 0.45);
+  --xc-doc-text-muted: rgba(0, 0, 0, 0.35);
+  --xc-doc-border: #e5e7eb;
+  --xc-doc-border-strong: #d1d5db;
+  --xc-doc-code-bg: #0d1117;
+  --xc-doc-code-text: #e6edf3;
+  --xc-doc-success: #16a34a;
+  --xc-doc-warning: #d97706;
+  --xc-doc-danger: #dc2626;
+  --xc-doc-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --xc-doc-shadow-hover: 0 6px 18px rgba(15, 23, 42, 0.12);
+  --xc-doc-radius: 10px;
+  --xc-doc-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --xc-doc-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+/* ---------- 8 套主题映射（key 与前端 themes/index.ts 一致） ---------- */
+html[data-xc-theme="ink"] {
+  --xc-doc-primary: #2a2e35;
+  --xc-doc-primary-hover: #454b54;
+  --xc-doc-primary-bg: #eceff1;
+  --xc-doc-bg: #f5f6f7;
+  --xc-doc-border: #d3d5d9;
+}
+html[data-xc-theme="eyeGreen"] {
+  --xc-doc-primary: #2e7d32;
+  --xc-doc-primary-hover: #43a047;
+  --xc-doc-primary-bg: #e3f0e4;
+  --xc-doc-bg: #f4f8ef;
+  --xc-doc-panel: #ffffff;
+  --xc-doc-panel-alt: #f4f8ef;
+  --xc-doc-border: #dce5d8;
+  --xc-doc-border-strong: #c8d7c1;
+}
+html[data-xc-theme="purple"] {
+  --xc-doc-primary: #534ab7;
+  --xc-doc-primary-hover: #6b62c9;
+  --xc-doc-primary-bg: #eeedfe;
+  --xc-doc-bg: #f7f6fd;
+  --xc-doc-border: #e2e0f6;
+}
+html[data-xc-theme="warm"] {
+  --xc-doc-primary: #b45309;
+  --xc-doc-primary-hover: #d97706;
+  --xc-doc-primary-bg: #faeeda;
+  --xc-doc-bg: #fffcf5;
+  --xc-doc-panel: #ffffff;
+  --xc-doc-panel-alt: #fffcf5;
+  --xc-doc-border: #efe6d9;
+}
+
+/* 暗色主题共用底色 */
+html[data-xc-theme="inkDark"],
+html[data-xc-theme="tech"],
+html[data-xc-theme="warmDark"] {
+  --xc-doc-bg: #141414;
+  --xc-doc-panel: #1f1f1f;
+  --xc-doc-panel-alt: #252525;
+  --xc-doc-text: rgba(255, 255, 255, 0.88);
+  --xc-doc-text-sub: rgba(255, 255, 255, 0.55);
+  --xc-doc-text-muted: rgba(255, 255, 255, 0.38);
+  --xc-doc-border: #303030;
+  --xc-doc-border-strong: #3d3d3d;
+  --xc-doc-code-bg: #0b0b0b;
+  --xc-doc-code-text: #e6edf3;
+  --xc-doc-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --xc-doc-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --xc-doc-success: #4ade80;
+  --xc-doc-warning: #fbbf24;
+  --xc-doc-danger: #f87171;
+}
+html[data-xc-theme="inkDark"] {
+  --xc-doc-primary: #a6adb8;
+  --xc-doc-primary-hover: #c0c6ce;
+  --xc-doc-primary-bg: #2a2e35;
+}
+html[data-xc-theme="tech"] {
+  --xc-doc-primary: #22d3ee;
+  --xc-doc-primary-hover: #67e8f9;
+  --xc-doc-primary-bg: #0e3a47;
+  --xc-doc-bg: #0d1e33;
+  --xc-doc-panel: #153153;
+  --xc-doc-panel-alt: #1a3a5e;
+  --xc-doc-border: #3d628f;
+  --xc-doc-border-strong: #4a72a3;
+  --xc-doc-text: rgba(255, 255, 255, 0.9);
+  --xc-doc-text-sub: rgba(224, 242, 254, 0.68);
+  --xc-doc-text-muted: rgba(224, 242, 254, 0.45);
+}
+html[data-xc-theme="warmDark"] {
+  --xc-doc-primary: #e8a33d;
+  --xc-doc-primary-hover: #f0b455;
+  --xc-doc-primary-bg: #3a2e1f;
+  --xc-doc-bg: #1b1611;
+  --xc-doc-panel: #342a21;
+  --xc-doc-panel-alt: #3e3327;
+  --xc-doc-border: #463a2e;
+  --xc-doc-border-strong: #574836;
+  --xc-doc-text: rgba(255, 248, 240, 0.9);
+  --xc-doc-text-sub: rgba(255, 238, 220, 0.66);
+}
+
+/* 无主题标记时跟随系统 */
+@media (prefers-color-scheme: dark) {
+  html:not([data-xc-theme]) {
+    --xc-doc-primary: #4096ff;
+    --xc-doc-primary-hover: #69b1ff;
+    --xc-doc-primary-bg: #1c2b41;
+    --xc-doc-bg: #14161a;
+    --xc-doc-panel: #1f2229;
+    --xc-doc-panel-alt: #262a32;
+    --xc-doc-text: #e5e7eb;
+    --xc-doc-text-sub: #9ca3af;
+    --xc-doc-text-muted: #7c8493;
+    --xc-doc-border: #333842;
+    --xc-doc-border-strong: #434954;
+    --xc-doc-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --xc-doc-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.5);
+    --xc-doc-success: #4ade80;
+    --xc-doc-warning: #fbbf24;
+    --xc-doc-danger: #f87171;
+  }
+}
+
+/* ---------- 全局底板 ---------- */
+html, body {
+  background: var(--xc-doc-bg) !important;
+  color: var(--xc-doc-text) !important;
+  /* 兜底：任何子元素意外越界都不产生底部横向滚动条（clip 不创建新的滚动容器） */
+  overflow-x: clip !important;
+}
+body {
+  font-family: var(--xc-doc-font) !important;
+  font-size: 14px;
+  line-height: 1.6;
+  /* 顶栏改为 fixed 后，补偿它原本占据的文档流高度 */
+  padding-top: 58px !important;
+}
+.swagger-ui {
+  color: var(--xc-doc-text) !important;
+}
+.swagger-ui .wrapper {
+  max-width: 1560px;
+  padding: 20px 28px 64px !important;
+}
+
+/* ---------- P0：品牌顶栏 ---------- */
+.topbar {
+  /* 顶栏始终固定在视口顶部，滚动时分组/主题切换随时可用 */
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 40 !important;
+  height: 58px !important;
+  padding: 0 20px !important;
+  background: var(--xc-doc-primary) !important;
+  border-bottom: none !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+.topbar-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+}
+/* Swagger UI 5.34 默认 logo 是 <a class="link"><svg>，无 img/alt，品牌区已替代故隐藏 */
+.topbar-wrapper > a.link { display: none !important; }
+.topbar-wrapper > a,
+.topbar .title,
+.topbar a {
+  color: #fff !important;
+}
+.topbar .title small {
+  color: rgba(255, 255, 255, 0.82) !important;
+}
+/* ui.js 注入的品牌区 */
+.xc-doc-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  text-decoration: none;
+}
+.xc-doc-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 15px;
+  font-weight: 600;
+}
+.xc-doc-brand-name {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.xc-doc-env {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  line-height: 18px;
+}
+/* 顶栏右侧：分组下拉 + 主题切换 */
+.topbar .download-url-wrapper {
+  margin-left: auto !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.topbar .download-url-wrapper select,
+.topbar .download-url-wrapper .download-url-input {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  border-radius: 6px !important;
+  padding: 5px 10px !important;
+  font-size: 13px !important;
+  max-width: 150px !important;
+}
+.topbar .download-url-wrapper select option {
+  color: var(--xc-doc-text) !important;
+  background: var(--xc-doc-panel) !important;
+}
+/* 分组已移到左侧固定栏，隐藏顶部原生下拉（保留 DOM，ui.js 仍通过它切换规范），
+ * 避免“Select a definition”英文文案在窄屏溢出顶栏、与左侧导航重复。 */
+.topbar .download-url-wrapper .select-label,
+.topbar .download-url-wrapper select {
+  display: none !important;
+}
+.xc-doc-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  margin-left: 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.xc-doc-theme-btn:hover { background: rgba(255, 255, 255, 0.26); }
+
+/* ---------- P0：信息区卡片 ---------- */
+.info {
+  background: var(--xc-doc-panel) !important;
+  border: 1px solid var(--xc-doc-border) !important;
+  border-radius: var(--xc-doc-radius) !important;
+  box-shadow: var(--xc-doc-shadow) !important;
+  /* 右侧给 Servers 区留出空间（绝对定位进来的 .scheme-container） */
+  padding: 20px 500px 20px 24px !important;
+  margin: 4px 0 6px !important;
+  min-height: 120px;
+}
+/* 🔴 .info 与 .scheme-container 是同一父 div 下的兄弟；把父 div 设为定位参照，
+   * Servers 区用绝对定位落进信息卡右侧，DOM 不移动，React 重渲染不会报错。 */
+.swagger-ui > div:has(> .information-container.wrapper) {
+  position: relative !important;
+}
+.info .title {
+  color: var(--xc-doc-primary) !important;
+  font-size: 22px !important;
+  font-weight: 600 !important;
+}
+.info .description .markdown h1,
+.info .description .markdown h2,
+.info .description .markdown h3 {
+  color: var(--xc-doc-text) !important;
+}
+.info .description .markdown p,
+.info .description .markdown li {
+  color: var(--xc-doc-text-sub) !important;
+}
+.info .description .markdown a { color: var(--xc-doc-primary) !important; }
+/* 🔴 .info 的父容器 .information-container.wrapper 命中了通用 .wrapper 的
+ * padding-bottom:64px，叠加 .info 自身 margin-bottom:20px 后与 Servers 卡空出 84px。
+ * 这里只收紧信息区底部留白，接口区 wrapper 的底部留白不受影响。 */
+.information-container.wrapper { padding-bottom: 0 !important; }
+/* ui.js 注入的 meta 标签 */
+.xc-doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.xc-doc-meta span {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--xc-doc-primary-bg);
+  color: var(--xc-doc-primary);
+  font-size: 12px;
+}
+
+/* ---------- P1：左侧固定栏（ui.js 注入 #xc-doc-nav）----------
+ * 上半区：API 分组（springdoc group-configs，切换后右侧渲染对应规范）
+ * 下半区：当前分组的接口标签目录（二级导航，滚动定位到具体接口）
+ * --------------------------------------------------------------- */
+#xc-doc-nav {
+  position: fixed;
+  left: 0;
+  top: 58px;
+  bottom: 0;
+  width: 240px;
+  overflow-y: auto;
+  background: var(--xc-doc-panel);
+  border-right: 1px solid var(--xc-doc-border);
+  z-index: 20;
+  padding: 14px 10px 40px;
+  box-shadow: 2px 0 8px rgba(15, 23, 42, 0.04);
+}
+#xc-doc-nav .xc-nav-title {
+  padding: 0 8px 10px;
+  color: var(--xc-doc-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+#xc-doc-nav .xc-nav-title-sub {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--xc-doc-border);
+}
+#xc-doc-nav a,
+#xc-doc-nav .xc-group-link {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  margin-bottom: 2px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--xc-doc-text-sub);
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+#xc-doc-nav a:hover,
+#xc-doc-nav .xc-group-link:hover {
+  background: var(--xc-doc-primary-bg);
+  color: var(--xc-doc-primary);
+}
+#xc-doc-nav a.xc-nav-active,
+#xc-doc-nav .xc-group-link.xc-nav-active {
+  background: var(--xc-doc-primary-bg);
+  color: var(--xc-doc-primary);
+  font-weight: 600;
+  border-left: 3px solid var(--xc-doc-primary);
+  padding-left: 7px;
+}
+#xc-doc-nav .xc-group-link {
+  font-size: 13px;
+  line-height: 1.6;
+}
+/* 有侧栏时整体右移：用 body padding 而不是 .wrapper margin。
+ * 🔴 之前给 .swagger-ui .wrapper 加 margin-left 会连 .topbar .wrapper 一起右推，
+ *    顶栏右侧内容超出视口，导致页面底部出现横向滚动条。 */
+body.xc-doc-with-nav {
+  padding-left: 240px !important;
+}
+/* 中等宽度收窄侧栏而不是直接隐藏，保证“左侧显示分组”在常见笔记本宽度下仍成立 */
+@media (max-width: 1100px) and (min-width: 760px) {
+  #xc-doc-nav { width: 196px !important; }
+  body.xc-doc-with-nav { padding-left: 196px !important; }
+}
+@media (max-width: 759px) {
+  #xc-doc-nav { display: none; }
+  body.xc-doc-with-nav { padding-left: 0 !important; }
+}
+
+/* ---------- P0/P1：分组标题与接口卡片 ---------- */
+.opblock-tag-section {
+  margin-bottom: 10px !important;
+}
+.opblock-tag {
+  background: var(--xc-doc-panel) !important;
+  border: 1px solid var(--xc-doc-border) !important;
+  border-left: 3px solid var(--xc-doc-primary) !important;
+  border-radius: 8px !important;
+  padding: 10px 14px !important;
+  margin-bottom: 8px !important;
+  box-shadow: var(--xc-doc-shadow);
+}
+.opblock-tag .opblock-tag-section-toggle,
+.opblock-tag .opblock-tag__name,
+.opblock-tag > span:first-child {
+  color: var(--xc-doc-text) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+/* ui.js 注入的分组接口计数徽章 */
+.xc-tag-count {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--xc-doc-primary-bg);
+  color: var(--xc-doc-primary);
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+.opblock {
+  border: 1px solid var(--xc-doc-border) !important;
+  border-radius: var(--xc-doc-radius) !important;
+  background: var(--xc-doc-panel) !important;
+  margin: 8px 0 !important;
+  box-shadow: var(--xc-doc-shadow);
+  transition: box-shadow 0.18s ease, transform 0.18s ease;
+  overflow: hidden;
+}
+.opblock:hover {
+  box-shadow: var(--xc-doc-shadow-hover);
+  transform: translateY(-1px);
+}
+.opblock.is-open {
+  border-left: 3px solid var(--xc-doc-primary) !important;
+  box-shadow: var(--xc-doc-shadow-hover);
+}
+.opblock .opblock-summary {
+  border-color: var(--xc-doc-border) !important;
+  padding: 10px 14px !important;
+}
+.opblock .opblock-summary-path,
+.opblock .opblock-summary-path__deprecated,
+.opblock .opblock-summary-description {
+  color: var(--xc-doc-text) !important;
+}
+.opblock .opblock-summary-path {
+  font-family: var(--xc-doc-mono) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+.opblock .opblock-summary-description {
+  color: var(--xc-doc-text-sub) !important;
+  font-size: 12px !important;
+}
+
+/* HTTP 方法标签：胶囊化 + 语义色 */
+.opblock .opblock-summary-method {
+  min-width: 64px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.5px;
+  text-align: center !important;
+  padding: 4px 0 !important;
+  box-shadow: none !important;
+}
+.opblock-get .opblock-summary-method { background: #1677ff !important; color: #fff !important; }
+.opblock-post .opblock-summary-method { background: #16a34a !important; color: #fff !important; }
+.opblock-put .opblock-summary-method { background: #d97706 !important; color: #fff !important; }
+.opblock-delete .opblock-summary-method { background: #dc2626 !important; color: #fff !important; }
+.opblock-patch .opblock-summary-method { background: #7c3aed !important; color: #fff !important; }
+.opblock-options .opblock-summary-method,
+.opblock-head .opblock-summary-method { background: #0891b2 !important; color: #fff !important; }
+
+/* 展开区 */
+.opblock-body {
+  background: var(--xc-doc-panel) !important;
+  border-top: 1px solid var(--xc-doc-border) !important;
+}
+
+/* ---------- P1：参数表 / 响应码徽章 ---------- */
+.parameters-table,
+.responses-table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border: 1px solid var(--xc-doc-border) !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  width: 100% !important;
+}
+.parameters-table thead th,
+.responses-table thead th {
+  background: var(--xc-doc-panel-alt) !important;
+  color: var(--xc-doc-text-sub) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.parameters-table tbody tr:nth-child(even),
+.responses-table tbody tr:nth-child(even) {
+  background: var(--xc-doc-panel-alt) !important;
+}
+.parameters-table td,
+.responses-table td {
+  border-top: 1px solid var(--xc-doc-border) !important;
+  color: var(--xc-doc-text) !important;
+  padding: 8px 12px !important;
+}
+.parameters .parameter__name {
+  color: var(--xc-doc-text) !important;
+  font-family: var(--xc-doc-mono) !important;
+  font-size: 13px !important;
+}
+/* 必填参数红点：匹配 Swagger UI 的 .parameter__name.required */
+.parameters .parameter__name.required::before {
+  content: "*";
+  color: var(--xc-doc-danger);
+  margin-right: 4px;
+  font-weight: 600;
+}
+.parameters .parameter__type,
+.parameters .parameter__in {
+  color: var(--xc-doc-text-sub) !important;
+}
+
+/* 响应码行：整行徽章化 */
+.response-col_status .response-col_status__label,
+.responses-table .response-col_status {
+  font-weight: 600 !important;
+}
+.response .status-2xx,
+.response-col_status .status-2xx { color: var(--xc-doc-success) !important; }
+.response .status-4xx,
+.response-col_status .status-4xx { color: var(--xc-doc-warning) !important; }
+.response .status-5xx,
+.response-col_status .status-5xx { color: var(--xc-doc-danger) !important; }
+/* ui.js 给响应码文本套 .xc-status-badge */
+.xc-status-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.xc-status-badge.status-2xx { background: rgba(22, 163, 74, 0.12); color: var(--xc-doc-success); }
+.xc-status-badge.status-4xx { background: rgba(217, 119, 6, 0.12); color: var(--xc-doc-warning); }
+.xc-status-badge.status-5xx { background: rgba(220, 38, 38, 0.12); color: var(--xc-doc-danger); }
+
+/* ---------- P1：代码块 / 示例 ---------- */
+.microlight,
+.highlight-code > pre,
+.responses-wrapper pre,
+.model-example pre {
+  background: var(--xc-doc-code-bg) !important;
+  color: var(--xc-doc-code-text) !important;
+  border-radius: 8px !important;
+  padding: 12px 14px !important;
+  font-family: var(--xc-doc-mono) !important;
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+  border: 1px solid var(--xc-doc-border);
+}
+.model-example > div > div > h4 { color: var(--xc-doc-primary) !important; }
+/* cURL 复制按钮（ui.js 注入） */
+.xc-copy-btn {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--xc-doc-border-strong);
+  background: var(--xc-doc-panel);
+  color: var(--xc-doc-text-sub);
+  font-size: 11px;
+  cursor: pointer;
+}
+.xc-copy-btn:hover { color: var(--xc-doc-primary); border-color: var(--xc-doc-primary); }
+.curl-command, .request.curl { position: relative !important; }
+
+/* ---------- 按钮 / 表单 / 搜索 ---------- */
+button.btn.execute,
+.btn.authorize,
+.btn.try-out__btn {
+  background: var(--xc-doc-primary) !important;
+  border-color: var(--xc-doc-primary) !important;
+  color: #fff !important;
+  border-radius: 6px !important;
+  font-weight: 500 !important;
+}
+button.btn.execute:hover,
+.btn.authorize:hover,
+.btn.try-out__btn:hover {
+  background: var(--xc-doc-primary-hover) !important;
+  border-color: var(--xc-doc-primary-hover) !important;
+}
+.btn.cancel, .btn.clear {
+  border-radius: 6px !important;
+  border-color: var(--xc-doc-border-strong) !important;
+  color: var(--xc-doc-text-sub) !important;
+}
+input, select, textarea {
+  background: var(--xc-doc-panel) !important;
+  color: var(--xc-doc-text) !important;
+  border-color: var(--xc-doc-border-strong) !important;
+  border-radius: 5px !important;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--xc-doc-primary) !important;
+  box-shadow: 0 0 0 2px var(--xc-doc-primary-bg) !important;
+  outline: none !important;
+}
+/* 搜索框（Swagger UI 5.x：.filter-container input） */
+.filter-container input {
+  border-radius: 999px !important;
+  padding: 7px 16px !important;
+  background: var(--xc-doc-panel) !important;
+  border: 1px solid var(--xc-doc-border-strong) !important;
+}
+
+/* ---------- P2：固定工具条（ui.js 注入 #xc-doc-tools） ---------- */
+#xc-doc-tools {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#xc-doc-tools button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--xc-doc-border);
+  background: var(--xc-doc-panel);
+  color: var(--xc-doc-primary);
+  box-shadow: var(--xc-doc-shadow-hover);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#xc-doc-tools button:hover {
+  background: var(--xc-doc-primary-bg);
+  border-color: var(--xc-doc-primary);
+}
+
+/* ---------- 🔴 Swagger UI 5.34 自带 dark-mode 覆盖 ----------
+ * swagger-ui.css 有 272 条 .dark-mode 规则（背景 #1c2022 / 文字 #e4e6e6），
+ * 仅改 CSS 变量压不住。ui.js 会按项目主题强制同步 html.dark-mode class，
+ * 这里再兜底覆盖关键容器，确保亮色主题不会出现黑底、分组标题看不清的问题。
+ * ---------------------------------------------------------------- */
+html.xc-doc-light.dark-mode,
+html.xc-doc-light.dark-mode .swagger-ui {
+  background: var(--xc-doc-bg) !important;
+  color: var(--xc-doc-text) !important;
+}
+html.xc-doc-light.dark-mode .swagger-ui section h3,
+html.xc-doc-light.dark-mode .swagger-ui table thead tr td,
+html.xc-doc-light.dark-mode .swagger-ui table thead tr th,
+html.xc-doc-light.dark-mode .swagger-ui .markdown code,
+html.xc-doc-light.dark-mode .swagger-ui .renderedMarkdown code {
+  color: var(--xc-doc-text) !important;
+  background: transparent !important;
+}
+html.xc-doc-light.dark-mode .swagger-ui input {
+  background: var(--xc-doc-panel) !important;
+  border-color: var(--xc-doc-border-strong) !important;
+  color: var(--xc-doc-text) !important;
+}
+/* 隐藏 Swagger UI 自带明暗切换灯泡（主题统一由项目控制） */
+.dark-mode-toggle { display: none !important; }
+
+/* ---------- Swagger UI 5.34 虚拟列表适配 ----------
+ * 分组标题是 h3.opblock-tag（无 .opblock-tag-section 包装），
+ * 位于 .operations-virtual__item 内，父容器 .operations-virtual__list 用巨大 padding
+ * 模拟滚动高度，只有视口附近节点真实渲染 —— 目录/计数改为基于 .opblock-tag 生成。
+ * --------------------------------------------------------------- */
+.operations-virtual__item { margin-bottom: 0 !important; }
+.swagger-ui .opblock-tag {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: var(--xc-doc-text) !important;
+  background: var(--xc-doc-panel) !important;
+  border: 1px solid var(--xc-doc-border) !important;
+  border-left: 3px solid var(--xc-doc-primary) !important;
+  border-radius: 8px !important;
+  padding: 10px 14px !important;
+  margin: 6px 0 !important;
+  box-shadow: var(--xc-doc-shadow) !important;
+}
+.swagger-ui .opblock-tag a.nostyle {
+  color: var(--xc-doc-text) !important;
+  font-weight: 600 !important;
+  flex: 1;
+}
+.swagger-ui .opblock-tag small { color: var(--xc-doc-text-sub) !important; }
+.swagger-ui .opblock-tag .expand-operation svg {
+  color: var(--xc-doc-text-sub) !important;
+  fill: currentColor !important;
+}
+/* 服务地址栏（scheme-container）在亮色下不再黑底 */
+/* Servers 区绝对定位进信息卡右侧：去掉独立卡片外观（无边框/阴影），
+   * 只在左侧留一条浅竖线与标题区分隔。DOM 保持原位，React 重渲染安全。 */
+.scheme-container {
+  position: absolute !important;
+  top: 88px !important;       /* 信息卡 top≈82 + 内边距，垂直居中于信息卡内 */
+  right: 48px !important;     /* 信息卡右边缘 1016 - 父容器右缘 1044 = 28px，再留 20px */
+  width: 460px !important;    /* 开发可按需要调整（信息卡 padding-right 同步即可） */
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 8px 10px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-left: 1px solid var(--xc-doc-border) !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+  z-index: 2 !important;
+}
+/* 内部 .schemes 命中通用 .wrapper 的 20px/64px 填充 → 压平，避免合并后仍是空壳 */
+.scheme-container .schemes.wrapper {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 4px 12px !important;
+}
+.scheme-container .schemes-server-container { flex: 1 1 auto !important; min-width: 0 !important; }
+.scheme-container .schemes-server-container select { width: 100% !important; max-width: none !important; }
+.scheme-container .auth-wrapper { flex: 0 0 auto !important; }
+/* Servers 卡与首个接口分组之间：原生 main .wrapper 顶部还有 20px padding，
+ * 加上 opblock-tag 自身 6px margin 共 42px；收紧到约 12px 视觉更连贯。 */
+.swagger-ui main > .wrapper { padding-top: 4px !important; }
+.swagger-ui .opblock-tag { margin-top: 2px !important; }
+
+/* ---------- 🔴 授权弹窗：说明段间距收紧 ----------
+ * Swagger UI 的授权表单里，每一项说明（登录令牌 / Name / In / Value）
+ * 都套了 .wrapper，会命中上面给文档主体设的 padding:20px 28px 64px，
+ * 导致每项凭空多出 84px 空白、弹窗高达 600px 并出现滚动条。
+ * 这里仅对弹窗内的 wrapper 压平，不影响文档主体。 */
+.swagger-ui .dialog-ux .auth-container .wrapper {
+  padding: 2px 0 !important;
+}
+.swagger-ui .dialog-ux .auth-container h4 {
+  margin: 0 0 8px !important;
+}
+.swagger-ui .dialog-ux .auth-btn-wrapper {
+  padding: 8px 0 0 !important;
+}
+.swagger-ui .dialog-ux .modal-ux-content {
+  padding: 14px 20px !important;
+}
+.schemes .servers-title { color: var(--xc-doc-text-sub) !important; }
+.schemes select {
+  background: var(--xc-doc-panel) !important;
+  color: var(--xc-doc-text) !important;
+  border-color: var(--xc-doc-border-strong) !important;
+  border-radius: 5px !important;
+}
+
+/* ---------- 滚动条 ---------- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb {
+  background: var(--xc-doc-border-strong);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-track { background: transparent; }

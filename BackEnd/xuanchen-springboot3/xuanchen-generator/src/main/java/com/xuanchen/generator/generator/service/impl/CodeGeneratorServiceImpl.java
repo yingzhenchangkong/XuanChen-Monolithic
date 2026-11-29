@@ -14,7 +14,7 @@ import com.xuanchen.generator.gentable.entity.GenTableSub;
 import com.xuanchen.generator.gentable.service.IGenTableColumnService;
 import com.xuanchen.generator.gentable.service.IGenTableService;
 import com.xuanchen.generator.gentable.service.IGenTableSubService;
-import com.xuanchen.generator.loggenerator.service.ILogGeneratorService;
+import com.xuanchen.generator.genrecord.service.IGenRecordService;
 import com.xuanchen.generator.generator.model.GenFieldView;
 import com.xuanchen.generator.generator.model.GenPreviewFile;
 import com.xuanchen.generator.generator.security.GeneratorSafetyValidator;
@@ -112,7 +112,7 @@ public class CodeGeneratorServiceImpl implements ICodeGeneratorService {
     @Resource
     private IGenTableSubService genTableSubService;
     @Resource
-    private ILogGeneratorService logGeneratorService;
+    private IGenRecordService genRecordService;
 
     @Override
     public List<String> codeGeneratorByTableId(String id) {
@@ -130,10 +130,10 @@ public class CodeGeneratorServiceImpl implements ICodeGeneratorService {
                 throw new BusinessException(500, "未生成任何文件：目标目录中同名文件已存在且未开启覆盖"
                         + "（xuanchen.generator.allow-file-override），请更换输出目录或开启覆盖后重试");
             }
-            logGeneratorService.record(table, TYPE_DISK, ctx.template.key(), created, true, "落盘生成成功");
+            genRecordService.record(table, TYPE_DISK, ctx.template.key(), created, true, "落盘生成成功");
             return created;
         } catch (RuntimeException e) {
-            logGeneratorService.record(table == null ? stub(id) : table, TYPE_DISK, "crud",
+            genRecordService.record(table == null ? stub(id) : table, TYPE_DISK, "crud",
                     List.of(), false, e.getMessage());
             throw e;
         }
@@ -152,13 +152,13 @@ public class CodeGeneratorServiceImpl implements ICodeGeneratorService {
             doGenerate(ctx, true);
             List<String> files = collectWritten(ctx, Map.of());
             writeZip(tempDir, response, table.getTableName() + "-code.zip");
-            logGeneratorService.record(table, TYPE_ZIP, ctx.template.key(), files, true, "打包下载成功");
+            genRecordService.record(table, TYPE_ZIP, ctx.template.key(), files, true, "打包下载成功");
         } catch (IOException e) {
-            logGeneratorService.record(table == null ? stub(id) : table, TYPE_ZIP, "crud",
+            genRecordService.record(table == null ? stub(id) : table, TYPE_ZIP, "crud",
                     List.of(), false, e.getMessage());
             throw new BusinessException(500, "打包下载失败：" + e.getMessage());
         } catch (RuntimeException e) {
-            logGeneratorService.record(table == null ? stub(id) : table, TYPE_ZIP, "crud",
+            genRecordService.record(table == null ? stub(id) : table, TYPE_ZIP, "crud",
                     List.of(), false, e.getMessage());
             throw e;
         } finally {
@@ -179,16 +179,16 @@ public class CodeGeneratorServiceImpl implements ICodeGeneratorService {
             layout(ctx, tempDir);
             doGenerate(ctx, true);
             List<GenPreviewFile> files = readPreviewFiles(tempDir);
-            logGeneratorService.record(table, TYPE_PREVIEW, ctx.template.key(),
+            genRecordService.record(table, TYPE_PREVIEW, ctx.template.key(),
                     files.stream().map(GenPreviewFile::getPath).toList(), true,
                     "生成预览成功，共 " + files.size() + " 个文件");
             return files;
         } catch (IOException e) {
-            logGeneratorService.record(table == null ? stub(id) : table, TYPE_PREVIEW, "crud",
+            genRecordService.record(table == null ? stub(id) : table, TYPE_PREVIEW, "crud",
                     List.of(), false, e.getMessage());
             throw new BusinessException(500, "生成预览失败：" + e.getMessage());
         } catch (RuntimeException e) {
-            logGeneratorService.record(table == null ? stub(id) : table, TYPE_PREVIEW, "crud",
+            genRecordService.record(table == null ? stub(id) : table, TYPE_PREVIEW, "crud",
                     List.of(), false, e.getMessage());
             throw e;
         } finally {

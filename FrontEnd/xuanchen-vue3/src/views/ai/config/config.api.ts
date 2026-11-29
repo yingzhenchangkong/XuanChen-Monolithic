@@ -36,9 +36,9 @@ import { getAction, postAction } from '@/utils/httpAction';
 import type { Result } from '@/types/api';
 
 enum AiConfigApiUrl {
-  GET = '/monitor/ai/config',
-  SAVE = '/monitor/ai/config',
-  RESET = '/monitor/ai/config/reset',
+  GET = '/ai/config',
+  SAVE = '/ai/config',
+  RESET = '/ai/config/reset',
 }
 
 export const getAiConfigApi = (): Promise<Result<AiConfigVO>> =>

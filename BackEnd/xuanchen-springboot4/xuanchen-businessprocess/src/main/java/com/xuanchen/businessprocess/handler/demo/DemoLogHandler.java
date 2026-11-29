@@ -14,7 +14,7 @@ import java.util.Map;
  * 节点处理器示例-->打印一条业务日志并回写入参
  *
  * <p>可作为业务模块接入审批流的模板：复制本类、改 code/name/params 与 execute 内的业务调用即可。
- * 执行记录见 log_bpm_node。</p>
+ * 执行记录见 bpm_node_execution。</p>
  *
  * @author XuanChen
  * @date 2026-11-08

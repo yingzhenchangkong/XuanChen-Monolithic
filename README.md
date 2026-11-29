@@ -4,7 +4,7 @@
 
 XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架）**，除权限管理、组织架构、数据字典、通知推送、系统监控、代码生成等通用底座能力外，还内置了一批开箱即用的业务模块：**审批流程（自研 BPM 引擎）、文件中心（在线预览）、协同 Office 文档、报表中心、数据可视化大屏、接口服务（API 编排与开放分发）、AI 助手与知识库（RAG）**，可直接作为业务系统的底座进行二次开发。
 
-数据库脚本 `Documents/xuanchen-monolithic.sql` 共包含 68 张业务表，主数据表统一采用模块化前缀（`sys_` 系统账号/字典/定时任务、`md_` 主数据、`bpm_` 审批流、`gantt_` 项目计划、`file_` 文件、`online_` 在线文档、`rpt_` 报表、`vis_` 大屏、`api_` 接口、`gen_` 代码生成、`log_` 日志）；另提供 `Documents/db/` 八库 DDL（MySQL / MariaDB / PostgreSQL / 达梦 DM8 / SQL Server / Oracle / 人大金仓 KingbaseES / H2，由 `gen_ddl.py` 从主 dump 单一真源生成）。
+数据库脚本 `Documents/xuanchen-monolithic.sql` 共包含 75 张表，主数据表统一采用模块化前缀（`sys_` 系统账号/字典/定时任务、`md_` 主数据、`bpm_` 审批流、`gantt_` 项目计划、`file_` 文件、`online_` 在线文档、`rpt_` 报表、`vis_` 大屏、`api_` 接口、`gen_` 代码生成、`log_` 日志）；另提供 `Documents/db/` 八库 DDL（MySQL / MariaDB / PostgreSQL / 达梦 DM8 / SQL Server / Oracle / 人大金仓 KingbaseES / H2，由 `gen_ddl.py` 从主 dump 单一真源生成）。
 
 仓库内**并存两套后端实现**，业务模块划分与接口契约基本一致、共用同一套前端，区别在于基础框架选型：
 
@@ -27,6 +27,23 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
                                                       ├── MinIO（文件对象存储）
                                                       └── WebSocket /ws（通知与审批实时推送）
 ```
+
+### 仓库地址
+
+- Gitee：https://gitee.com/lie_ying/xuanchen-monolithic
+- GitHub：https://github.com/yingzhenchangkong/XuanChen-Monolithic
+- AtomGit：https://gitcode.com/lie_ying/XuanChen-Monolithic.git
+
+### 官网与博客
+
+- 官网：待补充
+- 博客：待补充
+
+### 微信
+
+微信号：`XC-XuanChen`（扫码添加好友）
+
+<img src="FrontEnd/xuanchen-vue3/public/images/wechat-qr.png" width="180" alt="微信好友二维码" />
 
 ## 二、软件架构
 
@@ -54,6 +71,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 |  |--多页签工作区
 |  |--头像
 |  |  |--用户中心
+|  |  |--帮助中心
 |  |  |--修改密码
 |  |  |--清除缓存
 |  |  |--退出登录
@@ -75,8 +93,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 |  |--缓存监控（Redis）
 |  |--定时任务（启停 / 手动执行 / cron 与策略配置 / 死信重放 / 耗时统计）
 |--日志管理
-|  |--登录日志 / 操作日志 / 接口日志 / 代码生成日志 / 定时任务日志
-|  |--AI用量看板（对话用量/反馈质量统计卡 + 按日趋势与用户 TOP）/ AI审计日志（按用户/动作/模块筛选、动作分布与活跃用户统计）/ AI配额管理（按日用量与使用率、用户用量 TOP）
+|  |--登录日志 / 操作日志 / 接口日志 / 定时任务日志 / AI日志（按用户/动作/模块筛选、动作分布与活跃用户统计）
 |--文件中心
 |  |--我的文件（文件夹、上传/秒传/分片续传、在线预览：图片/PDF/文本/Markdown/CAD/Office/视频/音频）
 |  |--回收站 / 配额管理 / 文件分享 / 协同编辑
@@ -93,9 +110,10 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 |--数据大屏（2D 组件 / 3D 场景 / 混合大屏：设计 + 展示）
 |--待办事项（个人待办：类型 / 优先级 / 截止时间 / 已逾期提醒，独立于审批任务）
 |--通知公告（发布通知 / 通知管理 / 通知列表）
-|--代码生成器（项目预设 / 代码生成 / 生成日志）
-|--AI 知识库（知识库管理：可见性(公开/私有)、共享协作者(可编辑/只读)、文档上传/录入/导入、原文件预览、解析 / 检索测试；提示词模板：内置 3 套角色设定，可增删改/启停/设为默认，助手「角色」下拉切换）
+|--代码生成器（项目预设 / 代码生成 / 生成记录）
+|--AI管理（知识库管理：可见性(公开/私有)、共享协作者(可编辑/只读)、文档上传/录入/导入、原文件预览、解析 / 检索测试；提示词模板：内置 3 套角色设定，可增删改/启停/设为默认，助手「角色」下拉切换；用量看板、配额管理、AI配置、健康检查、会话管理）
 |--回收站（各业务模块通用：还原 / 彻底删除）
+|--帮助中心
 ```
 
 ## 四、目录结构
@@ -145,7 +163,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 |  |  |  |--plan 项目计划（项目 / dhtmlx-gantt 甘特图）
 |  |  |  |--auth 登录注册 / error 错误页
 |--Documents 文档
-|  |--xuanchen-monolithic.sql 数据库脚本（68 张表全量 dump）
+|  |--xuanchen-monolithic.sql 数据库脚本（75 张表全量 dump）
 |  |--db/ 多数据库 DDL（schema.json 单一真源 + gen_ddl.py 生成 MySQL/MariaDB/PostgreSQL/达梦/SQL Server/Oracle/Kingbase/H2 八库 V1__init/seed + sql_dialect_lint.py 方言扫描）
 |  |--多租户改造方案.md 专题方案文档
 |  |--archive/ 归档专题文档（定时任务说明 / 多数据库适配说明 / 数据大屏说明 / 文件中心说明 / 日志说明 / 前端目录结构说明 / AI说明）
@@ -164,14 +182,14 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 | **xuanchen-auth** | 认证授权：登录登出、注册、滑块验证码、邮箱验证码找回密码、JWT 过滤器（sb3 为 Shiro Realm，sb4 为 Spring Security 过滤链） |
 | **xuanchen-system** | 核心业务：账号 `sys_account`、角色、菜单、字典、参数、通知、待办 `sys_todo`（类型由字典驱动）、首页工作台（汇总 `/dashboard/summary` 60s 缓存 + 日历 `/dashboard/calendar` 三类事项聚合）、**定时任务**（`sys_job`/`log_job` 两表 + `SysJobController`：任务列表/编辑启停/手动执行/运行日志/清理/死信批量重放/近 N 天耗时统计，管理页 `/system/job` 仅 admin，专题文档见 [定时任务说明](Documents/archive/定时任务说明.md)）；单向依赖 masterdata 完成账号绑定人员的存在性校验 |
 | **xuanchen-masterdata** | 主数据：部门 `md_dept`（部门负责人）、人员 `md_person`（档案/导入导出/回收站）、岗位 `md_post`、人员—部门 `md_person_dept` 与人员—岗位 `md_person_post` 关系；对外 REST 为 `/masterdata/dept`、`/masterdata/person`、`/masterdata/post`、`/masterdata/persondept`、`/masterdata/personpost`（权限标识仍为 `system:*`） |
-| **xuanchen-monitor** | 服务器、Redis 缓存、在线用户（强制下线）、登录日志、操作日志、接口日志、代码生成日志 |
+| **xuanchen-monitor** | 服务器、Redis 缓存、在线用户（强制下线）、登录日志、操作日志、接口日志、代码生成记录 |
 | **xuanchen-filemanage** | 文件中心：文件/文件夹、MD5 秒传、分片上传（Redis 管理分块，TTL 24h，流式合并支持大文件）、文件分享、配额、回收站、类型白名单/魔数校验（媒体类单文件上限 1GB，普通文件 50MB，均可配）；在线预览（图片/PDF/文本/Markdown/CAD/Office/视频/音频）；存储抽象 `StorageService`（本地 / MinIO 双实现，本地目录经 `XUANCHEN_UPLOAD_PATH` 配置，默认程序所在磁盘根目录 `xcuploads`）；ONLYOFFICE 在线 Office 协同（JWT 回调鉴权、协作者权限）。专题文档见 [文件中心说明](Documents/archive/文件中心说明.md) |
 | **xuanchen-businessprocess** | 审批流程：**自研 BPM 引擎**（非 Flowable）+ 前端 bpmn-js 设计器；BPMN2.0 XML 解析（JDK DOM，零第三方依赖）+ `xc` 扩展命名空间；多 token 推进（并行网关分叉/汇聚、token 状态 JSON 持久化、行锁保证并发正确）、或签/会签、SpEL 条件表达式、审批人规则（用户/角色/自选/部门负责人/直属上级 N 级/表单字段）、转办/驳回/催办/抄送/委托；**服务节点**：`BpmNodeHandler` SPI + 注册表白名单（设计器只可选不可填类名），进入/审批通过/驳回等阶段可同步同事务或提交后异步执行后端处理器，执行记录 `bpm_node_log`；任务经 WebSocket 实时推送（工作台「待我审批」卡片 / 流程待办页 / 小铃铛呈现，`sys_todo` 已与审批任务解耦，不再镜像）；另含**项目计划**：`gantt_project/gantt_task/gantt_link` 三表（项目 / 父子任务与里程碑 / 依赖关系），前端 dhtmlx-gantt 渲染 |
 | **xuanchen-online** | 在线协同文档：在线 Word/Excel/PPT（POI 生成空白文档落库文件中心，编辑复用 ONLYOFFICE），协作者表 `file_collaborator`（可编辑/只读）；在线绘图、思维导图 |
 | **xuanchen-report** | 报表中心：多数据源（口令 AES 加密入库）、数据集（`SqlGuard` 仅允许单条 SELECT 防注入）、报表模板与报表设计/查看 |
 | **xuanchen-visualization** | 数据可视化大屏：大屏 `vis_screen`（含 `screen_type`：0 二维 / 1 三维 / 2 混合）、数据集 `vis_dataset`（SQL 只许单条 SELECT，max-rows=2000）；配置 `ScreenConfig` v2（`mode` + `scene` 与 `widgets[]` 平级，v1 老屏自动回退 2D 零迁移）；前端全屏设计器与展示页——2D 组件走 DOM+ECharts 叠层，3D 场景由 `SceneManager` + `Screen3DLayer`（three.js WebGL）做底层画布，点位标注经相机投影与 2D 层联动。专题文档见 [数据大屏说明](Documents/archive/数据大屏说明.md) |
 | **xuanchen-api** | 接口服务：API 定义/编排引擎（步骤定义 `StepDef` + 模板求值 `TemplateEval`）、模拟数据 `api_data`、定时调度（已收编统一调度底座：扫描器任务 + `apiSchedule:<id>`/`apiCollect:<id>` 镜像任务双写，灰度开关切换）、调用日志 `api_log`，对外公开分发入口 `/open/api/{apiCode}`（匿名放行） |
-| **xuanchen-ai** | AI 助手与知识库：LangChain4j + Ollama 对话模型（可在配置的多模型清单中自选），pgvector 向量库 + Apache Tika 文档解析实现知识库 RAG 检索问答；多轮 Query 改写、知识库范围自选、RAG 上下文预算治理、知识库文档原文件预览、消息复制·重新生成·反馈；每日配额 / 操作审计（`log_ai`）含后台管理页（日志管理菜单下「AI用量看板」「AI审计日志」「AI配额管理」，看板消费 `/monitor/ai/{quota,audit,feedback}/stats`，反馈质量来自 `ai_message.feedback` 聚合并 JOIN `ai_session` 取用户）；`/ai/health` 健康检查。轻量检索门禁（`AiLexicalGate` 字符 bigram 覆盖率做域外拒答与精排，零外部依赖，默认开启）；知识库协作权限（可见性公开/私有 + 协作者可编辑/只读，三档读/写/管理权限贯穿列表、检索、文档与问答，`ai_kb_collaborator`）；提示词模板 `ai_prompt_template`（助手角色设定可配置，模板只覆盖系统提示词首段、RAG 引用规则固定，回退链 指定模板→默认模板→`system-prompt` 配置→硬编码）。文件中心上传图片/扫描版 PDF 默认自动 OCR（`file_ocr_text` 存识别全文，可仅存文件中心或同时入知识库，一次识别两处复用）；专题文档见 [AI说明](Documents/archive/AI说明.md) |
+| **xuanchen-ai** | AI 助手与知识库：LangChain4j + Ollama 对话模型（可在配置的多模型清单中自选），pgvector 向量库 + Apache Tika 文档解析实现知识库 RAG 检索问答；多轮 Query 改写、知识库范围自选、RAG 上下文预算治理、知识库文档原文件预览、消息复制·重新生成·反馈；每日配额 / 操作审计（`log_ai`）含后台管理页（明细在「日志管理 ▸ AI日志」、统计与配额在「AI 管理 ▸ 用量看板 / 配额管理」，看板消费 `/ai/{quota,audit,feedback,metric}/stats`，反馈质量来自 `ai_message.feedback` 聚合并 JOIN `ai_session` 取用户）；`/ai/health` 健康检查。轻量检索门禁（`AiLexicalGate` 字符 bigram 覆盖率做域外拒答与精排，零外部依赖，默认开启）；知识库协作权限（可见性公开/私有 + 协作者可编辑/只读，三档读/写/管理权限贯穿列表、检索、文档与问答，`ai_kb_collaborator`）；提示词模板 `ai_prompt_template`（助手角色设定可配置，模板只覆盖系统提示词首段、RAG 引用规则固定，回退链 指定模板→默认模板→`system-prompt` 配置→硬编码）。文件中心上传图片/扫描版 PDF 默认自动 OCR（`file_ocr_text` 存识别全文，可仅存文件中心或同时入知识库，一次识别两处复用）；专题文档见 [AI说明](Documents/archive/AI说明.md) |
 | **xuanchen-generator** | 代码生成器：多数据源管理（口令 AES-GCM 加密入库、接口返回掩码）、表/字段 UI 配置、Freemarker 模板一键生成前后端 CRUD 代码（含 `CREATE TABLE IF NOT EXISTS` 建表 DDL） |
 
 ### 5.1 核心技术栈（两版共有）
@@ -206,7 +224,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 - JSON 统一 Jackson 3（`tools.jackson.*`），注解兼容 `com.fasterxml.jackson.annotation.*`
 - 敏感配置（数据库口令、MinIO、邮件、AI 模型地址等）一律环境变量注入，仓库内不内置真实口令
 - 回收站逻辑：列表数据逻辑删除入站，支持还原（自定义 SQL，规避 `@TableLogic` 过滤）与彻底物理删除（级联清理关系表）
-- **统一日志体系**（详见 [`Documents/archive/日志说明.md`](Documents/archive/日志说明.md)）：SLF4J 门面 + logback 实现，双端配置同构——文件日志落「程序所在磁盘根目录 `/xclogs`」（`LOG_PATH` 可覆盖），app.log 按天 gzip 滚动保留 30 天（异步写）、error.log 只收 ERROR 保留 60 天（同步写）、控制台彩色输出并压第三方噪音到 WARN；`TraceIdFilter` 为每个请求生成 16 位 traceId 写入 MDC（响应头 `X-Trace-Id` 回写，可串联整条请求链）；数据库业务日志 7 张表（`log_login` 登录 / `log_operation` 操作审计·敏感字段脱敏 / `log_job` 任务台账 / `log_api` 接口调用 / `log_ai` AI 审计 / `log_generator` 代码生成 / `log_bpm_node` 审批服务节点）；预留 Log4j2 切换能力（默认不启用，换依赖即自动加载休眠的 `log4j2-spring.xml`）
+- **统一日志体系**（详见 [`Documents/archive/日志说明.md`](Documents/archive/日志说明.md)）：SLF4J 门面 + logback 实现，双端配置同构——文件日志落「程序所在磁盘根目录 `/xclogs`」（`LOG_PATH` 可覆盖），app.log 按天 gzip 滚动保留 30 天（异步写）、error.log 只收 ERROR 保留 60 天（同步写）、控制台彩色输出并压第三方噪音到 WARN；`TraceIdFilter` 为每个请求生成 16 位 traceId 写入 MDC（响应头 `X-Trace-Id` 回写，可串联整条请求链）；数据库业务日志 5 张表（`log_login` 登录 / `log_operation` 操作审计·敏感字段脱敏 / `log_job` 任务台账 / `log_api` 接口调用 / `log_ai` AI 审计）；另有 `gen_record` 代码生成记录、`bpm_node_execution` 审批节点执行记录（兼作幂等依据，两者均非日志表）；预留 Log4j2 切换能力（默认不启用，换依赖即自动加载休眠的 `log4j2-spring.xml`）
 
 ## 六、前端工程 xuanchen-vue3（两套后端通用）
 
@@ -229,9 +247,10 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 
 - **首页工作台**：欢迎横幅（未读公告 / 待办 / 待审批实时计数）；未读公告、我的待办、待我审批三面板全量定高滚动展示——公告点标题弹窗预览正文并自动标已读、待办列表项就地完成/编辑/删除（类型与优先级标签竖排）、审批点标题就地弹审批弹窗（同意/驳回/转办，与待办列表页同一组件）；**工作日历**按日聚合通知公告 / 我的待办 / 待我审批三类事项，点选日期查看当日事项，支持日历内新增待办、就地审批（已办结转只读展示）、公告点击即标已读；报表 / 文件中心 / 在线文档卡片点击名称就地全屏预览（报表渲染含参数查询/导出，文件走轻量预览器，在线文档内嵌编辑器）；快捷菜单按用户菜单自定义勾选
 - **认证页**：登录、注册、忘记密码、滑块验证组件、强制修改密码页
+- **用户中心 / 帮助中心**：用户中心展示头像、资料修改与密码修改、帮助中心。
 - **系统管理**：账号管理、人员管理（档案 + 部门/岗位分配弹窗）、角色（含分配菜单/用户）、菜单、部门（部门树+部门负责人）、岗位（含分配用户）、字典、参数配置、通知公告
 - **系统监控**：服务器监控、缓存监控、在线用户、定时任务（列表/编辑 cron 与重试策略/手动执行/启停/死信批量重放/近 7 天耗时统计，详见 [定时任务说明](Documents/archive/定时任务说明.md)）
-- **日志管理**：登录日志、操作日志、接口日志、代码生成日志、定时任务日志（原「执行日志」，归入本组）
+- **日志管理**：登录日志、操作日志、接口日志、定时任务日志（原「执行日志」，归入本组）、AI日志（`log_ai` 审计明细）
 - **开发工具**：数据源管理、代码生成（表配置、字段 UI 配置）
 - **业务中心**：审批流程（定义/设计/申请/待办/已办/我发起的/委托）、文件中心（我的文件/分享/配额/回收站/在线预览）、协同文档（在线 Word/Excel/PPT/绘图/思维导图/甘特图，项目维护与甘特排期统一入口）、报表中心（数据源/数据集/模板/设计/查看）、可视化大屏（2D / 3D / 混合形态设计与展示）、接口服务（接口/数据/日志）、AI 助手（对话可切换模型与知识库检索范围 / 知识库）
 - 每个列表页统一遵循"列表 + 查询表单 + 新增编辑弹窗 + 回收站"的结构

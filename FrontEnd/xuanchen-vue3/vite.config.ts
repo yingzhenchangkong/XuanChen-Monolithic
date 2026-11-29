@@ -51,6 +51,15 @@ export default defineConfig(({ command, mode }) => {
   //（默认仅 http://localhost:8060）。dev server 端口可能被占用而自动切换，
   // 这里由代理在 WS 升级时统一改写 Origin，使任意 dev 端口都无需改动后端 CORS 配置
   const proxyWsOrigin = env.APP_PROXY_WS_ORIGIN || 'http://localhost:8060'
+  // API 文档必须原样转发（不能 rewrite 掉 /api 前缀），且与前端同源，
+  // 否则 /api-docs-ui 会变成 /-docs-ui 被后端判未认证，皮肤脚本也读不到 sessionStorage.token。
+  const docProxy = () => ({
+    target: proxyTarget,
+    changeOrigin: true,
+    configure: (proxy: any) => {
+      proxy.on('proxyReq', (req: any) => req.removeHeader('origin'))
+    },
+  })
 
   return {
     plugins: [
@@ -187,12 +196,21 @@ export default defineConfig(({ command, mode }) => {
       },
       port: 8060,
       proxy: {
+        // Swagger UI 文档入口、规范、静态皮肤资源：原样转发到后端，不做 rewrite。
+        // 必须放在 /api 规则之前——否则 /api-docs-ui 会被 /api 规则吃掉前缀变成
+        // /-docs-ui，后端按未认证处理直接返回 401（页面打不开）。
+        // 文档留在 dev server 同源下，皮肤脚本才能从 sessionStorage.token 自动填 token。
+        '/api-docs-ui': docProxy(),
+        '/api-doc-skin': docProxy(),
+        '/v3/api-docs': docProxy(),
+        '/swagger-ui': docProxy(),
         // 浏览器始终同源请求 /api/**，由 dev server 转发到后端并去掉 /api 前缀，
         // 开发期不再直连后端、不依赖后端 CORS 放行。
         // 注意：不能直接代理 /system、/monitor 等路径——它们同时是前端 SPA 路由前缀
         // （如页面地址 /system/user），直接代理会把浏览器的页面导航/history 回退劫持到后端，
         // 因此用独立的 /api 命名空间隔离接口与页面
-        '/api': {
+        // 用 /api/（带斜杠）避免误匹配 /api-docs-ui 等非接口路径
+        '/api/': {
           target: proxyTarget,
           changeOrigin: true,
           ws: true, // /api/ws WebSocket 升级请求同样转发（rewrite 对 ws 生效）

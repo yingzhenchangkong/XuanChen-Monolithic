@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * AI 反馈质量统计（后台，用量看板数据源）。
- * <p>路径挂在 /monitor/ai/** 下，自动继承 admin URL 拦截，
+ * <p>路径挂在 /ai/** 下，自动继承 admin URL 拦截，
  * 类级 @RequiresRoles 为第二道防线。数据来自 ai_message.feedback 聚合（只统计 assistant 消息）。</p>
  *
  * @author XuanChen
@@ -21,7 +21,7 @@ import java.util.Map;
  */
 @RestController
 @RequiresRoles("admin")
-@RequestMapping("/monitor/ai/feedback")
+@RequestMapping("/ai/feedback")
 public class AiFeedbackController {
 
     @Autowired

@@ -49,6 +49,13 @@ const emit = defineEmits(['update:modelValue']);
 
 const innerFileList = ref<UploadFile[]>([]);
 
+/** 当前上传成功文件对应的摘要列表 */
+const currentSummaries = (): UploadedFileInfo[] =>
+  innerFileList.value
+    .filter(f => f.status === 'done')
+    .map(f => (f.response?.data as UploadedFileInfo | undefined))
+    .filter((f): f is UploadedFileInfo => !!f?.id);
+
 // 外部 → 内部：内容一致时忽略回声，避免 watch 与 v-model 循环更新
 watch(() => props.modelValue, (val: UploadedFileInfo[]) => {
   const incoming = Array.isArray(val) ? val : [];
@@ -64,13 +71,6 @@ watch(() => props.modelValue, (val: UploadedFileInfo[]) => {
     }));
   }
 }, { deep: true, immediate: true });
-
-/** 当前上传成功文件对应的摘要列表 */
-const currentSummaries = (): UploadedFileInfo[] =>
-  innerFileList.value
-    .filter(f => f.status === 'done')
-    .map(f => (f.response?.data as UploadedFileInfo | undefined))
-    .filter((f): f is UploadedFileInfo => !!f?.id);
 
 const beforeUpload = (file: File) => {
   const validCount = innerFileList.value.filter(f => f.status !== 'error').length;

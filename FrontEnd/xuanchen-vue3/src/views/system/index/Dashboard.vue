@@ -26,13 +26,13 @@
     </a-col>
 
     <!-- 报表管理 / 文件中心 / 在线文档：一行三列 -->
-    <a-col v-if="showReport" :span="thirdRowSpan" class="dashboard-col">
+    <a-col v-if="showReport" :span="thirdRowSpan" class="dashboard-col dashboard-fill-col">
       <report-panel />
     </a-col>
-    <a-col v-if="showFile" :span="thirdRowSpan" class="dashboard-col">
+    <a-col v-if="showFile" :span="thirdRowSpan" class="dashboard-col dashboard-fill-col">
       <file-panel />
     </a-col>
-    <a-col v-if="showOnlineDoc" :span="thirdRowSpan" class="dashboard-col">
+    <a-col v-if="showOnlineDoc" :span="thirdRowSpan" class="dashboard-col dashboard-fill-col">
       <online-doc-panel />
     </a-col>
 
@@ -145,20 +145,20 @@ onBeforeUnmount(() => {
     }
   }
 
-  /** 第一行三张面板：全量列表固定高度，内容超出时出现滚动条 */
+  /** 第一行三张面板：各展示前 4 条，列表不滚动；4 行等分同一高度，三块列表底边对齐 */
   :deep(.dashboard-col.dashboard-scroll-col) {
     > .ant-card {
       height: var(--dash-panel-height);
     }
 
-    /* body 变成可收缩的纵向 flex 容器，列表才能 flex:1 并在超出时滚动 */
+    /* body 变成可收缩的纵向 flex 容器，列表才能 flex:1 占满卡片剩余空间 */
     > .ant-card > .ant-card-body {
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
 
-    /* 待我审批被 a-spin 包了两层，中间层同样要能收缩，否则列表撑不出滚动区 */
+    /* 待我审批被 a-spin 包了两层，中间层同样要能收缩，否则任务列表无法撑满剩余空间 */
     .ant-spin-nested-loading,
     .ant-spin-container {
       display: flex;
@@ -170,14 +170,68 @@ onBeforeUnmount(() => {
     .notice-list,
     .todo-list,
     .task-list {
+      display: flex;
+      flex-direction: column;
       flex: 1 1 auto;
       min-height: 0;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-width: thin;
+      overflow: hidden;
+      /** 纯标准属性：本机 Chrome 138 不绘制 ::-webkit-scrollbar，混写反而干扰标准滚动条 */
+      scrollbar-width: none;
+      scrollbar-color: transparent transparent;
+    }
+
+    /* 三个面板的 4 行等分列表高度：公告/审批原本行高较矮，也会被拉到与待办同一节奏 */
+    .notice-item,
+    .todo-item,
+    .task-item {
+      flex: 1 1 0;
+      min-height: 0;
     }
 
     /* 空态在剩余空间居中，不贴顶 */
+    .ant-empty {
+      margin: auto;
+    }
+  }
+
+  /**
+   * 第三行（报表 / 文件中心 / 在线文档）：卡片本身已被 stretch 到同一高度，
+   * 但文件中心多一行「存储用量」，列表自然排下来就会比另外两张矮一截。
+   * 让列表从内容区顶部开始并吃掉剩余高度，再把 5 行按 auto 基准等比拉高：
+   * 既保留固有高度（不会让整行塌陷），又能让三块内容的顶部和底部都对齐。
+   */
+  :deep(.dashboard-col.dashboard-fill-col) {
+    > .ant-card > .ant-card-body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ant-spin-nested-loading,
+    .ant-spin-container {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .report-list,
+    .file-list,
+    .doc-list {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 用 auto 作为增长基准：保留条目原有高度，只把文件中心多出来的配额行高度均摊到其余两卡的 5 行 */
+    .report-item,
+    .file-item,
+    .doc-item {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
     .ant-empty {
       margin: auto;
     }

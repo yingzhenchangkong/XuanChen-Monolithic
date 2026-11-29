@@ -1,9 +1,10 @@
 import { reactive } from 'vue';
+import { formatApiDateTime } from '@/utils/timeFormat';
 
-/** 格式化后端 LocalDateTime（ISO，如 2026-11-15T03:00:00） */
+/** 格式化后端 LocalDateTime（ISO，如 2026-11-15T03:00:00）；接口入口已统一处理，这里兜底 */
 export const formatTime = (val: string | null | undefined): string => {
   if (!val) return '';
-  return val.replace('T', ' ').slice(0, 19);
+  return formatApiDateTime(val);
 };
 
 /** 调度周期展示：cron 优先，其次固定间隔，否则尽快 */

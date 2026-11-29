@@ -189,5 +189,16 @@ public class AiProperties {
         private Integer failureThreshold = 2;
         /** 引擎熔断冷却时长（秒） */
         private Integer cooldownSeconds = 120;
+        /** 联网搜索审计（默认开启，URL 默认脱敏） */
+        private Audit audit = new Audit();
+    }
+
+    /** 联网搜索审计配置：写入 log_ai_web_search / log_ai_web_search_attempt */
+    @Data
+    public static class Audit {
+        /** 是否记录联网检索审计 */
+        private Boolean enabled = true;
+        /** 是否脱敏 URL（去 query/fragment），默认 true；排障可临时关掉 */
+        private Boolean maskUrlQuery = true;
     }
 }

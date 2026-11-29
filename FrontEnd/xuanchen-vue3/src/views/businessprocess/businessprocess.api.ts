@@ -14,6 +14,9 @@ enum BpmApiUrl {
   INSTANCE_DIAGRAM_STATE = '/businessprocess/instance/diagramState',
   INSTANCE_REVOKE = '/businessprocess/instance/revoke',
   INSTANCE_URGE = '/businessprocess/instance/urge',
+  INSTANCE_FILE_VIEW_URL = '/businessprocess/instance/file/viewUrl',
+  INSTANCE_FILE_TEXT = '/businessprocess/instance/file/text',
+  INSTANCE_FILE_OFFICE_CONFIG = '/businessprocess/instance/file/officeConfig',
 
   // ---------- 任务 ----------
   TASK_TODO = '/businessprocess/task/todo',
@@ -67,6 +70,31 @@ export const revokeInstanceApi = (id: string): Promise<Result<null>> =>
 
 export const urgeInstanceApi = (id: string): Promise<Result<null>> =>
   postAction(BpmApiUrl.INSTANCE_URGE, { id });
+
+// ---------- 审批文件预览（业务侧取数，审批人无需成为文件协作者） ----------
+
+/** 文本预览数据与 XCFilePreviewModal.FetchText 对齐 */
+export interface BpmFileTextData {
+  content: string;
+  charset: string;
+  truncated: boolean;
+  fileSize?: number;
+}
+
+/** ONLYOFFICE 只读配置与 XCOfficeViewer 期望结构对齐 */
+export interface BpmOfficeConfigData {
+  dsUrl: string;
+  config: Record<string, unknown>;
+}
+
+export const getInstanceFileViewUrlApi = (instanceId: string, fileId: string, inline = true): Promise<Result<string>> =>
+  getAction(BpmApiUrl.INSTANCE_FILE_VIEW_URL, { instanceId, fileId, inline });
+
+export const getInstanceFileTextApi = (instanceId: string, fileId: string, charset?: string): Promise<Result<BpmFileTextData>> =>
+  getAction(BpmApiUrl.INSTANCE_FILE_TEXT, { instanceId, fileId, charset: charset || undefined });
+
+export const getInstanceFileOfficeConfigApi = (instanceId: string, fileId: string, theme?: string): Promise<Result<BpmOfficeConfigData>> =>
+  getAction(BpmApiUrl.INSTANCE_FILE_OFFICE_CONFIG, { instanceId, fileId, theme });
 
 // ---------- 任务 ----------
 

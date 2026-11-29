@@ -21,9 +21,9 @@
         </a-button>
       </a-space>
     </template>
-    <a-empty v-if="!notices?.length" description="暂无未读公告" :image-style="{ height: '48px' }" />
+    <a-empty v-if="!visibleNotices.length" description="暂无未读公告" :image-style="{ height: '48px' }" />
     <div v-else class="notice-list">
-      <div v-for="notice in notices" :key="notice.noticeStatusId" class="notice-item">
+      <div v-for="notice in visibleNotices" :key="notice.noticeStatusId" class="notice-item">
         <div class="notice-main">
           <a class="notice-title notice-title-link" :title="notice.title" @click="handleOpenDetail(notice)">{{ notice.title }}</a>
           <div class="notice-time">{{ notice.createTime }}</div>
@@ -40,18 +40,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import Detail from '@/views/system/notice/modal/Detail.vue';
 import { setNoticeReadApi } from '../index.api';
 import type { DashboardNotice } from '../index.types';
 
-defineProps<{
+const props = defineProps<{
   notices?: DashboardNotice[];
   /** 未读总数（合并自指标卡） */
   count?: number;
 }>();
+
+/** 工作台面板只展示前 4 条，数量仍显示接口返回的总数 */
+const visibleNotices = computed(() => (props.notices ?? []).slice(0, 4));
 
 const emit = defineEmits<{
   (e: 'refresh'): void;

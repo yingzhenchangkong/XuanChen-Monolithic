@@ -8,6 +8,19 @@
 USE [xuanchen];
 GO
 
+CREATE TABLE [ai_config] (
+  [config_key] nvarchar(64) NOT NULL,
+  [config_value] nvarchar(max) NULL,
+  [update_by] nvarchar(64) NULL DEFAULT NULL,
+  [update_time] datetime2(0) NULL DEFAULT NULL,
+  PRIMARY KEY ([config_key])
+);
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config', @level2type=N'COLUMN', @level2name=N'config_key';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config', @level2type=N'COLUMN', @level2name=N'config_value';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'最后修改人', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config', @level2type=N'COLUMN', @level2name=N'update_by';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'最后修改时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config', @level2type=N'COLUMN', @level2name=N'update_time';
+
 CREATE TABLE [ai_document] (
   [id] nvarchar(32) NOT NULL,
   [kb_id] nvarchar(32) NOT NULL,
@@ -78,6 +91,25 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新人', @l
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb', @level2type=N'COLUMN', @level2name=N'update_time';
 CREATE INDEX [idx_ai_kb_idx_ai_kb_name] ON [ai_kb] ([kb_name]);
 
+CREATE TABLE [ai_kb_collaborator] (
+  [id] nvarchar(32) NOT NULL,
+  [kb_id] nvarchar(32) NOT NULL,
+  [username] nvarchar(64) NOT NULL,
+  [permission] tinyint NOT NULL DEFAULT 2,
+  [create_by] nvarchar(32) NULL DEFAULT NULL,
+  [create_time] datetime2(0) NULL DEFAULT NULL,
+  PRIMARY KEY ([id])
+);
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'AI知识库协作成员', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键（雪花）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'id';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'知识库id（ai_kb.id）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'kb_id';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'协作者登录名', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'username';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'协作权限（1=可编辑，2=只读）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'permission';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建者（知识库属主）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'create_by';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'create_time';
+CREATE UNIQUE INDEX [idx_ai_kb_collaborator_uk_kb_collab] ON [ai_kb_collaborator] ([kb_id], [username]);
+CREATE INDEX [idx_ai_kb_collaborator_idx_kb_collab_user] ON [ai_kb_collaborator] ([username]);
+
 CREATE TABLE [ai_kb_snapshot] (
   [id] nvarchar(32) NOT NULL,
   [kb_id] nvarchar(32) NOT NULL,
@@ -101,25 +133,6 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'备注', @leve
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建人', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_snapshot', @level2type=N'COLUMN', @level2name=N'create_by';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_snapshot', @level2type=N'COLUMN', @level2name=N'create_time';
 CREATE INDEX [idx_ai_kb_snapshot_idx_ai_kbsnap_kb] ON [ai_kb_snapshot] ([kb_id]);
-
-CREATE TABLE [ai_kb_collaborator] (
-  [id] nvarchar(32) NOT NULL,
-  [kb_id] nvarchar(32) NOT NULL,
-  [username] nvarchar(64) NOT NULL,
-  [permission] tinyint NOT NULL DEFAULT 2,
-  [create_by] nvarchar(32) NULL DEFAULT NULL,
-  [create_time] datetime2(0) NULL DEFAULT NULL,
-  PRIMARY KEY ([id])
-);
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'AI知识库协作成员', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键（雪花）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'id';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'知识库id（ai_kb.id）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'kb_id';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'协作者登录名', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'username';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'协作权限（1=可编辑，2=只读）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'permission';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建者（知识库属主）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'create_by';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_kb_collaborator', @level2type=N'COLUMN', @level2name=N'create_time';
-CREATE UNIQUE INDEX [idx_ai_kb_collaborator_uk_kb_collab] ON [ai_kb_collaborator] ([kb_id], [username]);
-CREATE INDEX [idx_ai_kb_collaborator_idx_kb_collab_user] ON [ai_kb_collaborator] ([username]);
 
 CREATE TABLE [ai_message] (
   [id] nvarchar(32) NOT NULL,
@@ -229,19 +242,6 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新人', @l
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_quota_rule', @level2type=N'COLUMN', @level2name=N'update_time';
 CREATE UNIQUE INDEX [idx_ai_quota_rule_uk_ai_quota_rule_scope] ON [ai_quota_rule] ([scope_type], [scope_value]);
 
-CREATE TABLE [ai_config] (
-  [config_key] nvarchar(64) NOT NULL,
-  [config_value] nvarchar(max) NULL,
-  [update_by] nvarchar(64) NULL DEFAULT NULL,
-  [update_time] datetime2(0) NULL DEFAULT NULL,
-  PRIMARY KEY ([config_key])
-);
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'AI运行时配置（页面覆盖 application-ai.yml，保存即生效）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'配置键：models / rag.maxResults / rag.minScore / rag.chunkSize / rag.chunkOverlap / webSearch.enabled / webSearch.engines', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config', @level2type=N'COLUMN', @level2name=N'config_key';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'配置值：models 为 JSON 数组，其余为标量或逗号分隔字符串', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config', @level2type=N'COLUMN', @level2name=N'config_value';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'最后修改人', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config', @level2type=N'COLUMN', @level2name=N'update_by';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'最后修改时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_config', @level2type=N'COLUMN', @level2name=N'update_time';
-
 CREATE TABLE [ai_session] (
   [id] nvarchar(32) NOT NULL,
   [user_name] nvarchar(64) NOT NULL,
@@ -259,6 +259,47 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'会话绑定�
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_session', @level2type=N'COLUMN', @level2name=N'create_time';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'ai_session', @level2type=N'COLUMN', @level2name=N'update_time';
 CREATE INDEX [idx_ai_session_idx_ai_session_user] ON [ai_session] ([user_name]);
+
+-- ----------------------------
+-- Table structure for log_ai_web_search
+-- ----------------------------
+CREATE TABLE [log_ai_web_search] (
+  [id] nvarchar(32) NOT NULL,
+  [username] nvarchar(64) NULL,
+  [session_id] nvarchar(32) NULL,
+  [question] nvarchar(500) NULL,
+  [search_query] nvarchar(500) NULL,
+  [trace_id] nvarchar(64) NULL,
+  [client_ip] nvarchar(64) NULL,
+  [cache_hit] bit NULL DEFAULT 0,
+  [success] bit NULL DEFAULT 0,
+  [result_count] int NULL DEFAULT 0,
+  [engine_count] int NULL DEFAULT 0,
+  [fail_count] int NULL DEFAULT 0,
+  [total_ms] int NULL DEFAULT 0,
+  [error_msg] nvarchar(500) NULL,
+  [create_time] datetime2(0) NULL,
+  PRIMARY KEY ([id])
+);
+CREATE INDEX idx_ai_web_search_user_time ON [log_ai_web_search] ([username], [create_time]);
+
+-- ----------------------------
+-- Table structure for log_ai_web_search_attempt
+-- ----------------------------
+CREATE TABLE [log_ai_web_search_attempt] (
+  [id] nvarchar(32) NOT NULL,
+  [log_id] nvarchar(32) NULL,
+  [engine] nvarchar(32) NULL,
+  [status] nvarchar(20) NULL,
+  [http_status] int NULL,
+  [result_count] int NULL DEFAULT 0,
+  [cost_ms] int NULL DEFAULT 0,
+  [error_msg] nvarchar(500) NULL,
+  [top_urls] nvarchar(max) NULL,
+  [create_time] datetime2(0) NULL,
+  PRIMARY KEY ([id])
+);
+CREATE INDEX idx_ai_web_search_attempt_log ON [log_ai_web_search_attempt] ([log_id]);
 
 CREATE TABLE [api_collect] (
   [id] nvarchar(32) NOT NULL,
@@ -664,6 +705,45 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'审批方式�
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'排序码', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node', @level2type=N'COLUMN', @level2name=N'sort_no';
 CREATE INDEX [idx_bpm_node_idx_bpm_node_def] ON [bpm_node] ([definition_id]);
 
+CREATE TABLE [bpm_node_execution] (
+  [id] nvarchar(32) NOT NULL,
+  [instance_id] nvarchar(32) NOT NULL,
+  [node_key] nvarchar(64) NOT NULL,
+  [node_name] nvarchar(100) NULL DEFAULT NULL,
+  [handler_code] nvarchar(64) NOT NULL,
+  [phase] nvarchar(16) NOT NULL,
+  [enter_round] int NOT NULL DEFAULT 1,
+  [status] tinyint NOT NULL DEFAULT 0,
+  [params] nvarchar(max) NULL,
+  [result] nvarchar(max) NULL,
+  [error] nvarchar(1000) NULL DEFAULT NULL,
+  [cost_ms] int NULL DEFAULT NULL,
+  [retry_count] int NULL DEFAULT 0,
+  [create_by] nvarchar(32) NULL DEFAULT NULL,
+  [create_time] datetime2(0) NULL DEFAULT NULL,
+  [update_time] datetime2(0) NULL DEFAULT NULL,
+  PRIMARY KEY ([id])
+);
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'审批流程节点处理器执行记录', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'id';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'流程实例ID', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'instance_id';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'节点标识（BPMN id）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'node_key';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'节点名称', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'node_name';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'处理器标识（BpmNodeHandler.code）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'handler_code';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'phase';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'节点轮次（同一节点第几次进入，驳回重入递增）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'enter_round';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'状态（0待执行 1成功 2失败 3跳过）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'status';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'入参（JSON，已替换变量）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'params';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'出参（JSON）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'result';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'错误信息', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'error';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'耗时（毫秒）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'cost_ms';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'重试次数', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'retry_count';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建者（操作人）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'create_by';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'create_time';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_execution', @level2type=N'COLUMN', @level2name=N'update_time';
+CREATE UNIQUE INDEX [idx_bpm_node_execution_uk_bpm_node_execution] ON [bpm_node_execution] ([instance_id], [node_key], [handler_code], [phase], [enter_round]);
+CREATE INDEX [idx_bpm_node_execution_idx_bpm_node_execution_status] ON [bpm_node_execution] ([status]);
+
 CREATE TABLE [bpm_node_rule] (
   [id] nvarchar(32) NOT NULL,
   [definition_id] nvarchar(32) NOT NULL,
@@ -673,7 +753,7 @@ CREATE TABLE [bpm_node_rule] (
   [sort_no] int NULL DEFAULT NULL,
   PRIMARY KEY ([id])
 );
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'节点审批人规则', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_rule';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'审批节点审批人规则', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_rule';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_rule', @level2type=N'COLUMN', @level2name=N'id';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'流程定义ID', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_rule', @level2type=N'COLUMN', @level2name=N'definition_id';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'节点标识', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'bpm_node_rule', @level2type=N'COLUMN', @level2name=N'node_key';
@@ -820,6 +900,26 @@ CREATE INDEX [idx_file_info_idx_file_info_md5] ON [file_info] ([md5]);
 CREATE INDEX [idx_file_info_idx_file_info_recycle] ON [file_info] ([username], [delete_time]);
 CREATE INDEX [idx_file_info_idx_file_info_folder] ON [file_info] ([username], [folder_id]);
 
+CREATE TABLE [file_media_transcript] (
+  [id] nvarchar(64) NOT NULL,
+  [file_id] nvarchar(32) NOT NULL,
+  [seq] int NOT NULL DEFAULT 0,
+  [start_ms] bigint NOT NULL DEFAULT 0,
+  [end_ms] bigint NOT NULL DEFAULT 0,
+  [content] nvarchar(max) NULL,
+  [create_time] datetime2(0) NULL DEFAULT NULL,
+  PRIMARY KEY ([id])
+);
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'文件音视频转写时间轴', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键（fileId + - + seq）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'id';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'文件ID（= file_info.id）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'file_id';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'第几句（从1开始）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'seq';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'开始时间（毫秒）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'start_ms';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'结束时间（毫秒）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'end_ms';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'该句转写文本', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'content';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'create_time';
+CREATE INDEX [idx_file_media_transcript_idx_fmt_file] ON [file_media_transcript] ([file_id], [seq]);
+
 CREATE TABLE [file_ocr_text] (
   [id] nvarchar(32) NOT NULL,
   [file_name] nvarchar(255) NULL DEFAULT NULL,
@@ -842,26 +942,6 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间',
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_ocr_text', @level2type=N'COLUMN', @level2name=N'update_time';
 CREATE INDEX [idx_file_ocr_text_idx_file_ocr_user] ON [file_ocr_text] ([username], [create_time]);
 CREATE INDEX [idx_file_ocr_text_idx_file_ocr_status] ON [file_ocr_text] ([status]);
-
-CREATE TABLE [file_media_transcript] (
-  [id] nvarchar(64) NOT NULL,
-  [file_id] nvarchar(32) NOT NULL,
-  [seq] int NOT NULL DEFAULT 0,
-  [start_ms] bigint NOT NULL DEFAULT 0,
-  [end_ms] bigint NOT NULL DEFAULT 0,
-  [content] nvarchar(max) NULL,
-  [create_time] datetime2(0) NULL DEFAULT NULL,
-  PRIMARY KEY ([id])
-);
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'音视频转写时间轴', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键（fileId + - + seq）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'id';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'文件ID（= file_info.id）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'file_id';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'第几句（从1开始）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'seq';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'开始时间（毫秒）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'start_ms';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'结束时间（毫秒）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'end_ms';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'该句转写文本', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'content';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'file_media_transcript', @level2type=N'COLUMN', @level2name=N'create_time';
-CREATE INDEX [idx_file_media_transcript_idx_fmt_file] ON [file_media_transcript] ([file_id], [seq]);
 
 CREATE TABLE [file_quota] (
   [id] nvarchar(32) NOT NULL,
@@ -1058,6 +1138,40 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间',
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新者', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_project_profile', @level2type=N'COLUMN', @level2name=N'update_by';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_project_profile', @level2type=N'COLUMN', @level2name=N'update_time';
 
+CREATE TABLE [gen_record] (
+  [id] nvarchar(32) NOT NULL,
+  [table_id] nvarchar(32) NULL DEFAULT NULL,
+  [table_name] nvarchar(200) NULL DEFAULT NULL,
+  [table_comment] nvarchar(500) NULL DEFAULT NULL,
+  [module_name] nvarchar(100) NULL DEFAULT NULL,
+  [package_name] nvarchar(100) NULL DEFAULT NULL,
+  [generate_type] nvarchar(20) NULL DEFAULT NULL,
+  [template] nvarchar(50) NULL DEFAULT NULL,
+  [file_count] int NULL DEFAULT 0,
+  [file_list] nvarchar(max) NULL,
+  [success] tinyint NULL DEFAULT 1,
+  [message] nvarchar(1000) NULL DEFAULT NULL,
+  [create_by] nvarchar(32) NULL DEFAULT NULL,
+  [create_time] datetime2(0) NULL DEFAULT NULL,
+  PRIMARY KEY ([id])
+);
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'代码生成记录', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'id';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'表配置ID', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'table_id';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'物理表名', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'table_name';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'表注释', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'table_comment';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'模块名', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'module_name';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'包名', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'package_name';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'生成方式（DISK落盘/ZIP下载/PREVIEW预览）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'generate_type';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'使用的模板', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'template';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'文件数', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'file_count';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'文件清单（换行分隔）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'file_list';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'是否成功（1成功，0失败）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'success';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'结果说明/失败原因', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'message';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'操作人', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'create_by';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'生成时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'gen_record', @level2type=N'COLUMN', @level2name=N'create_time';
+CREATE INDEX [idx_gen_record_idx_gen_record_table_id] ON [gen_record] ([table_id]);
+
 CREATE TABLE [gen_table] (
   [id] nvarchar(32) NOT NULL,
   [database_id] nvarchar(32) NULL DEFAULT NULL,
@@ -1238,79 +1352,6 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'调用时间',
 CREATE INDEX [idx_log_api_idx_open_log_code_time] ON [log_api] ([api_code], [create_time]);
 CREATE INDEX [idx_log_api_idx_log_api_time] ON [log_api] ([create_time]);
 
-CREATE TABLE [log_bpm_node] (
-  [id] nvarchar(32) NOT NULL,
-  [instance_id] nvarchar(32) NOT NULL,
-  [node_key] nvarchar(64) NOT NULL,
-  [node_name] nvarchar(100) NULL DEFAULT NULL,
-  [handler_code] nvarchar(64) NOT NULL,
-  [phase] nvarchar(16) NOT NULL,
-  [enter_round] int NOT NULL DEFAULT 1,
-  [status] tinyint NOT NULL DEFAULT 0,
-  [params] nvarchar(max) NULL,
-  [result] nvarchar(max) NULL,
-  [error] nvarchar(1000) NULL DEFAULT NULL,
-  [cost_ms] int NULL DEFAULT NULL,
-  [retry_count] int NULL DEFAULT 0,
-  [create_by] nvarchar(32) NULL DEFAULT NULL,
-  [create_time] datetime2(0) NULL DEFAULT NULL,
-  [update_time] datetime2(0) NULL DEFAULT NULL,
-  PRIMARY KEY ([id])
-);
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'日志 流程节点处理器执行', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'id';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'流程实例ID', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'instance_id';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'节点标识（BPMN id）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'node_key';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'节点名称', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'node_name';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'处理器标识（BpmNodeHandler.code）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'handler_code';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'执行阶段（SERVICE/ON_ENTER/ON_APPROVE/ON_REJECT）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'phase';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'节点轮次（同一节点第几次进入，驳回重入递增）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'enter_round';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'状态（0待执行 1成功 2失败 3跳过）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'status';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'入参（JSON，已替换变量）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'params';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'出参（JSON）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'result';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'错误信息', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'error';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'耗时（毫秒）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'cost_ms';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'重试次数', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'retry_count';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建者（操作人）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'create_by';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'create_time';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_bpm_node', @level2type=N'COLUMN', @level2name=N'update_time';
-CREATE UNIQUE INDEX [idx_log_bpm_node_uk_log_bpm_node] ON [log_bpm_node] ([instance_id], [node_key], [handler_code], [phase], [enter_round]);
-CREATE INDEX [idx_log_bpm_node_idx_log_bpm_node_status] ON [log_bpm_node] ([status]);
-
-CREATE TABLE [log_generator] (
-  [id] nvarchar(32) NOT NULL,
-  [table_id] nvarchar(32) NULL DEFAULT NULL,
-  [table_name] nvarchar(200) NULL DEFAULT NULL,
-  [table_comment] nvarchar(500) NULL DEFAULT NULL,
-  [module_name] nvarchar(100) NULL DEFAULT NULL,
-  [package_name] nvarchar(100) NULL DEFAULT NULL,
-  [generate_type] nvarchar(20) NULL DEFAULT NULL,
-  [template] nvarchar(50) NULL DEFAULT NULL,
-  [file_count] int NULL DEFAULT 0,
-  [file_list] nvarchar(max) NULL,
-  [success] tinyint NULL DEFAULT 1,
-  [message] nvarchar(1000) NULL DEFAULT NULL,
-  [create_by] nvarchar(32) NULL DEFAULT NULL,
-  [create_time] datetime2(0) NULL DEFAULT NULL,
-  PRIMARY KEY ([id])
-);
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'日志 代码生成', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主键', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'id';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'表配置ID', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'table_id';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'物理表名', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'table_name';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'表注释', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'table_comment';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'模块名', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'module_name';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'包名', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'package_name';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'生成方式（DISK落盘/ZIP下载/PREVIEW预览）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'generate_type';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'使用的模板', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'template';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'文件数', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'file_count';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'文件清单（换行分隔）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'file_list';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'是否成功（1成功，0失败）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'success';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'结果说明/失败原因', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'message';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'操作人', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'create_by';
-EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'生成时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_generator', @level2type=N'COLUMN', @level2name=N'create_time';
-CREATE INDEX [idx_log_generator_idx_table_id] ON [log_generator] ([table_id]);
-
 CREATE TABLE [log_job] (
   [id] nvarchar(32) NOT NULL,
   [job_id] nvarchar(32) NOT NULL,
@@ -1350,6 +1391,8 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'登录时间',
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'登录IP地址', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_login', @level2type=N'COLUMN', @level2name=N'ip_address';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'登录状态(0失败1成功)', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_login', @level2type=N'COLUMN', @level2name=N'status';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'描述信息', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_login', @level2type=N'COLUMN', @level2name=N'description';
+CREATE INDEX [idx_log_login_idx_log_login_user_time] ON [log_login] ([user_name], [login_time]);
+CREATE INDEX [idx_log_login_idx_log_login_status_time] ON [log_login] ([status], [login_time]);
 
 CREATE TABLE [log_operation] (
   [id] nvarchar(32) NOT NULL,
@@ -1375,12 +1418,14 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'请求URL', @l
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'请求参数', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_operation', @level2type=N'COLUMN', @level2name=N'request_params';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'操作状态(0失败1成功)', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_operation', @level2type=N'COLUMN', @level2name=N'status';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'操作描述', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'log_operation', @level2type=N'COLUMN', @level2name=N'description';
+CREATE INDEX [idx_log_operation_idx_log_operation_user_time] ON [log_operation] ([user_name], [operation_time]);
+CREATE INDEX [idx_log_operation_idx_log_operation_time] ON [log_operation] ([operation_time]);
 
 CREATE TABLE [md_dept] (
   [id] nvarchar(32) NOT NULL,
   [dept_code] nvarchar(255) NULL DEFAULT NULL,
   [parent_dept_code] nvarchar(32) NULL DEFAULT NULL,
-  [dept_name] nvarchar(50) NULL DEFAULT N'NULL',
+  [dept_name] nvarchar(50) NULL DEFAULT NULL,
   [is_leaf] tinyint NULL DEFAULT NULL,
   [order_no] int NULL DEFAULT NULL,
   [status] tinyint NULL DEFAULT NULL,
@@ -1466,8 +1511,8 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间',
 
 CREATE TABLE [md_person_dept] (
   [id] nvarchar(32) NOT NULL,
-  [person_id] nvarchar(32) NULL DEFAULT N'NULL',
-  [dept_id] nvarchar(32) NULL DEFAULT N'NULL',
+  [person_id] nvarchar(32) NULL DEFAULT NULL,
+  [dept_id] nvarchar(32) NULL DEFAULT NULL,
   PRIMARY KEY ([id])
 );
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主数据 人员 部门 关系表', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'md_person_dept';
@@ -1477,8 +1522,8 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'部门ID', @le
 
 CREATE TABLE [md_person_post] (
   [id] nvarchar(32) NOT NULL,
-  [person_id] nvarchar(32) NULL DEFAULT N'NULL',
-  [post_id] nvarchar(32) NULL DEFAULT N'NULL',
+  [person_id] nvarchar(32) NULL DEFAULT NULL,
+  [post_id] nvarchar(32) NULL DEFAULT NULL,
   PRIMARY KEY ([id])
 );
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'主数据 人员 岗位 关系表', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'md_person_post';
@@ -1717,8 +1762,8 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'界面主题�
 
 CREATE TABLE [sys_account_role] (
   [id] nvarchar(32) NOT NULL,
-  [account_id] nvarchar(32) NULL DEFAULT N'NULL',
-  [role_id] nvarchar(32) NULL DEFAULT N'NULL',
+  [account_id] nvarchar(32) NULL DEFAULT NULL,
+  [role_id] nvarchar(32) NULL DEFAULT NULL,
   PRIMARY KEY ([id])
 );
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'账号角色关系表', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'sys_account_role';
@@ -1823,6 +1868,7 @@ CREATE TABLE [sys_dict_item] (
   [create_time] datetime2(0) NULL DEFAULT NULL,
   [update_by] nvarchar(32) NULL DEFAULT NULL,
   [update_time] datetime2(0) NULL DEFAULT NULL,
+  [color] nvarchar(32) NULL DEFAULT NULL,
   PRIMARY KEY ([id])
 );
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'字典明细表', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'sys_dict_item';
@@ -1837,6 +1883,7 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建人', @l
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'创建时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'sys_dict_item', @level2type=N'COLUMN', @level2name=N'create_time';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新人', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'sys_dict_item', @level2type=N'COLUMN', @level2name=N'update_by';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'sys_dict_item', @level2type=N'COLUMN', @level2name=N'update_time';
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'标签颜色（ant-design-vue 预设色名，如 green/blue/volcano/default）', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'sys_dict_item', @level2type=N'COLUMN', @level2name=N'color';
 
 CREATE TABLE [sys_job] (
   [id] nvarchar(32) NOT NULL,
@@ -1900,7 +1947,7 @@ CREATE TABLE [sys_menu] (
   [id] nvarchar(32) NOT NULL,
   [parent_id] nvarchar(32) NULL DEFAULT NULL,
   [path] nvarchar(255) NULL DEFAULT NULL,
-  [name] nvarchar(50) NULL DEFAULT N'NULL',
+  [name] nvarchar(50) NULL DEFAULT NULL,
   [component] nvarchar(255) NULL DEFAULT NULL,
   [perms] nvarchar(100) NULL DEFAULT NULL,
   [title] nvarchar(50) NULL DEFAULT NULL,
@@ -2029,8 +2076,8 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'更新时间',
 
 CREATE TABLE [sys_role_menu] (
   [id] nvarchar(32) NOT NULL,
-  [role_id] nvarchar(32) NULL DEFAULT N'NULL',
-  [menu_id] nvarchar(32) NULL DEFAULT N'NULL',
+  [role_id] nvarchar(32) NULL DEFAULT NULL,
+  [menu_id] nvarchar(32) NULL DEFAULT NULL,
   PRIMARY KEY ([id])
 );
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'角色权限关系表', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'sys_role_menu';

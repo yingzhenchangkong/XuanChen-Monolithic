@@ -106,3 +106,8 @@ xuanchen:
       engines: ${AI_SEARXNG_ENGINES:bing,sogou,360search,mojeek,yandex,startpage}
       failure-threshold: 2
       cooldown-seconds: 120
+      # 联网搜索审计：写入 log_ai_web_search / log_ai_web_search_attempt（admin 只读页「AI管理 → 联网审计」）
+      # URL 默认脱敏（去 query/fragment）；排障需看完整 URL 时设 AI_WEB_SEARCH_AUDIT_MASK_URL_QUERY=false
+      audit:
+        enabled: ${AI_WEB_SEARCH_AUDIT_ENABLED:true}
+        mask-url-query: ${AI_WEB_SEARCH_AUDIT_MASK_URL_QUERY:true}

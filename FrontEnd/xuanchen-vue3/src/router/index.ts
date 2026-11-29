@@ -23,21 +23,21 @@ export const routes = [
   {
     path: '/login',
     name: 'login',
-    component: () => import('@/views/auth/Login.vue'),
+    component: () => import('@/views/auth/auth/Login.vue'),
     hidden: true,
   },
   {
     // 首次登录/被重置密码后的强制改密页：独立于 Layout，不依赖菜单等业务接口
     path: '/force-change-password',
     name: 'forceChangePassword',
-    component: () => import('@/views/auth/ForceChangePassword.vue'),
+    component: () => import('@/views/auth/auth/ForceChangePassword.vue'),
     hidden: true,
   },
   {
     // 自助注册页：独立于 Layout，无需登录会话（已加入路由守卫白名单）
     path: '/register',
     name: 'register',
-    component: () => import('@/views/auth/Register.vue'),
+    component: () => import('@/views/auth/auth/Register.vue'),
     hidden: true,
   },
   {

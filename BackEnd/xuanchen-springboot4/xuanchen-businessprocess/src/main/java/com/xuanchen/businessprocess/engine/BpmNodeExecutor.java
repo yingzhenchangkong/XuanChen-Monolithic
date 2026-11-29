@@ -8,8 +8,8 @@ import com.xuanchen.businessprocess.handler.BpmNodeContext;
 import com.xuanchen.businessprocess.handler.BpmNodeHandler;
 import com.xuanchen.businessprocess.handler.BpmNodePhase;
 import com.xuanchen.businessprocess.instance.entity.BpmInstance;
-import com.xuanchen.businessprocess.nodelog.entity.BpmNodeLog;
-import com.xuanchen.businessprocess.nodelog.mapper.BpmNodeLogMapper;
+import com.xuanchen.businessprocess.nodeexecution.entity.BpmNodeExecution;
+import com.xuanchen.businessprocess.nodeexecution.mapper.BpmNodeExecutionMapper;
 import com.xuanchen.common.exception.BusinessException;
 import com.xuanchen.common.utils.JsonUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -97,7 +97,7 @@ public class BpmNodeExecutor {
     @Autowired
     private BpmHandlerRegistry handlerRegistry;
     @Autowired
-    private BpmNodeLogMapper nodeLogMapper;
+    private BpmNodeExecutionMapper nodeExecutionMapper;
     @Autowired(required = false)
     private PlatformTransactionManager transactionManager;
 
@@ -369,20 +369,20 @@ public class BpmNodeExecutor {
         }
     }
 
-    // ==================== 日志（幂等依据） ====================
+    // ==================== 执行记录（幂等依据） ====================
 
     private boolean existsLog(String instanceId, String nodeKey, String handlerCode, String phase, int round) {
         try {
-            Long count = nodeLogMapper.selectCount(new LambdaQueryWrapper<BpmNodeLog>()
-                    .eq(BpmNodeLog::getInstanceId, instanceId)
-                    .eq(BpmNodeLog::getNodeKey, nodeKey)
-                    .eq(BpmNodeLog::getHandlerCode, handlerCode)
-                    .eq(BpmNodeLog::getPhase, phase)
-                    .eq(BpmNodeLog::getEnterRound, round));
+            Long count = nodeExecutionMapper.selectCount(new LambdaQueryWrapper<BpmNodeExecution>()
+                    .eq(BpmNodeExecution::getInstanceId, instanceId)
+                    .eq(BpmNodeExecution::getNodeKey, nodeKey)
+                    .eq(BpmNodeExecution::getHandlerCode, handlerCode)
+                    .eq(BpmNodeExecution::getPhase, phase)
+                    .eq(BpmNodeExecution::getEnterRound, round));
             return count != null && count > 0;
         } catch (Exception e) {
             // 日志表缺失/异常时不阻断流程，退化为不幂等
-            log.warn("节点处理器日志查询失败（可能未执行升级脚本）：{}", e.getMessage());
+            log.warn("节点执行记录查询失败（可能未执行升级脚本）：{}", e.getMessage());
             return false;
         }
     }
@@ -393,7 +393,7 @@ public class BpmNodeExecutor {
                              String operator, String paramsJson, int status,
                              String result, String error, Integer costMs, int retryCount) {
         try {
-            BpmNodeLog entity = new BpmNodeLog();
+            BpmNodeExecution entity = new BpmNodeExecution();
             // 主键交给 MP ASSIGN_ID（雪花）自动生成，与全库主键策略统一（原先手动塞 UUID）
             entity.setInstanceId(instance.getId());
             entity.setNodeKey(node.getKey());
@@ -410,10 +410,10 @@ public class BpmNodeExecutor {
             entity.setCreateBy(operator);
             entity.setCreateTime(LocalDateTime.now());
             entity.setUpdateTime(LocalDateTime.now());
-            nodeLogMapper.insert(entity);
+            nodeExecutionMapper.insert(entity);
             return entity.getId();
         } catch (Exception e) {
-            log.warn("节点处理器日志写入失败（可能未执行升级脚本）：{}", e.getMessage());
+            log.warn("节点执行记录写入失败（可能未执行升级脚本）：{}", e.getMessage());
             return null;
         }
     }
@@ -445,16 +445,16 @@ public class BpmNodeExecutor {
             return;
         }
         try {
-            nodeLogMapper.update(null, new LambdaUpdateWrapper<BpmNodeLog>()
-                    .eq(BpmNodeLog::getId, logId)
-                    .set(BpmNodeLog::getStatus, status)
-                    .set(BpmNodeLog::getResult, result)
-                    .set(BpmNodeLog::getError, truncate(error))
-                    .set(BpmNodeLog::getCostMs, costMs)
-                    .set(BpmNodeLog::getRetryCount, retryCount)
-                    .set(BpmNodeLog::getUpdateTime, LocalDateTime.now()));
+            nodeExecutionMapper.update(null, new LambdaUpdateWrapper<BpmNodeExecution>()
+                    .eq(BpmNodeExecution::getId, logId)
+                    .set(BpmNodeExecution::getStatus, status)
+                    .set(BpmNodeExecution::getResult, result)
+                    .set(BpmNodeExecution::getError, truncate(error))
+                    .set(BpmNodeExecution::getCostMs, costMs)
+                    .set(BpmNodeExecution::getRetryCount, retryCount)
+                    .set(BpmNodeExecution::getUpdateTime, LocalDateTime.now()));
         } catch (Exception e) {
-            log.warn("节点处理器日志更新失败：{}", e.getMessage());
+            log.warn("节点执行记录更新失败：{}", e.getMessage());
         }
     }
 

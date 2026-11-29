@@ -1,0 +1,55 @@
+package com.xuanchen.generator.genrecord.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.xuanchen.common.entity.Result;
+import com.xuanchen.generator.genrecord.entity.GenRecord;
+import com.xuanchen.generator.genrecord.service.IGenRecordService;
+import org.apache.shiro.authz.annotation.RequiresRoles;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 控制器 --> 代码生成记录
+ *
+ * @author XuanChen
+ * @date 2026-10-19
+ */
+@RestController
+@RequiresRoles("admin")
+@RequestMapping("/tool/generator/record")
+public class GenRecordController {
+
+    @Autowired
+    private IGenRecordService genRecordService;
+
+    /**
+     * 按表配置分页查询生成记录
+     *
+     * @param tableId  表配置 id
+     * @param pageNo   页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/list")
+    public Result<IPage<GenRecord>> list(@RequestParam(name = "tableId", required = false) String tableId,
+                                              @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
+                                              @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {
+        return Result.success(genRecordService.pageByTable(tableId, pageNo, pageSize));
+    }
+
+    /**
+     * 清空指定表配置的生成记录
+     *
+     * @param tableId 表配置 id
+     * @return 结果
+     */
+    @DeleteMapping("/clear")
+    public Result<String> clear(@RequestParam(name = "tableId", required = false) String tableId) {
+        genRecordService.clearByTable(tableId);
+        return Result.success("生成记录已清空");
+    }
+}

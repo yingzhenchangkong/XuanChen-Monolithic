@@ -52,7 +52,7 @@ public interface BpmNodeHandler {
      * 执行处理器
      *
      * @param ctx 上下文（表单/变量/节点/操作人/参数）
-     * @return 执行结果（写入 log_bpm_node.result，可为 null）
+     * @return 执行结果（写入 bpm_node_execution.result，可为 null）
      * @throws Exception 抛异常表示失败，按节点配置的失败策略处置
      */
     Map<String, Object> execute(BpmNodeContext ctx) throws Exception;

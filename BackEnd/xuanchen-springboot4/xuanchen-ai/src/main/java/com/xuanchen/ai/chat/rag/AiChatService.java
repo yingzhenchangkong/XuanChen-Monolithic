@@ -7,9 +7,12 @@ import com.xuanchen.ai.chat.service.IAiSessionService;
 import com.xuanchen.ai.config.AiChatModelRegistry;
 import com.xuanchen.ai.config.AiProperties;
 import com.xuanchen.ai.service.ILogAiService;
+import com.xuanchen.ai.service.ILogAiWebSearchService;
 import com.xuanchen.ai.service.IAiQuotaRuleService;
 import com.xuanchen.ai.service.IAiQuotaService;
 import com.xuanchen.ai.kb.rag.AiSearchService;
+import com.xuanchen.ai.kb.rag.WebSearchAuditContext;
+import com.xuanchen.ai.kb.rag.WebSearchOutcome;
 import com.xuanchen.ai.kb.rag.WebSearchProvider;
 import com.xuanchen.ai.kb.service.IAiKbService;
 import com.xuanchen.ai.prompt.service.IAiPromptTemplateService;
@@ -18,6 +21,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -59,6 +63,7 @@ public class AiChatService {
     private final IAiQuotaRuleService ruleService;
     private final ILogAiService auditService;
     private final IAiPromptTemplateService promptTemplateService;
+    private final ILogAiWebSearchService webSearchAuditService;
 
     public AiChatService(AiChatModelRegistry modelRegistry,
                          AiSearchService aiSearchService,
@@ -70,7 +75,8 @@ public class AiChatService {
                          IAiQuotaService quotaService,
                          IAiQuotaRuleService ruleService,
                          ILogAiService auditService,
-                         IAiPromptTemplateService promptTemplateService) {
+                         IAiPromptTemplateService promptTemplateService,
+                         ILogAiWebSearchService webSearchAuditService) {
         this.modelRegistry = modelRegistry;
         this.aiSearchService = aiSearchService;
         this.webSearchProvider = webSearchProvider;
@@ -82,6 +88,7 @@ public class AiChatService {
         this.ruleService = ruleService;
         this.auditService = auditService;
         this.promptTemplateService = promptTemplateService;
+        this.webSearchAuditService = webSearchAuditService;
     }
 
     /**
@@ -168,8 +175,13 @@ public class AiChatService {
         // 3.1、联网搜索（可选）：并联进检索阶段，网络结果合并到 refs 后走同一套裁剪/[n]编号/落库链路
         // 仅当前端开关打开且后端总开关 enabled=true 时生效；失败返回空集，问答降级为纯知识库
         if (webSearch && webSearchProvider.isEnabled()) {
+            WebSearchOutcome outcome = null;
+            // 审计上下文：原话 / 改写后检索词分列留存，traceId 与 app.log 对齐
+            WebSearchAuditContext ctx = new WebSearchAuditContext(
+                    userName, session.getId(), question, searchQuery, clientIp, MDC.get("traceId"));
             try {
-                List<Map<String, Object>> webRefs = webSearchProvider.search(searchQuery);
+                outcome = webSearchProvider.searchWithAudit(searchQuery, ctx);
+                List<Map<String, Object>> webRefs = outcome.refs();
                 if (webRefs != null && !webRefs.isEmpty()) {
                     // 网络引用前置：用户主动开联网即想看时效信息，避免 trimRefs 按字符预算
                     // 顺序裁剪时先被知识库引用占满预算而整批丢弃；知识库引用仍保留在后面。
@@ -179,6 +191,15 @@ public class AiChatService {
                 }
             } catch (Exception e) {
                 log.warn("联网搜索异常，降级为纯知识库问答：{}", e.getMessage());
+            } finally {
+                // 审计写入 fail-safe：任何异常都不影响问答；开关在 Service 内部读取
+                if (outcome != null) {
+                    try {
+                        webSearchAuditService.log(ctx, outcome);
+                    } catch (Exception auditEx) {
+                        log.warn("联网搜索审计写入失败：{}", auditEx.getMessage());
+                    }
+                }
             }
         }
         // 上下文预算：按字符裁剪引用条数/单条长度，前端展示的 [n] 编号与实际注入模型的一致
@@ -321,13 +342,19 @@ public class AiChatService {
         if (rolePrompt == null || rolePrompt.isBlank()) {
             rolePrompt = "你是萱晨管理系统的智能助手，用简体中文回答，回答使用 Markdown 格式。";
         }
-        sb.append(rolePrompt);
+        sb.append(rolePrompt.stripTrailing());
+        // Markdown 是前端渲染契约：管理员自定义角色模板未写明时也必须强制追加，
+        // 避免模型退回纯文本导致标题/列表/表格/代码块不被渲染。
+        if (!rolePrompt.contains("Markdown") && !rolePrompt.contains("markdown")) {
+            sb.append("\n\n【输出格式】用简体中文、以 Markdown 格式组织回答（合理使用标题、列表、表格与代码块）；"
+                    + "句末引用编号 [n] 照原样保留。");
+        }
         if (refs == null || refs.isEmpty()) {
-            sb.append("当前知识库中未检索到与问题相关的资料。请明确告知用户「根据现有知识库无法回答该问题」，"
+            sb.append("\n\n当前知识库中未检索到与问题相关的资料。请明确告知用户「根据现有知识库无法回答该问题」，"
                     + "不要基于推测编造内容；可建议用户补充相关文档或联系管理员。");
             return sb.toString();
         }
-        sb.append("请主要依据下面编号的资料回答用户问题；")
+        sb.append("\n\n请主要依据下面编号的资料回答用户问题；")
           .append("引用信息时在句末标注对应编号（如 [1]）；资料中没有的内容不要编造。\n")
           .append("注意：标注「网络来源」的内容来自联网搜索，时效性强但可靠性需甄别；")
           .append("标注「知识库」的内容来自内部资料，二者冲突时以知识库为准，并如实说明差异。\n\n");

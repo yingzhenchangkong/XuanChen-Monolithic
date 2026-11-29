@@ -25,9 +25,9 @@
         </a-button>
       </a-space>
     </template>
-    <a-empty v-if="!todos?.length" description="暂无待办，点右上角新增" :image-style="{ height: '48px' }" />
+    <a-empty v-if="!visibleTodos.length" description="暂无待办，点右上角新增" :image-style="{ height: '48px' }" />
     <div v-else class="todo-list">
-      <div v-for="todo in todos" :key="todo.id" class="todo-item">
+      <div v-for="todo in visibleTodos" :key="todo.id" class="todo-item">
         <!-- 左侧标签竖排：待办类型在上、优先级在下（历史数据无类型时显示占位符，保持两行对齐） -->
         <div class="todo-tags">
           <a-tag :color="todoTypeColor(todo.todoType)" class="type-tag">{{ todoTypeText(todo.todoType) }}</a-tag>
@@ -93,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import type { FormInstance, Rule } from 'ant-design-vue/es/form';
@@ -103,11 +103,14 @@ import { priorityColor, priorityText, TODO_PRIORITY_OPTIONS } from '../index.dat
 import { todoTypeColor, todoTypeText, todoTypeOptions, loadTodoTypeOptions } from '@/views/system/todo/todo.data';
 import type { DashboardTodo, TodoSaveParams } from '../index.types';
 
-defineProps<{
+const props = defineProps<{
   todos?: DashboardTodo[];
   /** 未完成总数（合并自指标卡） */
   count?: number;
 }>();
+
+/** 工作台面板只展示前 4 条，数量仍显示接口返回的总数 */
+const visibleTodos = computed(() => (props.todos ?? []).slice(0, 4));
 
 const emit = defineEmits<{
   (e: 'refresh'): void;

@@ -108,7 +108,21 @@ public class OfficeEditService {
             throw new IllegalArgumentException("无权访问他人文件");
         }
         //只读协作者（或调用方要求预览）强制 view 模式
-        boolean effectiveViewOnly = viewOnly || role == ROLE_COLLAB_READONLY;
+        return buildConfigFor(file, username, viewOnly || role == ROLE_COLLAB_READONLY, theme);
+    }
+
+    /**
+     * 内部通道构建只读预览配置（不查文件属主 / 协作者）。
+     * <p>仅供调用方已完成自身业务鉴权的场景使用——例如流程审批附件预览：审批人通常不是上传人，
+     * 「我的文件」属主防线在此不适用；访问权限由业务侧（附件白名单 + 审批身份）自行把关。</p>
+     */
+    public Map<String, Object> buildConfigInternal(String fileId, String username, boolean viewOnly, String theme) {
+        FileInfo file = requireVisible(fileId, username, false);
+        return buildConfigFor(file, username, viewOnly, theme);
+    }
+
+    /** 构建编辑器配置的公共部分（进入此方法前已完成访问权判定） */
+    private Map<String, Object> buildConfigFor(FileInfo file, String username, boolean effectiveViewOnly, String theme) {
         String ext = file.getExt().toLowerCase();
         if (!isEditable(ext)) {
             throw new IllegalArgumentException("该格式暂不支持在线协同编辑：" + file.getExt());

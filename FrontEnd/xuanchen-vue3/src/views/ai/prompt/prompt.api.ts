@@ -15,12 +15,12 @@ export interface AiPromptTemplateRecord {
 }
 
 enum AiPromptApiUrl {
-  // 管理端（admin，挂 /monitor/ai/prompt）
-  INDEX_LIST = '/monitor/ai/prompt/list',
-  OPERATION_SAVE = '/monitor/ai/prompt/save',
-  OPERATION_DELETE = '/monitor/ai/prompt/delete',
-  CHANGE_STATUS = '/monitor/ai/prompt/changeStatus',
-  SET_DEFAULT = '/monitor/ai/prompt/setDefault',
+  // 管理端（admin，挂 /ai/prompt）
+  INDEX_LIST = '/ai/prompt/list',
+  OPERATION_SAVE = '/ai/prompt/save',
+  OPERATION_DELETE = '/ai/prompt/delete',
+  CHANGE_STATUS = '/ai/prompt/changeStatus',
+  SET_DEFAULT = '/ai/prompt/setDefault',
   // 助手选项（登录用户，挂 /ai/prompt）
   OPTIONS = '/ai/prompt/options',
 }

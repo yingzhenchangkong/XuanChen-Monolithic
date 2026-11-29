@@ -22,9 +22,9 @@
       </a-space>
     </template>
     <a-spin :spinning="loading">
-      <a-empty v-if="!tasks.length" description="暂无待审批任务" :image-style="{ height: '48px' }" />
+      <a-empty v-if="!visibleTasks.length" description="暂无待审批任务" :image-style="{ height: '48px' }" />
       <div v-else class="task-list">
-        <div v-for="task in tasks" :key="task.id" class="task-item" @click="openApproval(task)">
+        <div v-for="task in visibleTasks" :key="task.id" class="task-item" @click="openApproval(task)">
           <a-tag color="blue" class="task-node">{{ task.nodeName || '审批' }}</a-tag>
           <div class="task-main">
             <a class="task-title task-title-link" :title="task.businessSummary" @click.stop="openApproval(task)">{{ task.businessSummary || '流程审批' }}</a>
@@ -71,6 +71,8 @@ const activeTask = ref<BpmTaskRecord | null>(null);
 const approvalRef = ref();
 
 const visible = computed(() => hasMenuPath('/businessprocess'));
+/** 工作台面板只展示前 4 条，数量仍显示接口返回的总数 */
+const visibleTasks = computed(() => tasks.value.slice(0, 4));
 
 /** 单页条数与最大页数：工作台面板要显示全部待审批任务，超出面板高度由外层滚动 */
 const TASK_PAGE_SIZE = 100;

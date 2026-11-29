@@ -23,7 +23,7 @@ import { message } from 'ant-design-vue';
 import type { Rule } from 'ant-design-vue/es/form';
 import { useRouter } from 'vue-router';
 import { changePassword } from '../../account/account.api';
-import { logout } from '@/views/auth/auth.api';
+import { logout } from '@/views/auth/auth/auth.api';
 import { useAuthStore } from '@/stores';
 
 const router = useRouter();

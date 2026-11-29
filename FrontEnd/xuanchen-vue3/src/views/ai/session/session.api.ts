@@ -1,7 +1,7 @@
 import { getAction, deleteAction } from '@/utils/httpAction';
 import type { Result, PageResult } from '@/types/api';
 
-/** 管理端会话记录（对应 /monitor/ai/session/list 返回行） */
+/** 管理端会话记录（对应 /ai/session/admin/list 返回行） */
 export interface AiSessionRecord {
   id: string;
   userName: string;
@@ -29,9 +29,9 @@ export interface AiSessionMessage {
 }
 
 enum AiSessionApiUrl {
-  INDEX_LIST = '/monitor/ai/session/list',
-  OPERATION_DELETE = '/monitor/ai/session/delete',
-  MESSAGES = '/monitor/ai/session/messages',
+  INDEX_LIST = '/ai/session/admin/list',
+  OPERATION_DELETE = '/ai/session/admin/delete',
+  MESSAGES = '/ai/session/admin/messages',
 }
 
 export { AiSessionApiUrl };

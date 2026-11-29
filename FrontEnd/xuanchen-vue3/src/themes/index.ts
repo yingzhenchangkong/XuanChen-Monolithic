@@ -164,6 +164,9 @@ const HEADER_VARS_DARK: Record<string, string> = {
 
 /** 亮色主题共用的容器/边框/文字/图表网格变量 */
 const LIGHT_SHARED_VARS: Record<string, string> = {
+  // 告知浏览器原生 UI（滚动条/表单控件/默认画布）按亮色渲染；
+  // 当自定义滚动条样式在某内核失效时，原生滚动条至少保持亮色系，不会在暗色页残留白轨
+  'color-scheme': 'light',
   [XC_VAR_BG_CONTAINER]: '#ffffff',
   [XC_VAR_BORDER]: '#f0f0f0',
   [XC_VAR_TEXT_MAIN]: 'rgba(0, 0, 0, 0.88)',
@@ -178,6 +181,9 @@ const LIGHT_SHARED_VARS: Record<string, string> = {
 
 /** 暗色主题共用的容器/边框/文字/图表网格变量 */
 const DARK_SHARED_VARS: Record<string, string> = {
+  // 告知浏览器原生 UI 按暗色渲染：原生滚动条变暗轨深滑块（修复暗色页残留系统白轨），
+  // 表单控件/自动填充/原生画布底色也随之走暗色。App.vue 经 style.setProperty 写入 :root。
+  'color-scheme': 'dark',
   [XC_VAR_BG_CONTAINER]: '#141414',
   [XC_VAR_BORDER]: '#303030',
   [XC_VAR_TEXT_MAIN]: 'rgba(255, 255, 255, 0.88)',

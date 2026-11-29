@@ -10,6 +10,9 @@
  */
 export const XcModdleDescriptor = {
   name: 'XuanChen BusinessProcess',
+  // 🔴 必须与后端 BpmnDiagramParser.XC_NS 完全一致：不一致时 bpmn-js 会把写入的属性
+  // 导出成 xc_1:rules（自动分配新前缀），后端 getAttributeNS/getAttribute("xc:rules") 都读不到，
+  // 保存时误报「未配置审批人规则」。历史 XML 里的旧 URI 由设计器导入前归一化。
   uri: 'http://xuanchen-monolithic.cn/schema/bpmn/xc',
   prefix: 'xc',
   xml: { tagAlias: 'lowerCase' },

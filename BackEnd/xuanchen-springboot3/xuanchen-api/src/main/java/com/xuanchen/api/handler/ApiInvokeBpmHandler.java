@@ -17,7 +17,7 @@ import java.util.Map;
  * 审批服务节点处理器-->调用接口管理中已发布的数据接口
  *
  * <p>让审批流在服务节点上直接触发接口管理配置好的步骤链（如审批通过后回写第三方系统、
- * 触发数据分发）。执行结果写入 log_bpm_node.result；接口执行失败按节点失败策略处置。
+ * 触发数据分发）。执行结果写入 bpm_node_execution.result；接口执行失败按节点失败策略处置。
  * 依赖方向：xuanchen-api → xuanchen-businessprocess（仅依赖 SPI 接口），无环。</p>
  *
  * @author XuanChen
