@@ -117,13 +117,16 @@
     <a-form layout="inline" class="grant-form">
       <a-form-item label="接口" required>
         <a-select v-model:value="grantApiCode" style="width: 240px" placeholder="选择已发布接口" show-search
-          option-filter-prop="label" :options="publishedOptions" />
+          option-filter-prop="label" :options="publishedOptions" :disabled="!!grantEditId" />
       </a-form-item>
       <a-form-item label="过期时间">
         <a-date-picker v-model:value="grantExpire" value-format="YYYY-MM-DD" placeholder="留空=永久" />
       </a-form-item>
       <a-form-item>
-        <a-button type="primary" :loading="grantSaving" @click="handleGrantSave">授权</a-button>
+        <a-button type="primary" :loading="grantSaving" @click="handleGrantSave">{{ grantEditId ? '更新' : '授权' }}</a-button>
+      </a-form-item>
+      <a-form-item v-if="grantEditId">
+        <a-button @click="resetGrantForm">取消编辑</a-button>
       </a-form-item>
     </a-form>
     <a-table :data-source="grantList" :columns="grantColumns" row-key="id" size="small" :pagination="false">
@@ -132,6 +135,8 @@
           {{ (record as ApiGrantRecord).expireTime || '永久' }}
         </template>
         <template v-else-if="column.key === 'operation'">
+          <a @click="handleGrantEdit(record as ApiGrantRecord)">改期</a>
+          <a-divider type="vertical"></a-divider>
           <a-popconfirm title="取消该接口授权？" @confirm="() => handleGrantDelete((record as ApiGrantRecord).id)">
             <a>删除</a>
           </a-popconfirm>
@@ -287,21 +292,35 @@ const grantList = ref<ApiGrantRecord[]>([]);
 const grantApiCode = ref<string>('');
 const grantExpire = ref<string>('');
 const grantSaving = ref(false);
+const grantEditId = ref<string | undefined>(undefined);
 const publishedOptions = ref<{ label: string; value: string }[]>([]);
 
 const grantColumns = [
   { title: '接口编码', dataIndex: 'apiCode', width: 180 },
   { title: '过期时间', key: 'expire', width: 180 },
   { title: '授权时间', dataIndex: 'createTime', width: 170 },
-  { title: '操作', key: 'operation', width: 80 },
+  { title: '操作', key: 'operation', width: 130 },
 ];
+
+const resetGrantForm = () => {
+  grantEditId.value = undefined;
+  grantApiCode.value = '';
+  grantExpire.value = '';
+};
 
 const openGrantModal = async (record: ApiConsumerRecord) => {
   grantApp.value = record;
-  grantApiCode.value = '';
-  grantExpire.value = '';
+  resetGrantForm();
   grantOpen.value = true;
   await Promise.all([loadGrants(record.appKey), loadPublished()]);
+};
+
+/** 回填授权记录改期（接口编码只读，后端更新分支只改 expire_time） */
+const handleGrantEdit = (record: ApiGrantRecord) => {
+  grantEditId.value = record.id;
+  grantApiCode.value = record.apiCode;
+  // expireTime 形如 "YYYY-MM-DD HH:mm:ss"，date-picker 需 YYYY-MM-DD
+  grantExpire.value = record.expireTime ? String(record.expireTime).slice(0, 10) : '';
 };
 
 const loadPublished = async () => {
@@ -329,11 +348,10 @@ const handleGrantSave = async () => {
   }
   grantSaving.value = true;
   try {
-    const res = await saveGrantApi(grantApp.value.appKey, grantApiCode.value, grantExpire.value ?? '');
+    const res = await saveGrantApi(grantApp.value.appKey, grantApiCode.value, grantExpire.value ?? '', grantEditId.value);
     if (res.code === 200) {
-      message.success('授权成功！');
-      grantApiCode.value = '';
-      grantExpire.value = '';
+      message.success(grantEditId.value ? '更新成功！' : '授权成功！');
+      resetGrantForm();
       await loadGrants(grantApp.value.appKey);
     } else {
       message.error(res.msg || '授权失败');
@@ -347,6 +365,7 @@ const handleGrantDelete = async (id: string) => {
   const res = await deleteGrantApi(id);
   if (res.code === 200) {
     message.success('删除成功！');
+    if (grantEditId.value === id) resetGrantForm();
     if (grantApp.value) await loadGrants(grantApp.value.appKey);
   } else {
     message.error(res.msg || '删除失败');

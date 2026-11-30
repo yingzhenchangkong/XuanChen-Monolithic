@@ -8,19 +8,19 @@
     <template #overlay>
       <a-menu>
         <a-menu-item key="userCenter" @click="goUserCenter">
-          用户中心
+          <UserOutlined class="menu-icon" />用户中心
         </a-menu-item>
         <a-menu-item key="helpCenter" @click="openHelpCenter">
-          帮助中心
+          <QuestionCircleOutlined class="menu-icon" />帮助中心
         </a-menu-item>
         <a-menu-item key="changePassword" @click="changePassword">
-          修改密码
+          <LockOutlined class="menu-icon" />修改密码
         </a-menu-item>
         <a-menu-item key="clearCache" @click="clearCache">
-          清除缓存
+          <ClearOutlined class="menu-icon" />清除缓存
         </a-menu-item>
         <a-menu-item key="logout" @click="logout">
-          退出登录
+          <LogoutOutlined class="menu-icon" />退出登录
         </a-menu-item>
       </a-menu>
     </template>
@@ -110,5 +110,10 @@ const logout = async () => {
 .avatar :deep(.anticon) {
   font-size: 14px;
   line-height: 1;
+}
+
+/* 下拉菜单图标与文字的间距（图标由模板自动引入，scoped 属性会一起带上） */
+.menu-icon {
+  margin-right: 8px;
 }
 </style>

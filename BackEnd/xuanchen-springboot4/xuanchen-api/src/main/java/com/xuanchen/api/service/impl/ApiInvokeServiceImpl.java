@@ -222,7 +222,8 @@ public class ApiInvokeServiceImpl implements IApiInvokeService {
                 Object cached = redisUtil.get(resultKey);
                 if (cached instanceof String json && !json.isBlank()) {
                     log.info("[API-EXEC] code={} 命中结果缓存", api.getApiCode());
-                    writeLog(api.getApiCode(), appKey, triggerType, true, 0, null);
+                    // 记录真实缓存查询耗时，避免固定 0 拉低平均耗时统计
+                    writeLog(api.getApiCode(), appKey, triggerType, true, System.currentTimeMillis() - start, null);
                     Map<String, Object> cachedOut = JsonUtils.parseToMap(json);
                     cachedOut.put("cached", true);
                     return cachedOut;
@@ -722,17 +723,20 @@ public class ApiInvokeServiceImpl implements IApiInvokeService {
                 throw new IllegalArgumentException("collect 步骤 [" + step.getName() + "] upsert 模式必须配置 keys！");
             }
         }
-        //列名白名单：以首行为准，后续行缺失列按 null 写入
+        //列名白名单：取所有行的列并集（保持首行顺序，后续行新列追加），缺失列按 null 写入。
+        //若只取首行列，后续行独有的键会被静默丢弃造成数据丢失。
         List<String> columns = new ArrayList<>();
-        for (String col : rows.get(0).keySet()) {
-            String c = col == null ? "" : col.trim();
-            if (c.isEmpty()) {
-                continue;
+        for (Map<String, Object> row : rows) {
+            for (String col : row.keySet()) {
+                String c = col == null ? "" : col.trim();
+                if (c.isEmpty() || columns.contains(c)) {
+                    continue;
+                }
+                if (!c.matches("[a-zA-Z_][a-zA-Z0-9_]{0,63}")) {
+                    throw new IllegalArgumentException("collect 步骤 [" + step.getName() + "] 列名不合法：" + c);
+                }
+                columns.add(c);
             }
-            if (!c.matches("[a-zA-Z_][a-zA-Z0-9_]{0,63}")) {
-                throw new IllegalArgumentException("collect 步骤 [" + step.getName() + "] 列名不合法：" + c);
-            }
-            columns.add(c);
         }
         if (columns.isEmpty()) {
             throw new IllegalArgumentException("collect 步骤 [" + step.getName() + "] 源数据没有任何可写入字段！");

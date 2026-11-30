@@ -1,68 +1,82 @@
 <template>
-  <a-card class="bpm-task-page">
-    <div class="bpm-task-toolbar">
-      <a-input-search v-model:value="keyword" placeholder="搜索摘要 / 流程名称" allowClear style="width: 280px"
-        @search="handleSearch" />
-      <a-select v-model:value="statusFilter" placeholder="状态" allowClear style="width: 130px"
-        :options="instanceStatusOptions" @change="handleSearch" />
-      <a-button @click="loadData">
-        <ReloadOutlined /> 刷新
-      </a-button>
-    </div>
-
-    <a-table :columns="mineColumns" :data-source="rows" :loading="loading" row-key="id"
-      :pagination="pagination" @change="handleTableChange">
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'status'">
-          <a-tag :color="instanceStatusColor(record.status)">
-            {{ instanceStatusText(record.status) }}
-          </a-tag>
-        </template>
-        <template v-else-if="column.dataIndex === 'finishTime'">
-          {{ record.finishTime || '-' }}
-        </template>
-        <template v-else-if="column.dataIndex === 'operation'">
-          <a @click="handleView(record as BpmInstanceRecord)">
-            <EyeOutlined /> 详情
-          </a>
-          <template v-if="Number(record.status) === 1">
-            <a-divider type="vertical" />
-            <a-popconfirm title="确定催办吗？将向当前审批人发送提醒。" placement="left"
-              @confirm="() => handleUrge(record as BpmInstanceRecord)">
-              <a>
-                <NotificationOutlined /> 催办
-              </a>
-            </a-popconfirm>
-            <a-divider type="vertical" />
-            <a-popconfirm title="确定撤回该申请吗？仅当前节点无人处理时可撤回。"
-              @confirm="() => handleRevoke(record as BpmInstanceRecord)">
-              <a>
-                <RollbackOutlined /> 撤回
-              </a>
-            </a-popconfirm>
-          </template>
-        </template>
+  <XCListPage ref="listRef" :url="url" :columns="mineColumns" :query-form-items="queryFormItems"
+    :query-params="queryParams" :selection="false" card-class="bpm-task-page" @search="handleSearch">
+    <template #bodyCell="{ column, record }">
+      <template v-if="column.dataIndex === 'status'">
+        <a-tag :color="instanceStatusColor(record.status)">
+          {{ instanceStatusText(record.status) }}
+        </a-tag>
       </template>
-    </a-table>
+      <template v-else-if="column.dataIndex === 'finishTime'">
+        {{ record.finishTime || '-' }}
+      </template>
+    </template>
 
-    <BpmApprovalModal v-if="activeInstanceId" :key="activeInstanceId" ref="approvalRef" mode="view" />
-  </a-card>
+    <template #operation="{ record }">
+      <a @click="handleView(record as BpmInstanceRecord)">
+        <EyeOutlined /> 详情
+      </a>
+      <template v-if="Number(record.status) === 1">
+        <a-divider type="vertical" />
+        <a-popconfirm title="确定催办吗？将向当前审批人发送提醒。" placement="left"
+          @confirm="() => handleUrge(record as BpmInstanceRecord)">
+          <a>
+            <NotificationOutlined /> 催办
+          </a>
+        </a-popconfirm>
+        <a-divider type="vertical" />
+        <a-popconfirm title="确定撤回该申请吗？仅当前节点无人处理时可撤回。"
+          @confirm="() => handleRevoke(record as BpmInstanceRecord)">
+          <a>
+            <RollbackOutlined /> 撤回
+          </a>
+        </a-popconfirm>
+      </template>
+    </template>
+
+    <template #modals>
+      <BpmApprovalModal v-if="activeInstanceId" :key="activeInstanceId" ref="approvalRef" mode="view" />
+    </template>
+  </XCListPage>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref } from 'vue';
+import { nextTick, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
-import { EyeOutlined, NotificationOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons-vue';
+import { EyeOutlined, NotificationOutlined, RollbackOutlined } from '@ant-design/icons-vue';
 
+import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import BpmApprovalModal from '@/components/xuanchen/businessprocess/BpmApprovalModal.vue';
-import { getMyInstancesApi, revokeInstanceApi, urgeInstanceApi } from '../businessprocess.api';
+import { BpmApiUrl, revokeInstanceApi, urgeInstanceApi } from '../businessprocess.api';
 import { instanceStatusColor, instanceStatusOptions, instanceStatusText } from '../businessprocess.data';
 import type { BpmInstanceRecord } from '../businessprocess.types';
 
-const loading = ref(false);
-const keyword = ref('');
-const statusFilter = ref<number | undefined>(undefined);
-const rows = ref<BpmInstanceRecord[]>([]);
+const listRef = ref();
+const url = { list: BpmApiUrl.INSTANCE_MINE };
+
+/** 查询区：标签 + 输入框/下拉 + 查询/重置，样式与角色管理等标准列表页一致 */
+const queryParams = reactive({
+  pageNo: 1,
+  pageSize: 10,
+  businessSummary: '',
+  status: undefined as number | undefined,
+});
+const queryFormItems = [
+  { name: 'businessSummary', label: '申请摘要', type: 'input' as const, placeholder: '请输入摘要 / 流程名称' },
+  {
+    name: 'status',
+    label: '状态',
+    type: 'select' as const,
+    placeholder: '请选择状态',
+    options: instanceStatusOptions,
+    width: '150px',
+  },
+];
+/** XCListPage 的查询事件在重新请求前触发，先把页码归 1 */
+const handleSearch = () => {
+  queryParams.pageNo = 1;
+};
+
 const activeInstanceId = ref('');
 const approvalRef = ref();
 
@@ -76,43 +90,6 @@ const mineColumns = [
   { title: '操作', dataIndex: 'operation', align: 'center', width: 200 },
 ];
 
-const pagination = reactive({
-  current: 1,
-  pageSize: 10,
-  total: 0,
-  showSizeChanger: true,
-  showTotal: (total: number) => `共 ${total} 条`,
-});
-
-const loadData = async () => {
-  loading.value = true;
-  try {
-    const res = await getMyInstancesApi({
-      pageNo: pagination.current,
-      pageSize: pagination.pageSize,
-      status: statusFilter.value,
-      businessSummary: keyword.value || undefined,
-    });
-    if (res.code === 200) {
-      rows.value = res.data?.records ?? [];
-      pagination.total = res.data?.total ?? 0;
-    }
-  } finally {
-    loading.value = false;
-  }
-};
-
-const handleSearch = () => {
-  pagination.current = 1;
-  loadData();
-};
-
-const handleTableChange = (pag: any) => {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
-  loadData();
-};
-
 const handleView = async (record: BpmInstanceRecord) => {
   activeInstanceId.value = record.id;
   await nextTick();
@@ -123,7 +100,7 @@ const handleRevoke = async (record: BpmInstanceRecord) => {
   const res = await revokeInstanceApi(record.id);
   if (res.code === 200) {
     message.success('撤回成功！');
-    loadData();
+    listRef.value?.loadData();
   } else {
     message.error(res.msg || '撤回失败');
   }
@@ -137,14 +114,4 @@ const handleUrge = async (record: BpmInstanceRecord) => {
     message.error(res.msg || '催办失败');
   }
 };
-
-onMounted(loadData);
 </script>
-
-<style scoped>
-.bpm-task-toolbar {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-</style>

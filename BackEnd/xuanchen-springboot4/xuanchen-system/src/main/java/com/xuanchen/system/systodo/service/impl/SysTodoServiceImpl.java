@@ -40,6 +40,10 @@ public class SysTodoServiceImpl extends ServiceImpl<SysTodoMapper, SysTodo> impl
         if (StringUtil.isNotEmpty(sysTodo.getTodoType())) {
             queryWrapper.eq(SysTodo::getTodoType, sysTodo.getTodoType());
         }
+        // 优先级筛选：前端查询表单有「优先级」下拉，漏拼会导致选择后结果不变
+        if (sysTodo.getPriority() != null) {
+            queryWrapper.eq(SysTodo::getPriority, sysTodo.getPriority());
+        }
         // 未完成在前（置顶），同级按优先级升序、创建时间倒序
         queryWrapper.orderByAsc(SysTodo::getStatus)
                 .orderByAsc(SysTodo::getPriority)

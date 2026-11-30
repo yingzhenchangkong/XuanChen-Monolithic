@@ -239,7 +239,7 @@ XuanChen 是一套**前后端分离的企业级中后台开发平台（脚手架
 - **Pinia**：组合式 store，管理 auth（会话）、menu（菜单）、tabs（页签）、websocket、collapsed（侧边栏折叠）、settings（主题外观）六块状态
 - **vue-router**：静态路由（登录/404）+ **按用户菜单权限动态注入的业务路由**，全局前置守卫统一处理鉴权、动态路由注册与 401 清理；另有全屏静态路由（流程设计器 `/businessprocess/designer/:id`、大屏设计器 `/visualization/designer/:id`、大屏展示 `/visualization/viewer/:code`、报表查看 `/report/viewer/:code`、在线文档编辑 `/fileedit/:id`）
 - **axios**：统一实例与拦截器——请求自动带 token；响应统一弹错；blob 下载失败时自动反序列化 JSON 以显示后端真实消息；实例不设默认 `Content-Type`（避免 FormData 被错误序列化）
-- **路由约定**：`/api` 是 vite dev proxy / Nginx 的后端转发命名空间，**业务页面路由禁止以 `/api` 开头**；接口服务模块的前端页面路由保留 `/openapi`（对外分发入口为 `/open/api/{apiCode}`），主数据页面为 `/masterdata/*`，在线文档为 `/onlinedoc/*`，文件中心为 `/filecenter/*`，AI 知识库为 `/aiknowledge/*`
+- **路由约定**：`/api` 是 vite dev proxy / Nginx 的后端转发命名空间，**业务页面路由禁止以 `/api` 开头**；接口服务模块的前端页面路由为 `/apiservice/*`（对外分发入口仍为 `/open/api/{apiCode}`），主数据页面为 `/masterdata/*`，在线文档为 `/onlinedoc/*`，文件中心为 `/filecenter/*`，AI 知识库为 `/aiknowledge/*`
 - **菜单组件约定**：动态路由用 `import.meta.glob('./views/**/*.vue')` 精确匹配，后台 `sys_menu.component` 必须与 `src/views/` 下**文件名大小写完全一致**（例如 `monitor/onlineuser/OnlineUserList`）。Windows 文件系统不区分大小写，开发时不易暴露，Linux 构建/部署会渲染成"页面组件不存在"占位页；仅修正大小写的文件改名需用 `git mv -f` 才能让 Git 记录该变化
 - 其他：ECharts 6（首页工作台与大屏/报表图表，卸载时 dispose 防泄漏）、three 0.186（大屏 3D 场景层，WebGL 渲染与懒加载释放）、Quill（富文本）、dayjs、bpmn-js 18（流程设计器）、dhtmlx-gantt 10（项目计划甘特图）、Sass
 

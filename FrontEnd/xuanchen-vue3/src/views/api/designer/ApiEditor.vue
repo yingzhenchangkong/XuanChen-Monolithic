@@ -42,42 +42,48 @@
           <a-form layout="vertical">
             <a-row :gutter="12">
               <a-col :span="8">
-                <a-form-item label="接口编码" required help="发布后访问 /open/api/{接口编码}">
+                <a-form-item required>
+                  <template #label>接口编码 <XCTipIcon title="发布后访问 /open/api/{接口编码}" /></template>
                   <a-input v-model:value="apiCode" :disabled="!!apiId" placeholder="字母开头，字母数字-_" :maxlength="64" />
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item label="访问密钥" help="留空=内部免鉴权；非空则调用须带 X-Api-Key 头">
+                <a-form-item>
+                  <template #label>访问密钥 <XCTipIcon title="留空=内部免鉴权；非空则调用须带 X-Api-Key 头" /></template>
                   <a-input v-model:value="apiKey" placeholder="留空免鉴权" :maxlength="64" />
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item label="备注">
-                  <a-input v-model:value="remark" placeholder="接口用途说明" :maxlength="255" />
+                <a-form-item>
+                  <template #label>备注 <XCTipIcon title="接口用途说明" /></template>
+                  <a-input v-model:value="remark" :maxlength="255" />
                 </a-form-item>
               </a-col>
             </a-row>
             <a-row :gutter="12">
               <a-col :span="8">
-                <a-form-item label="结果缓存（秒）" help="0=不缓存；仅对外分发调用生效，配置变更自动失效">
+                <a-form-item>
+                  <template #label>结果缓存（秒） <XCTipIcon title="0=不缓存；仅对外分发调用生效，配置变更自动失效" /></template>
                   <a-input-number v-model:value="cacheTtl" :min="0" :max="86400" style="width: 100%" placeholder="0" />
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item label="失败告警用户" help="登录名，多个用英文逗号分隔；调用失败时站内实时提醒">
+                <a-form-item>
+                  <template #label>失败告警用户 <XCTipIcon title="登录名，多个用英文逗号分隔；调用失败时站内实时提醒" /></template>
                   <a-input v-model:value="alertUsers" placeholder="如 admin,zhangsan" :maxlength="500" />
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item label="脱敏字段" help="逗号分隔字段路径，支持 a.b 嵌套；如 mobile,id_card">
+                <a-form-item>
+                  <template #label>脱敏字段 <XCTipIcon title="逗号分隔字段路径，支持 a.b 嵌套；如 mobile,id_card" /></template>
                   <a-input v-model:value="maskFields" placeholder="如 mobile,id_card" :maxlength="500" />
                 </a-form-item>
               </a-col>
             </a-row>
             <a-row :gutter="12">
               <a-col :span="24">
-                <a-form-item label="响应契约（JSON Schema 子集）"
-                  help="非空时每次调用按契约硬校验返回结构（顶层 type=object|array，支持 properties/required/items），不符合即失败">
+                <a-form-item>
+                  <template #label>响应契约（JSON Schema 子集） <XCTipIcon title="非空时每次调用按契约硬校验返回结构（顶层 type=object|array，支持 properties/required/items），不符合即失败" /></template>
                   <a-textarea v-model:value="responseSchema" :rows="4" placeholder='{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"mobile":{"type":"string"}},"required":["id"]}}' />
                 </a-form-item>
               </a-col>
@@ -88,7 +94,7 @@
         <a-card size="small" class="block">
           <template #title>
             步骤链
-            <span class="step-hint">自上而下执行，后续步骤可用 {{ exprHint }} 引用前面输出</span>
+            <XCTipIcon :title="'自上而下执行，后续步骤可用 ' + exprHint + ' 引用前面输出'" />
           </template>
           <template #extra>
             <a-dropdown>
@@ -178,6 +184,7 @@ import {
   getDatasourceListApi,
 } from '../designer.api';
 import type { ApiDatasourceRecord, ApiRecord, ApiVersionRecord, StepDefItem } from '../designer.api';
+import XCTipIcon from '@/components/xuanchen/XCTipIcon.vue';
 import ApiStepForm from './ApiStepForm.vue';
 
 interface StepDraft {
@@ -213,8 +220,8 @@ interface StepDraft {
 
 const route = useRoute();
 const router = useRouter();
-/** 接口管理列表页路由（动态菜单 path=/api/api）；旧代码写死 /openapi/api 导致返回 404 */
-const API_LIST_PATH = '/api/api';
+/** 接口管理列表页路由（动态菜单 path=/apiservice/list）；写死其他前缀会返回 404 */
+const API_LIST_PATH = '/apiservice/list';
 
 const apiId = route.params.id as string;
 const apiCode = ref('');
@@ -368,6 +375,17 @@ function parseJsonField(text: string, field: string, fallback: unknown): unknown
 
 /** 编辑态草稿 → 后端步骤 JSON（保存前调用，含校验） */
 function buildStepsJson(): string {
+  // 步骤名正则与后端 StepDef.validate 保持一致，避免保存时才报错；同名亦不允许
+  const usedNames = new Set<string>();
+  for (const s of steps.value) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(s.name)) {
+      throw new Error(`步骤名「${s.name}」不合法：须字母开头，仅字母数字下划线，长度≤32`);
+    }
+    if (usedNames.has(s.name)) {
+      throw new Error(`步骤名重复：「${s.name}」`);
+    }
+    usedNames.add(s.name);
+  }
   const list: StepDefItem[] = steps.value.map((s) => {
     let config: Record<string, unknown> = {};
     if (s.type === 'sql') {
@@ -412,11 +430,22 @@ function buildStepsJson(): string {
       if (!Array.isArray(cases) || cases.length === 0 || cases.length > 8) {
         throw new Error(`步骤[${s.name}] 分支须为 1~8 个元素的 JSON 数组`);
       }
+      const whens = new Set<string>();
+      let defaultCnt = 0;
       for (const c of cases) {
         if (!c || typeof c !== 'object' || !(c as Record<string, unknown>).when
           || !Array.isArray((c as Record<string, unknown>).steps)) {
           throw new Error(`步骤[${s.name}] 每个分支须含 when 与 steps 数组`);
         }
+        const when = String((c as Record<string, unknown>).when);
+        if (whens.has(when)) {
+          throw new Error(`步骤[${s.name}] 分支 when 重复：${when}`);
+        }
+        whens.add(when);
+        if (when === 'default') defaultCnt++;
+      }
+      if (defaultCnt > 1) {
+        throw new Error(`步骤[${s.name}] 最多只能有一个 default 分支`);
       }
       config = { expr: s.switchExpr.trim(), cases };
     } else if (s.type === 'invoke') {
@@ -548,7 +577,7 @@ const handleSave = async () => {
     const res = await saveApiApi(apiId, apiCode.value.trim(), apiName.value.trim(), apiKey.value.trim(), stepsJson, remark.value, cacheTtl.value ?? 0, alertUsers.value.trim(), responseSchema.value.trim(), maskFields.value.trim());
     if (res.code === 200) {
       message.success('保存成功！');
-      status.value = 0;
+      // 后端 saveDoc 更新时不改 status，前端须保留原状态（已发布接口保存后不能退回草稿）
     } else {
       message.error(res.msg || '保存失败');
     }
@@ -697,13 +726,6 @@ const handleBack = () => {
 
 .step-field {
   margin-bottom: 8px;
-}
-
-.step-hint {
-  font-size: 12px;
-  font-weight: normal;
-  color: var(--ant-color-text-tertiary, #999);
-  margin-left: 8px;
 }
 
 .test-meta {

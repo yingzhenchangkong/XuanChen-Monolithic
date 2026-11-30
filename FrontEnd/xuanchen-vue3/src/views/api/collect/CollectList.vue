@@ -78,6 +78,11 @@
             <KeyOutlined /> 密钥
           </a>
           <a-divider type="vertical"></a-divider>
+          <a v-if="(record as ApiCollectRecord).sourceType === 'industrial'"
+            @click="handleResetKey(record as ApiCollectRecord)">
+            <KeyOutlined /> 上报密钥
+          </a>
+          <a-divider v-if="(record as ApiCollectRecord).sourceType === 'industrial'" type="vertical"></a-divider>
           <a @click="openEditModal(record as ApiCollectRecord)">
             <EditOutlined /> 编辑
           </a>
@@ -95,8 +100,17 @@
     <a-tab-pane key="dead" tab="死信任务">
       <a-alert type="warning" show-icon style="margin-bottom: 12px"
         message="连续失败超过重试上限的任务进入死信，调度器已跳过；可重放（重置并立即执行）或恢复调度（等待 cron 到点）。" />
+      <div style="display: flex; gap: 8px; margin-bottom: 12px; align-items: center">
+        <a-input-search v-model:value="deadKeyword" placeholder="按任务名称/接口编码搜索" style="width: 260px"
+          allow-clear @search="onDeadSearch" />
+        <a-button :disabled="deadSelectedIds.length === 0" :loading="deadBatchLoading"
+          @click="handleBatchReplay">批量重放（{{ deadSelectedIds.length }}）</a-button>
+        <a-button :disabled="deadSelectedIds.length === 0" :loading="deadBatchLoading"
+          @click="handleBatchRevive">批量恢复调度（{{ deadSelectedIds.length }}）</a-button>
+      </div>
       <a-table :data-source="deadRows" :columns="deadColumns" :loading="deadLoading" row-key="id" size="small"
-        :pagination="deadPager" @change="onDeadTableChange">
+        :pagination="deadPager" :row-selection="{ selectedRowKeys: deadSelectedIds, onChange: onDeadSelectChange }"
+        @change="onDeadTableChange">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'name'">
             {{ (record as ApiCollectRecord).name }}
@@ -269,7 +283,8 @@
             </a-form-item>
           </a-col>
           <a-col :span="16">
-            <a-form-item label="采集周期（cron）" required help="Spring 6 位格式，如 0 0/30 * * * *">
+            <a-form-item required>
+              <template #label>采集周期（cron）<XCTipIcon title="Spring 6 位格式，如 0 0/30 * * * *" /></template>
               <a-input v-model:value="editCron" placeholder="0 0/30 * * * *">
                 <template #addonAfter>
                   <a @click="handlePreview">预览</a>
@@ -292,7 +307,8 @@
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="采集周期（cron）" required help="Spring 6 位格式，支持秒级如 0/5 * * * * ?">
+            <a-form-item required>
+              <template #label>采集周期（cron）<XCTipIcon title="Spring 6 位格式，支持秒级如 0/5 * * * * ?" /></template>
               <a-input v-model:value="editCron" placeholder="0/5 * * * * ?">
                 <template #addonAfter>
                   <a @click="handlePreview">预览</a>
@@ -307,17 +323,20 @@
       <template v-if="editSourceType === 'api'">
         <a-row :gutter="12">
           <a-col :span="8">
-            <a-form-item label="游标字段" help="结果行内字段名，留空=全量采集">
+            <a-form-item>
+              <template #label>游标字段<XCTipIcon title="结果行内字段名，留空=全量采集" /></template>
               <a-input v-model:value="editCursorField" placeholder="如 id / update_time" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="游标入参名" help="留空=同游标字段">
+            <a-form-item>
+              <template #label>游标入参名<XCTipIcon title="留空=同游标字段" /></template>
               <a-input v-model:value="editCursorParam" placeholder="默认同游标字段" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="游标当前值" help="成功后按结果最大值自动推进">
+            <a-form-item>
+              <template #label>游标当前值<XCTipIcon title="成功后按结果最大值自动推进" /></template>
               <a-input v-model:value="editCursorValue" placeholder="首采可留空" />
             </a-form-item>
           </a-col>
@@ -325,7 +344,7 @@
       </template>
       <template v-else>
         <a-row :gutter="12">
-          <a-col v-if="editProtocol === 'modbus'" :span="6">
+          <a-col v-if="editProtocol === 'modbus' || editProtocol === 'modbusrtu'" :span="6">
             <a-form-item label="从站 unitId">
               <a-input-number v-model:value="editUnitId" :min="1" :max="247" style="width: 100%" />
             </a-form-item>
@@ -344,13 +363,23 @@
             </a-form-item>
           </a-col>
           <a-col :span="retryFieldSpan">
-            <a-form-item label="重试退避基数（秒）" help="指数递增，上限1小时">
+            <a-form-item>
+              <template #label>重试退避基数（秒）<XCTipIcon title="指数递增，上限1小时" /></template>
               <a-input-number v-model:value="editRetryBackoff" :min="1" :max="3600" style="width: 100%" />
             </a-form-item>
           </a-col>
           <a-col :span="retryFieldSpan">
-            <a-form-item label="数据保留天数" help="0=永久；仅清理 api_data 采集数据">
+            <a-form-item>
+              <template #label>数据保留天数<XCTipIcon title="0=永久；仅清理 api_data 采集数据" /></template>
               <a-input-number v-model:value="editTtlDays" :min="0" :max="3650" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <!-- 扩展协议的额外参数（JSON 顶层合并到 protocolConfig） -->
+        <a-row v-if="isExtendedProtocol" :gutter="12">
+          <a-col :span="24">
+            <a-form-item :label="`${protocolLabelOf(editProtocol)}参数（JSON）`" :help="extraHelp[editProtocol] || ''">
+              <a-textarea v-model:value="editExtra" :rows="2" placeholder="留空使用协议默认值" />
             </a-form-item>
           </a-col>
         </a-row>
@@ -364,12 +393,14 @@
           </a-form-item>
         </a-col>
         <a-col :span="8">
-          <a-form-item label="重试退避基数（秒）" help="指数递增，上限1小时">
+          <a-form-item>
+            <template #label>重试退避基数（秒）<XCTipIcon title="指数递增，上限1小时" /></template>
             <a-input-number v-model:value="editRetryBackoff" :min="1" :max="3600" style="width: 100%" />
           </a-form-item>
         </a-col>
         <a-col :span="8">
-          <a-form-item label="数据保留天数" help="0=永久；仅清理 api_data 采集数据">
+          <a-form-item>
+            <template #label>数据保留天数<XCTipIcon title="0=永久；仅清理 api_data 采集数据" /></template>
             <a-input-number v-model:value="editTtlDays" :min="0" :max="3650" style="width: 100%" />
           </a-form-item>
         </a-col>
@@ -400,6 +431,7 @@ import {
 } from '@ant-design/icons-vue';
 
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
+import XCTipIcon from '@/components/xuanchen/XCTipIcon.vue';
 import {
   deleteCollectApi,
   deletePointApi,
@@ -450,11 +482,14 @@ const loadStats = async () => {
 // ---------- 死信页签 ----------
 const deadRows = ref<ApiCollectRecord[]>([]);
 const deadLoading = ref(false);
+const deadKeyword = ref('');
+const deadSelectedIds = ref<string[]>([]);
+const deadBatchLoading = ref(false);
 const deadPager = reactive({
   current: 1,
   pageSize: 10,
   total: 0,
-  showSizeChanger: false,
+  showSizeChanger: true,
   showTotal: (t: number) => `共 ${t} 条`,
 });
 
@@ -470,7 +505,7 @@ const deadColumns = [
 const loadDead = async () => {
   deadLoading.value = true;
   try {
-    const res = await getCollectDeadListApi(deadPager.current, deadPager.pageSize);
+    const res = await getCollectDeadListApi(deadPager.current, deadPager.pageSize, deadKeyword.value.trim());
     if (res.code === 200 && res.data) {
       deadRows.value = (res.data.records ?? []) as ApiCollectRecord[];
       deadPager.total = Number(res.data.total ?? 0);
@@ -483,10 +518,71 @@ const loadDead = async () => {
   }
 };
 
+const onDeadSearch = () => {
+  deadPager.current = 1;
+  deadSelectedIds.value = [];
+  loadDead();
+};
+
+const onDeadSelectChange = (keys: (string | number)[]) => {
+  deadSelectedIds.value = keys.map(String);
+};
+
 const onDeadTableChange = (pager: { current?: number; pageSize?: number }) => {
   deadPager.current = pager.current ?? 1;
   deadPager.pageSize = pager.pageSize ?? 10;
+  deadSelectedIds.value = [];
   loadDead();
+};
+
+/** 批量重放：串行执行（replay 会立即触发采集，并发可能打爆工业设备），逐条汇总结果 */
+const handleBatchReplay = async () => {
+  if (!deadSelectedIds.value.length) return;
+  deadBatchLoading.value = true;
+  let ok = 0;
+  let fail = 0;
+  try {
+    for (const id of deadSelectedIds.value) {
+      try {
+        const res = await replayCollectApi(id);
+        if (res.code === 200) ok++; else fail++;
+      } catch {
+        fail++;
+      }
+    }
+    message.success(`批量重放完成：成功 ${ok} 条${fail ? `，失败 ${fail} 条` : ''}`);
+    deadSelectedIds.value = [];
+    loadDead();
+    listRef.value?.loadData();
+    loadStats();
+  } finally {
+    deadBatchLoading.value = false;
+  }
+};
+
+/** 批量恢复调度：仅重置死信状态，等待 cron 到点 */
+const handleBatchRevive = async () => {
+  if (!deadSelectedIds.value.length) return;
+  deadBatchLoading.value = true;
+  let ok = 0;
+  let fail = 0;
+  try {
+    for (const id of deadSelectedIds.value) {
+      try {
+        const res = await reviveCollectApi(id);
+        if (res.code === 200) ok++; else fail++;
+      } catch {
+        fail++;
+      }
+    }
+    message.success(`批量恢复完成：成功 ${ok} 条${fail ? `，失败 ${fail} 条` : ''}`);
+    deadSelectedIds.value = [];
+    loadDead();
+    listRef.value?.loadData();
+    loadStats();
+  } finally {
+    deadBatchLoading.value = false;
+  }
 };
 
 watch(activeTab, (tab) => {
@@ -504,6 +600,7 @@ const handleReplay = async (record: ApiCollectRecord) => {
   }
   loadDead();
   listRef.value?.loadData();
+  loadStats();
 };
 
 const handleRevive = async (record: ApiCollectRecord) => {
@@ -515,6 +612,7 @@ const handleRevive = async (record: ApiCollectRecord) => {
   }
   loadDead();
   listRef.value?.loadData();
+  loadStats();
 };
 
 // ---------- 边缘上报密钥 ----------
@@ -537,8 +635,11 @@ const editId = ref<string | undefined>(undefined);
 const editName = ref('');
 const editSourceType = ref<'api' | 'industrial'>('api');
 const editApiCode = ref<string>('');
-const editProtocol = ref<'opcua' | 'modbus' | 's7'>('modbus');
+type IndustrialProtocol = IndustrialProtocolConfig['protocol'];
+const editProtocol = ref<IndustrialProtocol>('modbus');
 const editEndpoint = ref('');
+/** 扩展协议（modbusrtu/mqtt/iec104）的额外参数，JSON 解析后顶层合并进 protocolConfig */
+const editExtra = ref('');
 const editUnitId = ref(1);
 const editRack = ref(0);
 const editSlot = ref(1);
@@ -560,45 +661,79 @@ const protocolOptions = [
   { label: 'Modbus TCP', value: 'modbus' },
   { label: 'OPC UA', value: 'opcua' },
   { label: '西门子 S7', value: 's7' },
+  { label: 'Modbus RTU（串口）', value: 'modbusrtu' },
+  { label: 'MQTT', value: 'mqtt' },
+  { label: 'IEC 60870-5-104', value: 'iec104' },
 ];
+const protocolNames: Record<string, string> = {
+  modbus: 'Modbus TCP', opcua: 'OPC UA', s7: 'S7',
+  modbusrtu: 'Modbus RTU', mqtt: 'MQTT', iec104: 'IEC 104',
+};
+const protocolLabelOf = (p: string) => protocolNames[p] ?? p;
 const protocolHelp: Record<string, string> = {
   modbus: '如 192.168.0.10:502',
   opcua: '如 opc.tcp://192.168.0.10:4840',
   s7: '如 192.168.0.10:102（机架/插槽在下方配置）',
+  modbusrtu: '如 COM3 或 /dev/ttyUSB0（串口参数在下方）',
+  mqtt: '如 tcp://127.0.0.1:1883（位号地址填 topic）',
+  iec104: '如 192.168.1.10:2404（端口可省略，默认 2404）',
+};
+/** 扩展协议的额外参数示例（JSON 顶层字段，留空用后端默认值） */
+const extraHelp: Record<string, string> = {
+  modbusrtu: '{"baudRate":9600,"dataBits":8,"stopBits":1,"parity":"N","timeoutMs":1000}（parity: N/E/O）',
+  mqtt: '{"username":"u","password":"p","qos":0,"timeoutMs":2000}（订阅位号 topic，等待窗口内取最新值）',
+  iec104: '{"commonAddress":1,"timeoutMs":3000}（位号地址填十进制 IOA）',
 };
 const addressExampleMap: Record<string, string> = {
   modbus: 'HR:100 保持寄存器 / IR:100 输入寄存器 / CO:0 线圈 / DI:0 离散输入（裸数字=HR）',
   opcua: 'NodeId，如 ns=2;s=Temperature 或 ns=2;i=1001',
   s7: 'DB1.DBX0.3 / DB1.DBW2 / MW12 / I0.0（bool 须位地址，float 须 4 字节地址）',
+  modbusrtu: '同 Modbus TCP：HR:100 / IR:100 / CO:0 / DI:0',
+  mqtt: '订阅 topic，如 factory/line1/temperature（payload 按位号类型解析为数值/bool）',
+  iec104: '信息对象地址 IOA，如 100（十进制整数，靠总召唤返回匹配）',
 };
+/** 只有这三个协议需要「协议参数（JSON）」输入框 */
+const isExtendedProtocol = computed(() =>
+  ['modbusrtu', 'mqtt', 'iec104'].includes(editProtocol.value));
 const addressExample = computed(() => addressExampleMap[editProtocol.value] ?? '');
-const endpointLabel = computed(() => (editProtocol.value === 'opcua' ? '连接串 endpoint' : '主机地址 endpoint'));
-/** 工业直采重试字段列宽：opcua 无额外协议参数，三列铺满；modbus/s7 需与协议参数同行 */
-const retryFieldSpan = computed(() => (editProtocol.value === 'opcua' ? 8 : 6));
+const endpointLabel = computed(() => {
+  switch (editProtocol.value) {
+    case 'opcua': return '连接串 endpoint';
+    case 'mqtt': return 'MQTT broker 连接串';
+    case 'modbusrtu': return '串口名称';
+    default: return '主机地址 endpoint';
+  }
+});
+/** 工业直采重试字段列宽：无协议参数列的协议三列铺满；modbus/modbusrtu/s7 有参数列占 6 */
+const retryFieldSpan = computed(() =>
+  ['opcua', 'mqtt', 'iec104'].includes(editProtocol.value) ? 8 : 6);
 
 const protocolLabel = (record: ApiCollectRecord) => {
   if (record.sourceType !== 'industrial') return record.apiCode;
   try {
     const cfg = JSON.parse(record.protocolConfig ?? '{}') as IndustrialProtocolConfig;
-    const map: Record<string, string> = { modbus: 'Modbus TCP', opcua: 'OPC UA', s7: 'S7' };
-    return `${map[cfg.protocol] ?? cfg.protocol} @ ${cfg.endpoint}`;
+    return `${protocolLabelOf(cfg.protocol)} @ ${cfg.endpoint}`;
   } catch {
     return record.protocolConfig || '-';
   }
 };
 
-/** 解析任务的协议配置到编辑表单 */
+/** 解析任务的协议配置到编辑表单：已知字段单列，其余字段收进「协议参数 JSON」 */
 const parseProtocol = (record?: ApiCollectRecord) => {
-  const def = { protocol: 'modbus' as const, endpoint: '', unitId: 1, rack: 0, slot: 1 };
+  const def = { protocol: 'modbus' as IndustrialProtocol, endpoint: '', unitId: 1, rack: 0, slot: 1, extra: '' };
   if (record?.sourceType !== 'industrial' || !record.protocolConfig) return def;
   try {
-    const cfg = JSON.parse(record.protocolConfig) as Partial<IndustrialProtocolConfig>;
+    const cfg = JSON.parse(record.protocolConfig) as Record<string, unknown>;
+    const known = new Set(['protocol', 'endpoint', 'unitId', 'port', 'rack', 'slot']);
+    const extra: Record<string, unknown> = {};
+    Object.keys(cfg).forEach(k => { if (!known.has(k)) extra[k] = cfg[k]; });
     return {
-      protocol: (cfg.protocol ?? 'modbus') as 'opcua' | 'modbus' | 's7',
-      endpoint: cfg.endpoint ?? '',
-      unitId: cfg.unitId ?? 1,
-      rack: cfg.rack ?? 0,
-      slot: cfg.slot ?? 1,
+      protocol: (cfg.protocol ?? 'modbus') as IndustrialProtocol,
+      endpoint: String(cfg.endpoint ?? ''),
+      unitId: Number(cfg.unitId ?? 1),
+      rack: Number(cfg.rack ?? 0),
+      slot: Number(cfg.slot ?? 1),
+      extra: Object.keys(extra).length ? JSON.stringify(extra, null, 2) : '',
     };
   } catch {
     return def;
@@ -616,6 +751,7 @@ const openEditModal = (record?: ApiCollectRecord) => {
   editUnitId.value = proto.unitId;
   editRack.value = proto.rack;
   editSlot.value = proto.slot;
+  editExtra.value = proto.extra;
   editCron.value = record?.cron ?? '';
   editEnabled.value = record ? record.enabled === 1 : true;
   editCursorField.value = record?.cursorField ?? '';
@@ -670,12 +806,26 @@ const handleSave = async () => {
       message.warning('请填写协议连接串 endpoint');
       return;
     }
-    const cfg: IndustrialProtocolConfig = { protocol: editProtocol.value, endpoint: editEndpoint.value.trim() };
-    if (editProtocol.value === 'modbus') cfg.unitId = editUnitId.value ?? 1;
+    const cfg: Record<string, unknown> = { protocol: editProtocol.value, endpoint: editEndpoint.value.trim() };
+    if (editProtocol.value === 'modbus' || editProtocol.value === 'modbusrtu') {
+      cfg.unitId = editUnitId.value ?? 1;
+    }
     if (editProtocol.value === 's7') {
       cfg.port = 102;
       cfg.rack = editRack.value ?? 0;
       cfg.slot = editSlot.value ?? 1;
+    }
+    if (isExtendedProtocol.value && editExtra.value.trim()) {
+      try {
+        const extra = JSON.parse(editExtra.value);
+        if (!extra || typeof extra !== 'object' || Array.isArray(extra)) {
+          throw new Error('not an object');
+        }
+        Object.assign(cfg, extra);
+      } catch {
+        message.warning('协议参数必须是合法 JSON 对象');
+        return;
+      }
     }
     protocolConfig = JSON.stringify(cfg);
   } else if (!editApiCode.value) {
@@ -722,11 +872,11 @@ const handleRun = async (record: ApiCollectRecord) => {
   const res = await runCollectApi(record.id);
   if (res.code === 200) {
     message.success('执行完成！');
-    listRef.value?.loadData();
   } else {
     message.error(res.msg || '执行失败');
-    listRef.value?.loadData();
   }
+  listRef.value?.loadData();
+  loadStats();
 };
 
 const handleDelete = async (id: string) => {

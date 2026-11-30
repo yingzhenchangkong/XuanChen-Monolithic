@@ -54,7 +54,8 @@ public class LogAiServiceImpl extends ServiceImpl<LogAiMapper, LogAi> implements
         QueryWrapper<LogAi> wrapper = new QueryWrapper<>();
         if (query != null) {
             if (StringUtil.isNotEmpty(query.getUsername())) {
-                wrapper.eq("username", query.getUsername().trim());
+                // 前端操作人是输入框（非下拉），按模糊匹配；精确 eq 会让输入部分用户名永远查不到
+                wrapper.like("username", query.getUsername().trim());
             }
             if (StringUtil.isNotEmpty(query.getAction())) {
                 wrapper.eq("action", query.getAction().trim());

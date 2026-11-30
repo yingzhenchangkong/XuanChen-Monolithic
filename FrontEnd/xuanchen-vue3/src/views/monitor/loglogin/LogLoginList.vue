@@ -38,6 +38,11 @@ const handleSearch = () => {
     queryParams.beginTime = queryParams.timeRange[0];
     queryParams.endTime = queryParams.timeRange[1];
   }
+  const temp = queryParams.timeRange;
+  queryParams.timeRange = [];
+  queueMicrotask(() => {
+    queryParams.timeRange = temp;
+  });
 }
 
 const loadUserSelect = async () => {

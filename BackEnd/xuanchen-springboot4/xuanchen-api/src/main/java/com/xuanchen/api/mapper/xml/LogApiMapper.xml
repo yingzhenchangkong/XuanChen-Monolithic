@@ -45,36 +45,36 @@
         LIMIT #{limit}
     </select>
 
-    <!-- 采集维度-按天趋势（仅定时采集 trigger_type=2） -->
+    <!-- 采集维度-按天趋势（定时采集=2 + 边缘上报=4，均属采集口径） -->
     <select id="collectTrendSince" resultType="java.util.Map">
         SELECT CAST(create_time AS DATE) AS date,
                COUNT(*) AS calls,
                COALESCE(SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END), 0) AS failed,
                COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost
         FROM log_api
-        WHERE trigger_type = 2 AND create_time &gt;= #{begin}
+        WHERE trigger_type IN (2, 4) AND create_time &gt;= #{begin}
         GROUP BY CAST(create_time AS DATE)
         ORDER BY date
     </select>
 
-    <!-- 采集维度-慢接口 TOP（仅定时采集） -->
+    <!-- 采集维度-慢接口 TOP（定时采集=2 + 边缘上报=4） -->
     <select id="collectSlowTopSince" resultType="java.util.Map">
         SELECT api_code,
                COUNT(*) AS calls,
                COALESCE(ROUND(AVG(cost_ms)), 0) AS avgCost,
                COALESCE(MAX(cost_ms), 0) AS maxCost
         FROM log_api
-        WHERE trigger_type = 2 AND create_time &gt;= #{begin}
+        WHERE trigger_type IN (2, 4) AND create_time &gt;= #{begin}
         GROUP BY api_code
         ORDER BY avgCost DESC
         LIMIT #{limit}
     </select>
 
-    <!-- 采集维度-失败 TOP（仅定时采集） -->
+    <!-- 采集维度-失败 TOP（定时采集=2 + 边缘上报=4） -->
     <select id="collectFailTopSince" resultType="java.util.Map">
         SELECT api_code, COUNT(*) AS failed
         FROM log_api
-        WHERE trigger_type = 2 AND success = 0 AND create_time &gt;= #{begin}
+        WHERE trigger_type IN (2, 4) AND success = 0 AND create_time &gt;= #{begin}
         GROUP BY api_code
         ORDER BY failed DESC
         LIMIT #{limit}

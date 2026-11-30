@@ -56,6 +56,18 @@ public class LogOperationController {
                        @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                        @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
                        HttpServletRequest req) {
+        QueryWrapper<LogOperation> queryWrapper = buildQueryWrapper(logOperation);
+        queryWrapper.orderByDesc("operation_time");
+        Page<LogOperation> page = new Page<>(pageNo, pageSize);
+        IPage<LogOperation> pageList = logOperationService.page(page, queryWrapper);
+        return Result.success(pageList);
+    }
+
+    /**
+     * 构造与列表页一致的过滤条件（列表与导出共用，保证「所见即所得」）。
+     * endTime 为纯日期（yyyy-MM-dd）时按当天 23:59:59 截止——否则当天日志会被 00:00:00 边界整体排除。
+     */
+    private QueryWrapper<LogOperation> buildQueryWrapper(LogOperation logOperation) {
         QueryWrapper<LogOperation> queryWrapper = new QueryWrapper<>();
         // 用户名精确查询
         if (StringUtil.isNotEmpty(logOperation.getUserName())) {
@@ -66,30 +78,31 @@ public class LogOperationController {
             queryWrapper.eq("status", logOperation.getStatus());
         }
         // 时间区间查询
-        if (logOperation.getBeginTime() != null) {
-            queryWrapper.ge("operation_time", logOperation.getBeginTime());
+        if (StringUtil.isNotEmpty(logOperation.getBeginTime())) {
+            queryWrapper.ge("operation_time", logOperation.getBeginTime().trim());
         }
-        if (logOperation.getEndTime() != null) {
-            queryWrapper.le("operation_time", logOperation.getEndTime());
+        if (StringUtil.isNotEmpty(logOperation.getEndTime())) {
+            String endTime = logOperation.getEndTime().trim();
+            if (endTime.length() == 10) {
+                endTime = endTime + " 23:59:59";
+            }
+            queryWrapper.le("operation_time", endTime);
         }
-        queryWrapper.orderByDesc("operation_time");
-        Page<LogOperation> page = new Page<>(pageNo, pageSize);
-        IPage<LogOperation> pageList = logOperationService.page(page, queryWrapper);
-        return Result.success(pageList);
+        return queryWrapper;
     }
 
     /**
-     * 导出Excel
+     * 导出Excel（与列表页共用同一套查询条件，导出内容跟随筛选）
      *
      * @param response HTTP响应对象
      * @throws IOException IO异常
      */
     @GetMapping(value = "/exportExcel")
     @RateLimit(windowSeconds = 60, limit = 10)
-    public void exportExcel(HttpServletResponse response) throws IOException {
+    public void exportExcel(LogOperation logOperation, HttpServletResponse response) throws IOException {
         // 主键游标分批查询 + 分批写入，避免 list() 全量加载导致 OOM
         FesodSheetExportUtil.export(response, "操作日志", LogOperation.class, LogOperation::getId, (lastId, batchSize) -> {
-            QueryWrapper<LogOperation> queryWrapper = new QueryWrapper<>();
+            QueryWrapper<LogOperation> queryWrapper = buildQueryWrapper(logOperation);
             if (StringUtil.isNotEmpty(lastId)) {
                 queryWrapper.gt("id", lastId);
             }

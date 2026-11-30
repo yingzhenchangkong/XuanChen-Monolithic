@@ -48,6 +48,18 @@ public class LogLoginController {
                        @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                        @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
                        HttpServletRequest req) {
+        QueryWrapper<LogLogin> queryWrapper = buildQueryWrapper(logLogin);
+        queryWrapper.orderByDesc("login_time");
+        Page<LogLogin> page = new Page<>(pageNo, pageSize);
+        IPage<LogLogin> pageList = logLoginService.page(page, queryWrapper);
+        return Result.success(pageList);
+    }
+
+    /**
+     * 构造与列表页一致的过滤条件（列表与导出共用，保证「所见即所得」）。
+     * endTime 为纯日期（yyyy-MM-dd）时按当天 23:59:59 截止——否则当天日志会被 00:00:00 边界整体排除。
+     */
+    private QueryWrapper<LogLogin> buildQueryWrapper(LogLogin logLogin) {
         QueryWrapper<LogLogin> queryWrapper = new QueryWrapper<>();
         // 用户名精确查询
         if (StringUtil.isNotEmpty(logLogin.getUserName())) {
@@ -58,29 +70,30 @@ public class LogLoginController {
             queryWrapper.eq("status", logLogin.getStatus());
         }
         // 时间区间查询
-        if (logLogin.getBeginTime() != null) {
-            queryWrapper.ge("login_time", logLogin.getBeginTime());
+        if (StringUtil.isNotEmpty(logLogin.getBeginTime())) {
+            queryWrapper.ge("login_time", logLogin.getBeginTime().trim());
         }
-        if (logLogin.getEndTime() != null) {
-            queryWrapper.le("login_time", logLogin.getEndTime());
+        if (StringUtil.isNotEmpty(logLogin.getEndTime())) {
+            String endTime = logLogin.getEndTime().trim();
+            if (endTime.length() == 10) {
+                endTime = endTime + " 23:59:59";
+            }
+            queryWrapper.le("login_time", endTime);
         }
-        queryWrapper.orderByDesc("login_time");
-        Page<LogLogin> page = new Page<>(pageNo, pageSize);
-        IPage<LogLogin> pageList = logLoginService.page(page, queryWrapper);
-        return Result.success(pageList);
+        return queryWrapper;
     }
 
     /**
-     * 导出excel
+     * 导出excel（与列表页共用同一套查询条件，导出内容跟随筛选）
      *
      * @param response
      * @throws IOException
      */
     @GetMapping(value = "/exportExcel")
-    public void exportExcel(HttpServletResponse response) throws IOException {
+    public void exportExcel(LogLogin logLogin, HttpServletResponse response) throws IOException {
         // 主键游标分批查询 + 分批写入，避免 list() 全量加载导致 OOM
         FesodSheetExportUtil.export(response, "登录日志", LogLogin.class, LogLogin::getId, (lastId, batchSize) -> {
-            QueryWrapper<LogLogin> queryWrapper = new QueryWrapper<>();
+            QueryWrapper<LogLogin> queryWrapper = buildQueryWrapper(logLogin);
             if (StringUtil.isNotEmpty(lastId)) {
                 queryWrapper.gt("id", lastId);
             }

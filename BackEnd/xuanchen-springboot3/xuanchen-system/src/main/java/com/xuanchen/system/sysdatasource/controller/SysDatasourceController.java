@@ -1,6 +1,8 @@
 package com.xuanchen.system.sysdatasource.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.common.datasource.DatasourceUsageChecker;
 import com.xuanchen.common.entity.DatasourceOption;
 import com.xuanchen.common.exception.BusinessException;
@@ -64,15 +66,27 @@ public class SysDatasourceController {
 
     @GetMapping("/list")
     @RequiresRoles("admin")
-    public Result<List<SysDatasource>> list() {
+    public Result<IPage<SysDatasource>> list(SysDatasource datasource,
+                                             @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
+                                             @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize) {
         QueryWrapper<SysDatasource> queryWrapper = new QueryWrapper<>();
+        if (StringUtil.isNotEmpty(datasource.getDsName())) {
+            queryWrapper.like("ds_name", datasource.getDsName());
+        }
+        if (StringUtil.isNotEmpty(datasource.getDsType())) {
+            queryWrapper.eq("ds_type", datasource.getDsType());
+        }
+        if (StringUtil.isNotEmpty(datasource.getJdbcUrl())) {
+            queryWrapper.like("jdbc_url", datasource.getJdbcUrl());
+        }
         queryWrapper.orderByDesc("create_time");
-        List<SysDatasource> list = sysDatasourceService.list(queryWrapper);
-        list.forEach(ds -> {
+        Page<SysDatasource> page = new Page<>(pageNo, pageSize);
+        IPage<SysDatasource> pageList = sysDatasourceService.page(page, queryWrapper);
+        pageList.getRecords().forEach(ds -> {
             ds.setHasPassword(StringUtil.isNotEmpty(ds.getPassword()));
             ds.setPassword("");
         });
-        return Result.success(list);
+        return Result.success(pageList);
     }
 
     @PostMapping("/add")

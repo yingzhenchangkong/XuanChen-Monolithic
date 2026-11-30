@@ -30,6 +30,7 @@ export const queryFormItems = reactive([
       { label: '定时采集', value: 2 },
       { label: '测试运行', value: 3 },
       { label: '边缘推送', value: 4 },
+      { label: '子流程', value: 5 },
     ] as SelectOption[],
   },
   {

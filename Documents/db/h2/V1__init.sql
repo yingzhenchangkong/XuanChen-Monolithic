@@ -491,6 +491,7 @@ COMMENT ON COLUMN api_point.unit IS '工程单位';
 COMMENT ON COLUMN api_point.enabled IS '是否启用';
 COMMENT ON COLUMN api_point.del_flag IS '删除状态';
 CREATE UNIQUE INDEX idx_api_point_uk_point_task_code ON api_point (task_id, point_code);
+CREATE UNIQUE INDEX idx_api_point_uk_point_task_field ON api_point (task_id, field_key);
 CREATE INDEX idx_api_point_idx_point_task ON api_point (task_id);
 
 CREATE TABLE api_schedule (

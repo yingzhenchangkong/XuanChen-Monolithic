@@ -493,6 +493,7 @@ EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'工程单位',
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'是否启用', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'api_point', @level2type=N'COLUMN', @level2name=N'enabled';
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'删除状态', @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=N'api_point', @level2type=N'COLUMN', @level2name=N'del_flag';
 CREATE UNIQUE INDEX [idx_api_point_uk_point_task_code] ON [api_point] ([task_id], [point_code]);
+CREATE UNIQUE INDEX [idx_api_point_uk_point_task_field] ON [api_point] ([task_id], [field_key]);
 CREATE INDEX [idx_api_point_idx_point_task] ON [api_point] ([task_id]);
 
 CREATE TABLE [api_schedule] (

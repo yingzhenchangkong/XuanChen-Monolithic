@@ -69,6 +69,7 @@ enum ApiUrl {
   COLLECT_DELETE = '/api/collect/delete',
   COLLECT_RUN = '/api/collect/run',
   COLLECT_STATS = '/api/collect/stats',
+  COLLECT_LATEST = '/api/collect/latest',
   COLLECT_DEAD_LIST = '/api/collect/dead/list',
   COLLECT_REPLAY = '/api/collect/replay',
   COLLECT_REVIVE = '/api/collect/revive',
@@ -146,8 +147,10 @@ export const saveScheduleApi = (
   cron: string,
   enabled: boolean,
   remark: string,
+  id?: string,
 ): Promise<Result<ApiScheduleRecord>> => {
   const formData = new FormData();
+  if (id) formData.append('id', id);
   formData.append('apiCode', apiCode);
   formData.append('cron', cron);
   formData.append('enabled', enabled ? '1' : '0');
@@ -226,8 +229,10 @@ export const saveGrantApi = (
   appKey: string,
   apiCode: string,
   expireTime: string,
+  id?: string,
 ): Promise<Result<ApiGrantRecord>> => {
   const formData = new FormData();
+  if (id) formData.append('id', id);
   formData.append('appKey', appKey);
   formData.append('apiCode', apiCode);
   formData.append('expireTime', expireTime ?? '');
@@ -296,6 +301,10 @@ export const runCollectApi = (id: string): Promise<Result<{ data: unknown; costM
 /** 采集统计 */
 export const getCollectStatsApi = (days = 7): Promise<Result<ApiCollectStats>> =>
   getAction<ApiCollectStats>(`${ApiUrl.COLLECT_STATS}?days=${days}`);
+
+/** 采集任务最新值（api:latest 缓存层，供大屏/报表取数） */
+export const getCollectLatestApi = (id: string): Promise<Result<unknown>> =>
+  getAction<unknown>(`${ApiUrl.COLLECT_LATEST}?id=${encodeURIComponent(id)}`);
 
 /** 死信任务分页 */
 export const getCollectDeadListApi = (

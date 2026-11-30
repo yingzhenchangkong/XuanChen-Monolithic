@@ -77,9 +77,10 @@ public class ApiJobMirrorSync implements ApplicationRunner {
         if (!props.isBusinessMirror() || row == null || row.getId() == null) {
             return;
         }
+        // api_schedule 无业务级 retry 配置，沿用调度中心默认值
         upsert(SCHEDULE_PREFIX + row.getId(), "接口定时采集 " + row.getApiCode(),
                 "apiScheduleTask", row.getCron(), row.getEnabled(), row.getId(),
-                row.getNextRunTime(), row.getRemark());
+                row.getNextRunTime(), row.getRemark(), null, null);
     }
 
     /** api_schedule 删除后删除镜像行（无论开关，避免残留孤儿） */
@@ -94,7 +95,7 @@ public class ApiJobMirrorSync implements ApplicationRunner {
         }
         upsert(COLLECT_PREFIX + row.getId(), "采集任务 " + row.getName(),
                 "apiCollectTask", row.getCron(), row.getEnabled(), row.getId(),
-                row.getNextRunTime(), row.getRemark());
+                row.getNextRunTime(), row.getRemark(), row.getRetryMax(), row.getRetryBackoff());
     }
 
     /** api_collect 删除后删除镜像行（无论开关，避免残留孤儿） */
@@ -135,13 +136,13 @@ public class ApiJobMirrorSync implements ApplicationRunner {
         for (ApiSchedule row : schedules) {
             upsert(SCHEDULE_PREFIX + row.getId(), "接口定时采集 " + row.getApiCode(),
                     "apiScheduleTask", row.getCron(), row.getEnabled(), row.getId(),
-                    row.getNextRunTime(), row.getRemark());
+                    row.getNextRunTime(), row.getRemark(), null, null);
         }
         List<ApiCollect> collects = collectMapper.selectList(null);
         for (ApiCollect row : collects) {
             upsert(COLLECT_PREFIX + row.getId(), "采集任务 " + row.getName(),
                     "apiCollectTask", row.getCron(), row.getEnabled(), row.getId(),
-                    row.getNextRunTime(), row.getRemark());
+                    row.getNextRunTime(), row.getRemark(), row.getRetryMax(), row.getRetryBackoff());
         }
         deleteOrphans(SCHEDULE_PREFIX, schedules.stream().map(ApiSchedule::getId).toList());
         deleteOrphans(COLLECT_PREFIX, collects.stream().map(ApiCollect::getId).toList());
@@ -162,11 +163,19 @@ public class ApiJobMirrorSync implements ApplicationRunner {
 
     // ---------------- 内部工具 ----------------
 
+    /** 调度中心重试默认值（api_schedule 等无业务级配置的任务沿用） */
+    private static final int DEFAULT_RETRY_MAX = 3;
+    private static final int DEFAULT_RETRY_BACKOFF = 300;
+
     private void upsert(String jobCode, String jobName, String handler, String cron,
-                        Integer enabled, String taskId, LocalDateTime nextRunTime, String remark) {
+                        Integer enabled, String taskId, LocalDateTime nextRunTime, String remark,
+                        Integer retryMax, Integer retryBackoff) {
         LocalDateTime now = LocalDateTime.now();
         SysJob existing = jobMapper.selectOne(new QueryWrapper<SysJob>().eq("job_code", jobCode));
         int on = enabled == null || enabled == 1 ? 1 : 0;
+        // 业务级 retry 配置（api_collect）优先，缺省回落到调度中心默认，避免镜像层与业务层死信阈值不一致
+        int rMax = retryMax != null ? retryMax : DEFAULT_RETRY_MAX;
+        int rBackoff = retryBackoff != null ? retryBackoff : DEFAULT_RETRY_BACKOFF;
         if (existing == null) {
             SysJob job = new SysJob();
             job.setJobCode(jobCode);
@@ -180,8 +189,8 @@ public class ApiJobMirrorSync implements ApplicationRunner {
             job.setAllowConcurrent(0);
             job.setLockTtlSeconds(600);
             job.setTimeoutSeconds(600);
-            job.setRetryMax(3);
-            job.setRetryBackoffSeconds(300);
+            job.setRetryMax(rMax);
+            job.setRetryBackoffSeconds(rBackoff);
             job.setMisfirePolicy(1);
             job.setNextRunTime(nextRunTime == null ? now : nextRunTime);
             job.setFailCount(0);
@@ -193,12 +202,14 @@ public class ApiJobMirrorSync implements ApplicationRunner {
             job.setCreateTime(now);
             jobMapper.insert(job);
         } else {
-            // 同步调度视图：名称/cron/启停/params 以业务表为准；
+            // 同步调度视图：名称/cron/启停/params/retry 以业务表为准；
             // 不动 fail_count / dead_flag / next_run_time（由调度器与运维操作推进）
             jobMapper.update(null, new UpdateWrapper<SysJob>()
                     .eq("id", existing.getId())
                     .set("job_name", jobName).set("cron", cron).set("enabled", on)
-                    .set("params", toParams(taskId)).set("update_time", now));
+                    .set("params", toParams(taskId))
+                    .set("retry_max", rMax).set("retry_backoff_seconds", rBackoff)
+                    .set("update_time", now));
         }
     }
 

@@ -9,16 +9,8 @@
         </a-col>
         <a-col :span="12">
           <a-form-item name="dsType" label="数据源类型" required>
-            <a-select v-model:value="model.dsType" placeholder="请选择类型">
-              <a-select-option value="mysql">MySQL</a-select-option>
-              <a-select-option value="mariadb">MariaDB</a-select-option>
-              <a-select-option value="postgresql">PostgreSQL</a-select-option>
-              <a-select-option value="oracle">Oracle</a-select-option>
-              <a-select-option value="sqlserver">SQL Server</a-select-option>
-              <a-select-option value="dm">达梦 DM</a-select-option>
-              <a-select-option value="kingbase">人大金仓 Kingbase</a-select-option>
-              <a-select-option value="h2">H2</a-select-option>
-            </a-select>
+            <a-select v-model:value="model.dsType" placeholder="请选择类型"
+              :options="dsTypeOptions" :field-names="{ label: 'dictItemText', value: 'dictItemValue' }" />
           </a-form-item>
         </a-col>
       </a-row>
@@ -51,11 +43,14 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 import type { Rule } from 'ant-design-vue/es/form';
 import { message } from 'ant-design-vue';
 import XCModal from '@/components/xuanchen/XCModal.vue';
+import { getDictSelect } from '@/views/system/dict/dict.api';
+import type { SelectOption } from '@/types/api';
 import { saveSysDatasourceApi, testSysDatasourceConnectionApi, type SysDatasourceModel } from '../datasource.api';
+import { DS_TYPE_DICT_CODE } from '../datasource.data';
 
 defineProps({
   operationTitle: { type: String, default: '编辑' },
@@ -64,6 +59,12 @@ defineProps({
 const emit = defineEmits(['childOK']);
 const visible = ref(false);
 const rulesRef = ref();
+
+/** 数据源类型下拉（字典 ds_type_options，与列表页查询条件同源）；只取启用项 */
+const dsTypeOptions = ref<SelectOption[]>([]);
+onMounted(async () => {
+  dsTypeOptions.value = (await getDictSelect(DS_TYPE_DICT_CODE)).filter((o) => Number(o.status ?? 1) === 1);
+});
 
 // ant-design-vue 的 rules 必须按字段名索引，传数组会导致校验规则无法命中表单项
 const rules: Record<string, Rule[]> = {

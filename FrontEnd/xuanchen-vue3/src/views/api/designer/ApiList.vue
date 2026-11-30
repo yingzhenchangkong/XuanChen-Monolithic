@@ -66,7 +66,10 @@
         <a-switch v-model:checked="schedEnabled" />
       </a-form-item>
       <a-form-item>
-        <a-button type="primary" :loading="schedSaving" @click="handleScheduleSave">保存</a-button>
+        <a-button type="primary" :loading="schedSaving" @click="handleScheduleSave">{{ schedEditId ? '更新' : '保存' }}</a-button>
+      </a-form-item>
+      <a-form-item v-if="schedEditId">
+        <a-button @click="resetScheduleForm">取消编辑</a-button>
       </a-form-item>
       <a-form-item>
         <a-button @click="handleSchedulePreview">预览下次执行</a-button>
@@ -81,6 +84,8 @@
           </a-tag>
         </template>
         <template v-else-if="column.key === 'operation'">
+          <a @click="handleScheduleEdit(record as ApiScheduleRecord)">编辑</a>
+          <a-divider type="vertical"></a-divider>
           <a @click="handleScheduleRun(record as ApiScheduleRecord)">立即执行</a>
           <a-divider type="vertical"></a-divider>
           <a-popconfirm title="删除该定时配置？" @confirm="() => handleScheduleDelete((record as ApiScheduleRecord).id)">
@@ -156,7 +161,7 @@ const handleCreate = async () => {
     if (res.code === 200 && res.data) {
       createOpen.value = false;
       message.success('创建成功！');
-      router.push(`/openapi/design/${res.data.id}`);
+      router.push(`/apiservice/design/${res.data.id}`);
     } else {
       message.error(res.msg || '创建失败');
     }
@@ -167,7 +172,7 @@ const handleCreate = async () => {
 
 // ---------- 编辑 / 发布 / 停用 / 删除 ----------
 const handleEdit = (record: ApiRecord) => {
-  router.push(`/openapi/design/${record.id}`);
+  router.push(`/apiservice/design/${record.id}`);
 };
 
 const handlePublish = async (record: ApiRecord) => {
@@ -208,6 +213,7 @@ const schedCron = ref('');
 const schedEnabled = ref(true);
 const schedSaving = ref(false);
 const schedNext = ref('');
+const schedEditId = ref<string | undefined>(undefined);
 
 const scheduleColumns = [
   { title: 'cron', dataIndex: 'cron', width: 160 },
@@ -218,13 +224,26 @@ const scheduleColumns = [
   { title: '操作', key: 'operation', width: 150 },
 ];
 
-const openScheduleModal = async (record: ApiRecord) => {
-  scheduleApi.value = record;
+const resetScheduleForm = () => {
+  schedEditId.value = undefined;
   schedCron.value = '';
   schedEnabled.value = true;
   schedNext.value = '';
+};
+
+const openScheduleModal = async (record: ApiRecord) => {
+  scheduleApi.value = record;
+  resetScheduleForm();
   scheduleOpen.value = true;
   await loadSchedules(record.apiCode);
+};
+
+/** 回填已有定时配置到表单进行编辑（cron/启停/备注可改，执行时间由调度器推进不回填） */
+const handleScheduleEdit = (record: ApiScheduleRecord) => {
+  schedEditId.value = record.id;
+  schedCron.value = record.cron ?? '';
+  schedEnabled.value = record.enabled === 1;
+  schedNext.value = '';
 };
 
 /** 预览 cron 下次执行时间（保存前确认采集节奏） */
@@ -270,10 +289,10 @@ const handleScheduleSave = async () => {
   }
   schedSaving.value = true;
   try {
-    const res = await saveScheduleApi(scheduleApi.value.apiCode, schedCron.value.trim(), schedEnabled.value, '');
+    const res = await saveScheduleApi(scheduleApi.value.apiCode, schedCron.value.trim(), schedEnabled.value, '', schedEditId.value);
     if (res.code === 200) {
-      message.success('保存成功！');
-      schedCron.value = '';
+      message.success(schedEditId.value ? '更新成功！' : '保存成功！');
+      resetScheduleForm();
       await loadSchedules(scheduleApi.value.apiCode);
     } else {
       message.error(res.msg || '保存失败');
@@ -287,6 +306,7 @@ const handleScheduleDelete = async (id: string) => {
   const res = await deleteScheduleApi(id);
   if (res.code === 200) {
     message.success('删除成功！');
+    if (schedEditId.value === id) resetScheduleForm();
     if (scheduleApi.value) await loadSchedules(scheduleApi.value.apiCode);
   } else {
     message.error(res.msg || '删除失败');

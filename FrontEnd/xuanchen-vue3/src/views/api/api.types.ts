@@ -104,12 +104,25 @@ export interface ApiPointRecord {
 
 /** 工业协议配置（protocolConfig JSON 结构） */
 export interface IndustrialProtocolConfig {
-  protocol: 'opcua' | 'modbus' | 's7';
+  protocol: 'opcua' | 'modbus' | 's7' | 'modbusrtu' | 'mqtt' | 'iec104';
   endpoint: string;
   unitId?: number;
   port?: number;
   rack?: number;
   slot?: number;
+  /** Modbus RTU 串口参数 */
+  baudRate?: number;
+  dataBits?: number;
+  stopBits?: number;
+  parity?: 'N' | 'E' | 'O';
+  timeoutMs?: number;
+  /** MQTT 认证与订阅 */
+  clientId?: string;
+  username?: string;
+  password?: string;
+  qos?: number;
+  /** IEC 60870-5-104 公共地址 */
+  commonAddress?: number;
 }
 
 /** 采集统计（任务概览 + 执行趋势/慢接口/失败TOP） */

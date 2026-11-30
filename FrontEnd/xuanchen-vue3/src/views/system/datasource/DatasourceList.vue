@@ -1,102 +1,61 @@
 <template>
-  <div class="page-container">
-    <a-card :bordered="false">
-      <a-row :gutter="16" :justify="`space-between`" align="middle" class="mb-sm">
-        <a-col>
-          <h3 class="mb-0">数据源配置</h3>
-          <span class="text-secondary text-xs">统一数据源（sys_datasource），报表/API/大屏/代码生成共用</span>
-        </a-col>
-        <a-col>
-          <a-space>
-            <a-input-search v-model:value="keyword" placeholder="搜索名称 / 连接串" allowClear
-              style="width: 240px" @search="loadData" @press-enter="loadData" />
-            <a-button type="primary" @click="handleAdd">
-              <template #icon><PlusOutlined /></template>
-              新建数据源
-            </a-button>
-          </a-space>
-        </a-col>
-      </a-row>
+  <XCListPage :url="url" :columns="columns" :query-form-items="queryFormItems" :query-params="queryParams"
+    :selection="false" :buttons="{ add: true }" export-title="数据源配置">
+    <template #operation="{ record, handleEdit }">
+      <a @click="handleTest(record as SysDatasourceModel)">测试连接</a>
+      <a-divider type="vertical"></a-divider>
+      <a @click="handleEdit(record)">编辑</a>
+      <a-divider type="vertical"></a-divider>
+      <a-popconfirm
+        :title="`确认删除「${(record as SysDatasourceModel).dsName}」？删除后其他模块将无法引用此数据源。`"
+        placement="left" @confirm="() => handleDelete(record as SysDatasourceModel)">
+        <a class="text-danger">删除</a>
+      </a-popconfirm>
+    </template>
 
-      <a-table :columns="columns" :data-source="filtered" :pagination="pagination" row-key="id" size="middle"
-        :loading="loading">
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'volcano'">
-              {{ record.status === 1 ? '启用' : '停用' }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'password'">
-            <a-tag :color="record.hasPassword ? 'blue' : 'default'">
-              {{ record.hasPassword ? '已配置' : '未配置' }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a @click="handleTest(record)">测试连接</a>
-              <a @click="handleEdit(record)">编辑</a>
-              <a-popconfirm :title="`确认删除「${record.dsName}」？删除后其他模块将无法引用此数据源。`"
-                @confirm="handleDelete(record)">
-                <a class="text-danger">删除</a>
-              </a-popconfirm>
-            </a-space>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+    <template #bodyCell="{ column, record }">
+      <template v-if="column.dataIndex === 'hasPassword'">
+        <a-tag :color="(record as SysDatasourceModel).hasPassword ? 'blue' : 'default'">
+          {{ (record as SysDatasourceModel).hasPassword ? '已配置' : '未配置' }}
+        </a-tag>
+      </template>
+      <template v-else-if="column.dataIndex === 'status'">
+        <a-tag :color="(record as SysDatasourceModel).status === 1 ? 'green' : 'volcano'">
+          {{ (record as SysDatasourceModel).status === 1 ? '启用' : '停用' }}
+        </a-tag>
+      </template>
+    </template>
 
-    <Operation ref="refOperation" @childOK="loadData" />
-  </div>
+    <template #modals="{ operationTitle, setOperationRef, loadData }">
+      <Operation :operation-title="operationTitle" :ref="setOperationRef" @childOK="loadData" />
+    </template>
+  </XCListPage>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
 import { message } from 'ant-design-vue';
-import { PlusOutlined } from '@ant-design/icons-vue';
+
+import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import Operation from './modal/Operation.vue';
-import { deleteSysDatasourceApi, getSysDatasourceListApi, testSysDatasourceConnectionApi, type SysDatasourceModel } from './datasource.api';
+import {
+  SysDatasourceApiUrl,
+  deleteSysDatasourceApi,
+  testSysDatasourceConnectionApi,
+  type SysDatasourceModel,
+} from './datasource.api';
+import { columns, initDsTypeOptions, queryFormItems, queryParams } from './datasource.data';
 
-const refOperation = ref();
-const loading = ref(false);
-const keyword = ref('');
-const list = ref<SysDatasourceModel[]>([]);
-
-const pagination = { pageSize: 10, showSizeChanger: true, showTotal: (total: number) => `共 ${total} 条` };
-
-const filtered = computed(() => {
-  if (!keyword.value) return list.value;
-  const kw = keyword.value.toLowerCase();
-  return list.value.filter((d) =>
-    (d.dsName ?? '').toLowerCase().includes(kw) || (d.jdbcUrl ?? '').toLowerCase().includes(kw),
-  );
-});
-
-const columns = [
-  { title: '数据源名称', dataIndex: 'dsName', width: 180 },
-  { title: '类型', dataIndex: 'dsType', width: 100 },
-  { title: 'JDBC 连接串', dataIndex: 'jdbcUrl', ellipsis: true, tooltip: true },
-  { title: '用户名', dataIndex: 'username', width: 140 },
-  { title: '密码', key: 'password', width: 90 },
-  { title: '状态', key: 'status', width: 80 },
-  { title: '操作', key: 'action', width: 220, fixed: 'right' as const },
-];
-
-const loadData = async () => {
-  loading.value = true;
-  try {
-    const res = await getSysDatasourceListApi();
-    if (res.code === 200) list.value = res.data ?? [];
-  } catch { /* 错误统一处理 */ }
-  finally { loading.value = false; }
+const url = {
+  list: SysDatasourceApiUrl.LIST,
 };
 
-const handleAdd = () => refOperation.value?.add();
-const handleEdit = (record: SysDatasourceModel) => refOperation.value?.edit(record);
+// 数据源类型下拉取字典 ds_type_options
+initDsTypeOptions();
+
 const handleDelete = async (record: SysDatasourceModel) => {
   const res = await deleteSysDatasourceApi(record.id!);
   if (res.code === 200) {
     message.success('删除成功');
-    loadData();
   } else {
     message.error(res.msg ?? '删除失败');
   }
@@ -110,6 +69,4 @@ const handleTest = async (record: SysDatasourceModel) => {
     message.error(res.msg ?? '连接失败');
   }
 };
-
-onMounted(loadData);
 </script>

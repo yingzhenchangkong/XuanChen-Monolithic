@@ -1,50 +1,58 @@
 <template>
-  <a-card class="bpm-task-page">
-    <div class="bpm-task-toolbar">
-      <a-input-search v-model:value="keyword" placeholder="搜索摘要 / 节点名称" allowClear style="width: 280px"
-        @search="handleSearch" />
-      <a-button @click="loadData">
-        <ReloadOutlined /> 刷新
-      </a-button>
-    </div>
-
-    <a-table :columns="doneColumns" :data-source="rows" :loading="loading" row-key="id"
-      :pagination="pagination" @change="handleTableChange">
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'result'">
-          <a-tag :color="Number(record.result) === 1 ? 'green' : 'red'">
-            {{ Number(record.result) === 1 ? '同意' : '驳回' }}
-          </a-tag>
-        </template>
-        <template v-else-if="column.dataIndex === 'opinion'">
-          <span :title="record.opinion">{{ record.opinion || '-' }}</span>
-        </template>
-        <template v-else-if="column.dataIndex === 'handleTime'">
-          {{ record.handleTime || '-' }}
-        </template>
-        <template v-else-if="column.dataIndex === 'operation'">
-          <a @click="handleView(record as BpmTaskRecord)">
-            <EyeOutlined /> 查看
-          </a>
-        </template>
+  <XCListPage ref="listRef" :url="url" :columns="doneColumns" :query-form-items="queryFormItems"
+    :query-params="queryParams" :selection="false" card-class="bpm-task-page" @search="handleSearch">
+    <template #bodyCell="{ column, record }">
+      <template v-if="column.dataIndex === 'result'">
+        <a-tag :color="Number(record.result) === 1 ? 'green' : 'red'">
+          {{ Number(record.result) === 1 ? '同意' : '驳回' }}
+        </a-tag>
       </template>
-    </a-table>
+      <template v-else-if="column.dataIndex === 'opinion'">
+        <span :title="record.opinion">{{ record.opinion || '-' }}</span>
+      </template>
+      <template v-else-if="column.dataIndex === 'handleTime'">
+        {{ record.handleTime || '-' }}
+      </template>
+    </template>
 
-    <BpmApprovalModal v-if="activeInstanceId" :key="activeInstanceId" ref="approvalRef" mode="view" />
-  </a-card>
+    <template #operation="{ record }">
+      <a @click="handleView(record as BpmTaskRecord)">
+        <EyeOutlined /> 查看
+      </a>
+    </template>
+
+    <template #modals>
+      <BpmApprovalModal v-if="activeInstanceId" :key="activeInstanceId" ref="approvalRef" mode="view" />
+    </template>
+  </XCListPage>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref } from 'vue';
-import { EyeOutlined, ReloadOutlined } from '@ant-design/icons-vue';
+import { nextTick, reactive, ref } from 'vue';
+import { EyeOutlined } from '@ant-design/icons-vue';
 
+import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import BpmApprovalModal from '@/components/xuanchen/businessprocess/BpmApprovalModal.vue';
-import { getDoneTasksApi } from '../businessprocess.api';
+import { BpmApiUrl } from '../businessprocess.api';
 import type { BpmTaskRecord } from '../businessprocess.types';
 
-const loading = ref(false);
-const keyword = ref('');
-const rows = ref<BpmTaskRecord[]>([]);
+const listRef = ref();
+const url = { list: BpmApiUrl.TASK_DONE };
+
+/** 查询区：标签 + 输入框 + 查询/重置，样式与角色管理等标准列表页一致 */
+const queryParams = reactive({
+  pageNo: 1,
+  pageSize: 10,
+  businessSummary: '',
+});
+const queryFormItems = [
+  { name: 'businessSummary', label: '申请摘要', type: 'input' as const, placeholder: '请输入摘要 / 节点名称' },
+];
+/** XCListPage 的查询事件在重新请求前触发，先把页码归 1 */
+const handleSearch = () => {
+  queryParams.pageNo = 1;
+};
+
 const activeInstanceId = ref('');
 const approvalRef = ref();
 
@@ -58,55 +66,9 @@ const doneColumns = [
   { title: '操作', dataIndex: 'operation', align: 'center', width: 100 },
 ];
 
-const pagination = reactive({
-  current: 1,
-  pageSize: 10,
-  total: 0,
-  showSizeChanger: true,
-  showTotal: (total: number) => `共 ${total} 条`,
-});
-
-const loadData = async () => {
-  loading.value = true;
-  try {
-    const res = await getDoneTasksApi({
-      pageNo: pagination.current,
-      pageSize: pagination.pageSize,
-      businessSummary: keyword.value || undefined,
-    });
-    if (res.code === 200) {
-      rows.value = res.data?.records ?? [];
-      pagination.total = res.data?.total ?? 0;
-    }
-  } finally {
-    loading.value = false;
-  }
-};
-
-const handleSearch = () => {
-  pagination.current = 1;
-  loadData();
-};
-
-const handleTableChange = (pag: any) => {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
-  loadData();
-};
-
 const handleView = async (record: BpmTaskRecord) => {
   activeInstanceId.value = record.instanceId;
   await nextTick();
   approvalRef.value?.open({ id: record.instanceId } as any, record.instanceId);
 };
-
-onMounted(loadData);
 </script>
-
-<style scoped>
-.bpm-task-toolbar {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-</style>

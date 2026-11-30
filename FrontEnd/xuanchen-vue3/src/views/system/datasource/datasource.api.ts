@@ -1,8 +1,8 @@
 import { deleteAction, getAction, postAction } from '@/utils/httpAction';
-import type { Result } from '@/types/api';
+import type { PageResult, Result } from '@/types/api';
 
 /** 统一数据源（sys_datasource） API */
-enum SysDatasourceApiUrl {
+export enum SysDatasourceApiUrl {
   LIST = '/system/datasource/list',
   ADD = '/system/datasource/add',
   EDIT = '/system/datasource/edit',
@@ -25,8 +25,10 @@ export interface SysDatasourceModel {
   updateTime?: string;
 }
 
-export const getSysDatasourceListApi = (): Promise<Result<SysDatasourceModel[]>> =>
-  getAction<SysDatasourceModel[]>(SysDatasourceApiUrl.LIST, {});
+export const getSysDatasourceListApi = (
+  params?: Partial<SysDatasourceModel> & { pageNo?: number; pageSize?: number },
+): Promise<Result<PageResult<SysDatasourceModel>>> =>
+  getAction<PageResult<SysDatasourceModel>>(SysDatasourceApiUrl.LIST, params ?? {});
 
 export const saveSysDatasourceApi = (model: SysDatasourceModel): Promise<Result<string>> =>
   postAction<string>(model.id ? SysDatasourceApiUrl.EDIT : SysDatasourceApiUrl.ADD, model);

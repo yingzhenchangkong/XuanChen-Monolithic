@@ -2,9 +2,11 @@ package com.xuanchen.api.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xuanchen.api.entity.ApiCollect;
+import com.xuanchen.api.mapper.ApiCollectMapper;
 import com.xuanchen.api.service.IApiCollectService;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
+import com.xuanchen.common.utils.RedisUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -35,6 +37,10 @@ public class ApiCollectController {
     private IApiCollectService collectService;
     @Autowired
     private IAuthServiceCommon authServiceCommon;
+    @Autowired
+    private RedisUtil redisUtil;
+    @Autowired
+    private ApiCollectMapper collectMapper;
 
     /**
      * 任务分页列表
@@ -52,6 +58,20 @@ public class ApiCollectController {
     @GetMapping("/stats")
     public Result<Map<String, Object>> stats(@RequestParam(name = "days", defaultValue = "7") int days) {
         return Result.success(collectService.stats(days));
+    }
+
+    /**
+     * 采集任务最新值：读取 api:latest:{apiCode} 缓存层（供大屏/报表秒级取数，无需查库）
+     * 仅登录用户可读；无缓存时返回 null。
+     */
+    @GetMapping("/latest")
+    public Result<Object> latest(@RequestParam(name = "id") String id) {
+        ApiCollect task = collectMapper.selectById(id);
+        if (task == null) {
+            return Result.error("采集任务不存在或已删除！");
+        }
+        Object cached = redisUtil.get("api:latest:" + task.getApiCode());
+        return Result.success(cached);
     }
 
     /**

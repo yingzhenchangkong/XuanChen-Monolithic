@@ -15,6 +15,9 @@ import java.util.Map;
  * opcua ：{"protocol":"opcua","endpoint":"opc.tcp://127.0.0.1:4840"}
  * modbus：{"protocol":"modbus","endpoint":"127.0.0.1:502","unitId":1}
  * s7    ：{"protocol":"s7","endpoint":"192.168.0.1","port":102,"rack":0,"slot":1}
+ * modbusrtu：{"protocol":"modbusrtu","endpoint":"COM3","unitId":1,"baudRate":9600,"dataBits":8,"stopBits":1,"parity":"N"}
+ * mqtt  ：{"protocol":"mqtt","endpoint":"tcp://127.0.0.1:1883","username":"","password":"","qos":0,"timeoutMs":2000}
+ * iec104：{"protocol":"iec104","endpoint":"192.168.1.10:2404","commonAddress":1,"timeoutMs":3000}
  * </pre>
  *
  * @author XuanChen
@@ -25,9 +28,12 @@ public interface IndustrialReader {
     String PROTOCOL_OPCUA = "opcua";
     String PROTOCOL_MODBUS = "modbus";
     String PROTOCOL_S7 = "s7";
+    String PROTOCOL_MODBUSRTU = "modbusrtu";
+    String PROTOCOL_MQTT = "mqtt";
+    String PROTOCOL_IEC104 = "iec104";
 
     /**
-     * 协议标识（opcua/modbus/s7）
+     * 协议标识（opcua/modbus/s7/modbusrtu/mqtt/iec104）
      */
     String protocol();
 

@@ -36,5 +36,5 @@ export const columns = [
   { title: '下次执行', dataIndex: 'nextRunTime', align: 'center', width: 170 },
   { title: '上次执行', dataIndex: 'lastRunTime', align: 'center', width: 170 },
   { title: '健康', key: 'fail', align: 'center', width: 90 },
-  { title: '操作', dataIndex: 'operation', align: 'center', width: 240, fixed: 'right' as const },
+  { title: '操作', dataIndex: 'operation', align: 'center', width: 300, fixed: 'right' as const },
 ];

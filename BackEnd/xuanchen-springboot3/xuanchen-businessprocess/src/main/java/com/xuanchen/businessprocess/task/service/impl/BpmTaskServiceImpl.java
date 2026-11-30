@@ -55,7 +55,8 @@ public class BpmTaskServiceImpl extends ServiceImpl<BpmTaskMapper, BpmTask> impl
 
     private IPage<BpmTask> listByAssignee(IPage<BpmTask> page, String userName, Integer status,
                                          String keyword, Integer resultFilter) {
-        // 需按业务摘要模糊过滤：先查符合条件的实例ID集合
+        // 需按业务摘要/流程名模糊过滤：先查符合条件的实例ID集合。
+        // 注意：摘要无匹配时不能提前返回空——还要给节点名匹配留机会（两者是 OR 关系）
         Set<String> matchedIds = new HashSet<>();
         if (StringUtil.isNotEmpty(keyword)) {
             List<BpmInstance> matched = instanceMapper.selectList(new LambdaQueryWrapper<BpmInstance>()
@@ -65,9 +66,6 @@ public class BpmTaskServiceImpl extends ServiceImpl<BpmTaskMapper, BpmTask> impl
             if (matched != null) {
                 matched.forEach(i -> matchedIds.add(i.getId()));
             }
-            if (matchedIds.isEmpty()) {
-                return page;
-            }
         }
         final Set<String> instanceIds = matchedIds;
         LambdaQueryWrapper<BpmTask> wrapper = new LambdaQueryWrapper<>();
@@ -75,12 +73,16 @@ public class BpmTaskServiceImpl extends ServiceImpl<BpmTaskMapper, BpmTask> impl
         if (resultFilter != null) {
             wrapper.eq(BpmTask::getResult, resultFilter);
         }
-        // 仅在有关键词过滤结果时追加 IN 条件（空集合 in() 会生成非法 SQL "IN ()"）
-        if (!instanceIds.isEmpty()) {
-            wrapper.in(BpmTask::getInstanceId, instanceIds);
-        }
         if (StringUtil.isNotEmpty(keyword)) {
-            wrapper.and(w -> w.like(BpmTask::getNodeName, keyword));
+            // 命中 = (业务摘要/流程名匹配的实例) OR (节点名匹配)。
+            // 历史缺陷：旧写法是 IN(摘要匹配) AND nodeName LIKE，摘要匹配的记录
+            // 因节点名不含关键词被整体过滤掉，搜索必然返回空。
+            if (instanceIds.isEmpty()) {
+                wrapper.like(BpmTask::getNodeName, keyword);
+            } else {
+                wrapper.and(w -> w.in(BpmTask::getInstanceId, instanceIds)
+                        .or().like(BpmTask::getNodeName, keyword));
+            }
         }
         wrapper.orderByDesc(BpmTask::getCreateTime);
         return this.page(page, wrapper);

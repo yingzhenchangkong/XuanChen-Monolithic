@@ -21,7 +21,8 @@ defineProps({
   cursor: help;
   margin-left: 6px;
   font-size: 14px;
-  color: rgba(0, 0, 0, 0.35);
+  // 跟随全站主题：亮色=黑 0.35，暗色=白 0.35（App.vue 按主题写入 :root）
+  color: var(--xc-text-muted);
 
   &:hover {
     color: var(--xc-primary);

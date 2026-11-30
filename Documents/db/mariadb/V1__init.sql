@@ -305,6 +305,7 @@ CREATE TABLE `api_point` (
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '接口 工业采集位号';
 CREATE UNIQUE INDEX uk_point_task_code ON `api_point` (`task_id`, `point_code`);
+CREATE UNIQUE INDEX uk_point_task_field ON `api_point` (`task_id`, `field_key`);
 CREATE INDEX idx_point_task ON `api_point` (`task_id`);
 
 CREATE TABLE `api_schedule` (

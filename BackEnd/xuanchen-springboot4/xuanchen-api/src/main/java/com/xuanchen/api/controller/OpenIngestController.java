@@ -9,7 +9,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
@@ -29,6 +28,9 @@ import java.util.Map;
 @RestController
 public class OpenIngestController {
 
+    /** 单次上报请求体上限 4MB（1000 行 × 约 4KB 的宽松上限），防超大 body 打爆内存 */
+    private static final long MAX_BODY_BYTES = 4L * 1024 * 1024;
+
     @Autowired
     private IApiCollectService collectService;
 
@@ -37,7 +39,16 @@ public class OpenIngestController {
                                               HttpServletRequest request) {
         try {
             String key = request.getHeader("X-Ingest-Key");
-            String payload = new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            // 前置 Content-Length 校验 + 实际字节数兜底，避免超大 body 一次性读入内存
+            long declared = request.getContentLengthLong();
+            if (declared > MAX_BODY_BYTES) {
+                return Result.badRequest("上报数据过大（单次上限 4MB）！");
+            }
+            byte[] raw = request.getInputStream().readAllBytes();
+            if (raw.length > MAX_BODY_BYTES) {
+                return Result.badRequest("上报数据过大（单次上限 4MB）！");
+            }
+            String payload = new String(raw, StandardCharsets.UTF_8);
             Object body = JsonUtils.fromJson(payload, Object.class);
             List<Object> rows;
             if (body instanceof List<?> list) {

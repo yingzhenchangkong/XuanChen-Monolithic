@@ -260,9 +260,9 @@ public class ApiCollectServiceImpl extends ServiceImpl<ApiCollectMapper, ApiColl
                         IndustrialValues.deadZone(p, rawRow.get(p.getFieldKey()), pointLastValues));
             }
             List<Object> rows = List.of(row);
-            insertDataRows(task, rows, 2);
+            // 内部已写 api:latest 与 log_api，勿再重复写；传入真实耗时供统计
+            insertDataRows(task, rows, 2, System.currentTimeMillis() - start);
             markSuccess(task, now);
-            writeLatestValue(task, rows);
             log.info("[COLLECT] task={}({}) 工业直采成功 points={}", task.getName(), task.getApiCode(), points.size());
             Map<String, Object> out = new HashMap<>();
             out.put("data", rows);
@@ -285,7 +285,8 @@ public class ApiCollectServiceImpl extends ServiceImpl<ApiCollectMapper, ApiColl
         Map<String, Object> cfg = parseProtocolConfig(protocolConfig);
         String protocol = String.valueOf(cfg.get("protocol"));
         if (readers == null || !readers.containsKey(protocol)) {
-            throw new IllegalArgumentException("不支持的工业协议：" + protocol + "（仅支持 opcua/modbus/s7）");
+            throw new IllegalArgumentException("不支持的工业协议：" + protocol
+                    + "（仅支持 opcua/modbus/s7/modbusrtu/mqtt/iec104）");
         }
         Object endpoint = cfg.get("endpoint");
         if (endpoint == null || String.valueOf(endpoint).isBlank()) {
@@ -396,6 +397,7 @@ public class ApiCollectServiceImpl extends ServiceImpl<ApiCollectMapper, ApiColl
 
     @Override
     public Map<String, Object> ingest(String taskId, String ingestKey, List<Object> rows) {
+        long start = System.currentTimeMillis();
         ApiCollect task = this.getById(taskId);
         if (task == null) {
             throw new IllegalArgumentException("采集任务不存在或已删除！");
@@ -443,7 +445,7 @@ public class ApiCollectServiceImpl extends ServiceImpl<ApiCollectMapper, ApiColl
                 }
             }
         }
-        insertDataRows(task, rows, 4);
+        insertDataRows(task, rows, 4, System.currentTimeMillis() - start);
         Map<String, Object> out = new HashMap<>();
         out.put("accepted", rows.size());
         out.put("task", task.getName());
@@ -452,8 +454,10 @@ public class ApiCollectServiceImpl extends ServiceImpl<ApiCollectMapper, ApiColl
 
     /**
      * 行级落 api_data + Redis 最新值层 + 调用日志（工业直采 trigger_type=2，边缘推送=4）
+     *
+     * @param costMs 本次采集真实耗时，供统计口径使用（不能固定写 0，否则慢接口/平均耗时失真）
      */
-    private void insertDataRows(ApiCollect task, List<Object> rows, int triggerType) {
+    private void insertDataRows(ApiCollect task, List<Object> rows, int triggerType, long costMs) {
         LocalDateTime now = LocalDateTime.now();
         for (Object row : rows) {
             ApiData d = new ApiData();
@@ -467,7 +471,7 @@ public class ApiCollectServiceImpl extends ServiceImpl<ApiCollectMapper, ApiColl
         lg.setApiCode(task.getApiCode());
         lg.setTriggerType(triggerType);
         lg.setSuccess(1);
-        lg.setCostMs(0);
+        lg.setCostMs((int) Math.min(costMs, Integer.MAX_VALUE));
         lg.setCreateTime(now);
         logApiMapper.insert(lg);
     }

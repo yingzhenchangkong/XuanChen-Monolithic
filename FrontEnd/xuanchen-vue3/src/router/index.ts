@@ -173,7 +173,7 @@ export const routes = [
   },
   {
     // 数据接口编辑器：全屏独立页面（不包 Layout），由接口管理列表进入
-    path: '/openapi/design/:id',
+    path: '/apiservice/design/:id',
     name: 'apiEditor',
     component: () => import('@/views/api/designer/ApiEditor.vue'),
     meta: {
