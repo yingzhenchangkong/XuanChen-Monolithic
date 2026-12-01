@@ -2,6 +2,7 @@ package com.xuanchen.businessprocess.task.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.xuanchen.common.utils.StringUtil;
 import com.xuanchen.businessprocess.engine.BpmEngine;
@@ -40,31 +41,33 @@ public class BpmTaskServiceImpl extends ServiceImpl<BpmTaskMapper, BpmTask> impl
     private BpmSupportMapper supportMapper;
 
     @Override
-    public IPage<BpmTask> listTodo(IPage<BpmTask> page, String userName, String keyword) {
-        IPage<BpmTask> result = listByAssignee(page, userName, BpmEngine.TASK_PENDING, keyword, null);
+    public IPage<BpmTask> listTodo(IPage<BpmTask> page, String userName, String summary, String nodeName) {
+        IPage<BpmTask> result = listByAssignee(page, userName, BpmEngine.TASK_PENDING, summary, nodeName, null);
         fillSummaryAndNames(result.getRecords());
         return result;
     }
 
     @Override
-    public IPage<BpmTask> listDone(IPage<BpmTask> page, String userName, String keyword) {
-        IPage<BpmTask> result = listByAssignee(page, userName, BpmEngine.TASK_HANDLED, keyword, null);
+    public IPage<BpmTask> listDone(IPage<BpmTask> page, String userName, String summary, String nodeName) {
+        IPage<BpmTask> result = listByAssignee(page, userName, BpmEngine.TASK_HANDLED, summary, nodeName, null);
         fillSummaryAndNames(result.getRecords());
         return result;
     }
 
     private IPage<BpmTask> listByAssignee(IPage<BpmTask> page, String userName, Integer status,
-                                         String keyword, Integer resultFilter) {
-        // 需按业务摘要/流程名模糊过滤：先查符合条件的实例ID集合。
-        // 注意：摘要无匹配时不能提前返回空——还要给节点名匹配留机会（两者是 OR 关系）
+                                         String summary, String nodeName, Integer resultFilter) {
+        // 申请摘要条件：先查摘要匹配的实例ID集合。
+        // 摘要与节点名是 AND 关系（两个独立搜索框），摘要无匹配时可直接返回空页。
         Set<String> matchedIds = new HashSet<>();
-        if (StringUtil.isNotEmpty(keyword)) {
+        if (StringUtil.isNotEmpty(summary)) {
             List<BpmInstance> matched = instanceMapper.selectList(new LambdaQueryWrapper<BpmInstance>()
-                    .like(BpmInstance::getBusinessSummary, keyword)
-                    .or().like(BpmInstance::getDefinitionName, keyword)
+                    .like(BpmInstance::getBusinessSummary, summary)
                     .select(BpmInstance::getId));
             if (matched != null) {
                 matched.forEach(i -> matchedIds.add(i.getId()));
+            }
+            if (matchedIds.isEmpty()) {
+                return new Page<>(page.getCurrent(), page.getSize());
             }
         }
         final Set<String> instanceIds = matchedIds;
@@ -73,16 +76,11 @@ public class BpmTaskServiceImpl extends ServiceImpl<BpmTaskMapper, BpmTask> impl
         if (resultFilter != null) {
             wrapper.eq(BpmTask::getResult, resultFilter);
         }
-        if (StringUtil.isNotEmpty(keyword)) {
-            // 命中 = (业务摘要/流程名匹配的实例) OR (节点名匹配)。
-            // 历史缺陷：旧写法是 IN(摘要匹配) AND nodeName LIKE，摘要匹配的记录
-            // 因节点名不含关键词被整体过滤掉，搜索必然返回空。
-            if (instanceIds.isEmpty()) {
-                wrapper.like(BpmTask::getNodeName, keyword);
-            } else {
-                wrapper.and(w -> w.in(BpmTask::getInstanceId, instanceIds)
-                        .or().like(BpmTask::getNodeName, keyword));
-            }
+        if (!instanceIds.isEmpty()) {
+            wrapper.in(BpmTask::getInstanceId, instanceIds);
+        }
+        if (StringUtil.isNotEmpty(nodeName)) {
+            wrapper.like(BpmTask::getNodeName, nodeName);
         }
         wrapper.orderByDesc(BpmTask::getCreateTime);
         return this.page(page, wrapper);

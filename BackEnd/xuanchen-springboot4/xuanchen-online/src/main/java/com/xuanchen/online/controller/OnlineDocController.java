@@ -1,6 +1,7 @@
 package com.xuanchen.online.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.xuanchen.common.aspect.annotation.DictMethod;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.filemanage.entity.FileCollaborator;
@@ -60,7 +61,9 @@ public class OnlineDocController {
 
     /**
      * 分页列表（本人创建 + 我是协作者；admin 全部）
+     * @DictMethod：触发 DictAspect 把属主登录名批量翻译为 sys_account.nick_name，回填 username_dictText
      */
+    @DictMethod
     @GetMapping("/list")
     public Result<Page<OnlineDocVO>> list(@RequestParam(name = "pageNo", defaultValue = "1") long pageNo,
                                           @RequestParam(name = "pageSize", defaultValue = "10") long pageSize,

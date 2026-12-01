@@ -1,4 +1,9 @@
 import { reactive } from 'vue';
+import type { SelectOption } from '@/types/api';
+import { getDictSelect } from '@/views/system/dict/dict.api';
+
+/** 文件类型筛选字典编码（sys_dict，运维可在字典管理中增删筛选项） */
+export const FILE_TYPE_DICT_CODE = 'file_type_options';
 
 /** 文件大小格式化（字节 → 可读） */
 export const formatFileSize = (size?: number): string => {
@@ -67,23 +72,24 @@ export const queryParams = reactive<Record<string, unknown>>({
 
 /** 查询配置 */
 export const queryFormItems = reactive([
-  { name: 'keyword', label: '文件名', type: 'input' as const, placeholder: '请输入文件名关键字' },
+  { name: 'keyword', label: '文件名', type: 'input' as const, placeholder: '请输入文件名' },
   {
     name: 'ext',
     label: '类型',
     type: 'select' as const,
     placeholder: '请选择类型',
-    options: [
-      { label: '图片', value: 'jpg' },
-      { label: 'PDF', value: 'pdf' },
-      { label: 'Word', value: 'docx' },
-      { label: 'Excel', value: 'xlsx' },
-      { label: 'PPT', value: 'pptx' },
-      { label: '文本', value: 'txt' },
-      { label: '压缩包', value: 'zip' },
-    ],
+    options: [] as SelectOption[],
+    fieldNames: { label: 'dictItemText', value: 'dictItemValue' },
   },
 ]);
+
+/** 从字典加载文件类型下拉（页面 onMounted 调用一次）；只取启用项，停用类型不出现在下拉 */
+export const initFileTypeOptions = async () => {
+  const item = queryFormItems.find((i) => i.name === 'ext');
+  if (item) {
+    item.options = (await getDictSelect(FILE_TYPE_DICT_CODE)).filter((o) => Number(o.status ?? 1) === 1);
+  }
+};
 
 /** 列表列定义 */
 export const columns = [

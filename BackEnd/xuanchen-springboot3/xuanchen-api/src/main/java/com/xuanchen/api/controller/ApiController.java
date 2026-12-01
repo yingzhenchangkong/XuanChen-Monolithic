@@ -67,8 +67,10 @@ public class ApiController {
     @GetMapping("/list")
     public Result<Page<Api>> list(@RequestParam(name = "pageNo", defaultValue = "1") long pageNo,
                                       @RequestParam(name = "pageSize", defaultValue = "10") long pageSize,
-                                      @RequestParam(name = "keyword", required = false) String keyword) {
-        return Result.success(apiService.pageList(pageNo, pageSize, keyword));
+                                      @RequestParam(name = "apiCode", required = false) String apiCode,
+                                      @RequestParam(name = "apiName", required = false) String apiName,
+                                      @RequestParam(name = "status", required = false) Integer status) {
+        return Result.success(apiService.pageList(pageNo, pageSize, apiCode, apiName, status));
     }
 
     /**

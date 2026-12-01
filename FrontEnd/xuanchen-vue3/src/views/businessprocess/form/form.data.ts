@@ -12,9 +12,9 @@ export const queryParams = reactive<Record<string, unknown>>({
 export const queryFormItems = reactive([
   {
     name: 'keyword',
-    label: '名称',
+    label: '表单名称',
     type: 'input' as const,
-    placeholder: '按表单名称搜索',
+    placeholder: '请输入表单名称',
   },
 ]);
 

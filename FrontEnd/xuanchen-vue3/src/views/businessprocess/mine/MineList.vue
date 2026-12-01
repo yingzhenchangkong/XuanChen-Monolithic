@@ -58,11 +58,13 @@ const url = { list: BpmApiUrl.INSTANCE_MINE };
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
+  definitionName: '',
   businessSummary: '',
   status: undefined as number | undefined,
 });
 const queryFormItems = [
-  { name: 'businessSummary', label: '申请摘要', type: 'input' as const, placeholder: '请输入摘要 / 流程名称' },
+  { name: 'definitionName', label: '流程名称', type: 'input' as const, placeholder: '请输入流程名称' },
+  { name: 'businessSummary', label: '申请摘要', type: 'input' as const, placeholder: '请输入申请摘要' },
   {
     name: 'status',
     label: '状态',

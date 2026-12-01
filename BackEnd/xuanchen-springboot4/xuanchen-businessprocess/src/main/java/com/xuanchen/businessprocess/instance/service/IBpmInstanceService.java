@@ -27,7 +27,7 @@ public interface IBpmInstanceService extends IService<BpmInstance> {
     /**
      * 我的申请分页
      */
-    IPage<BpmInstance> listMine(IPage<BpmInstance> page, String userName, Integer status, String keyword);
+    IPage<BpmInstance> listMine(IPage<BpmInstance> page, String userName, Integer status, String summary, String definitionName);
 
     /**
      * 审批历史时间线（含操作人姓名回填）

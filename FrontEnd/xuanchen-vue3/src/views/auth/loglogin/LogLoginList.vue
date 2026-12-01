@@ -19,7 +19,7 @@ import XCListPage from '@/components/xuanchen/XCListPage.vue';
 
 import { queryParams, queryFormItems, columns } from './loglogin.data';
 import { LogLoginApiUrl } from './loglogin.api';
-import { getUserSelect } from '@/views/system/account/account.api';
+import { getUserSelectOptions } from '@/views/system/account/account.api';
 import { getDictSelect } from '@/views/system/dict/dict.api';
 
 /** 列表接口 */
@@ -41,7 +41,7 @@ const handleSearch = () => {
 }
 
 const loadUserSelect = async () => {
-  queryFormItems[0]!.options = await getUserSelect();
+  queryFormItems[0]!.options = await getUserSelectOptions();
 };
 loadUserSelect();
 const loadStatus = async () => {

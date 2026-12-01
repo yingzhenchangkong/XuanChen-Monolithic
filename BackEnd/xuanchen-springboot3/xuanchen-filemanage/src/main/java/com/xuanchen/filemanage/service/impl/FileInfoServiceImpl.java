@@ -287,7 +287,16 @@ public class FileInfoServiceImpl extends ServiceImpl<FileInfoMapper, FileInfo> i
             queryWrapper.like("original_name", keyword);
         }
         if (StringUtil.isNotEmpty(ext)) {
-            queryWrapper.eq("ext", ext.toLowerCase());
+            //支持逗号分隔的扩展名分组（字典 value 如 "jpg,png,gif"），按组 IN 匹配；单值与原 eq 行为一致
+            List<String> exts = Arrays.stream(ext.split(","))
+                    .map(String::trim)
+                    .filter(StringUtil::isNotEmpty)
+                    .map(s -> s.toLowerCase(Locale.ROOT))
+                    .distinct()
+                    .toList();
+            if (!exts.isEmpty()) {
+                queryWrapper.in("ext", exts);
+            }
         }
         queryWrapper.orderByDesc("create_time");
         return this.page(new Page<>(pageNo, pageSize), queryWrapper);

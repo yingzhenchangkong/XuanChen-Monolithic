@@ -18,7 +18,7 @@ public interface IApiCollectService {
     /**
      * 任务分页列表
      */
-    Page<ApiCollect> pageList(long pageNo, long pageSize, String keyword);
+    Page<ApiCollect> pageList(long pageNo, long pageSize, String name, String apiCode, Integer enabled);
 
     /**
      * 新建/编辑采集任务（保存时按 cron 计算下次执行时间）
@@ -65,7 +65,7 @@ public interface IApiCollectService {
     /**
      * 死信任务分页（连续失败超过重试上限，调度已跳过）
      */
-    Page<ApiCollect> deadPage(long pageNo, long pageSize, String keyword);
+    Page<ApiCollect> deadPage(long pageNo, long pageSize, String name, String apiCode, Integer enabled);
 
     /**
      * 死信重放：重置死信标志与失败计数并立即执行一次（失败会按退避重新计数）

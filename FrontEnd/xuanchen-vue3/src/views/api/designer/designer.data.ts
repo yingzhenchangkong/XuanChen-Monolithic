@@ -1,20 +1,43 @@
 /** 开放接口列表页配置（ApiList.vue） */
 import { reactive } from 'vue';
 
-/** 查询参数（字段名对应后端 @RequestParam：keyword） */
+/** 查询参数（字段名对应后端 @RequestParam：apiCode/apiName/status） */
 export const queryParams = reactive<Record<string, unknown>>({
-  keyword: '',
+  apiCode: '',
+  apiName: '',
+  status: undefined,
   pageNo: 1,
   pageSize: 10,
 });
 
+/** 状态映射（与 ApiList.vue 的 statusText/statusColor 保持一致：0草稿 1已发布 2已停用） */
+export const STATUS_OPTIONS = [
+  { label: '草稿', value: 0 },
+  { label: '已发布', value: 1 },
+  { label: '已停用', value: 2 },
+];
+
 /** 查询配置 */
 export const queryFormItems = reactive([
   {
-    name: 'keyword',
-    label: '关键字',
+    name: 'apiCode',
+    label: '接口编码',
     type: 'input' as const,
-    placeholder: '按名称/编码搜索',
+    placeholder: '按接口编码搜索',
+  },
+  {
+    name: 'apiName',
+    label: '接口名称',
+    type: 'input' as const,
+    placeholder: '按接口名称搜索',
+  },
+  {
+    name: 'status',
+    label: '状态',
+    type: 'select' as const,
+    placeholder: '请选择状态',
+    options: STATUS_OPTIONS,
+    width: '130px',
   },
 ]);
 

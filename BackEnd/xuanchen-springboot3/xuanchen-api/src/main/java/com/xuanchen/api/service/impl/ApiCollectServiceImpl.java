@@ -88,10 +88,16 @@ public class ApiCollectServiceImpl extends ServiceImpl<ApiCollectMapper, ApiColl
     private final Map<String, Object> pointLastValues = new ConcurrentHashMap<>();
 
     @Override
-    public Page<ApiCollect> pageList(long pageNo, long pageSize, String keyword) {
+    public Page<ApiCollect> pageList(long pageNo, long pageSize, String name, String apiCode, Integer enabled) {
         QueryWrapper<ApiCollect> qw = new QueryWrapper<>();
-        if (StringUtil.isNotEmpty(keyword)) {
-            qw.like("name", keyword).or().like("api_code", keyword);
+        if (StringUtil.isNotEmpty(name)) {
+            qw.like("name", name);
+        }
+        if (StringUtil.isNotEmpty(apiCode)) {
+            qw.like("api_code", apiCode);
+        }
+        if (enabled != null) {
+            qw.eq("enabled", enabled);
         }
         qw.orderByDesc("update_time", "create_time");
         return this.page(new Page<>(pageNo, pageSize), qw);
@@ -324,11 +330,17 @@ public class ApiCollectServiceImpl extends ServiceImpl<ApiCollectMapper, ApiColl
     }
 
     @Override
-    public Page<ApiCollect> deadPage(long pageNo, long pageSize, String keyword) {
+    public Page<ApiCollect> deadPage(long pageNo, long pageSize, String name, String apiCode, Integer enabled) {
         QueryWrapper<ApiCollect> qw = new QueryWrapper<>();
         qw.eq("dead_flag", 1);
-        if (StringUtil.isNotEmpty(keyword)) {
-            qw.and(w -> w.like("name", keyword).or().like("api_code", keyword));
+        if (StringUtil.isNotEmpty(name)) {
+            qw.like("name", name);
+        }
+        if (StringUtil.isNotEmpty(apiCode)) {
+            qw.like("api_code", apiCode);
+        }
+        if (enabled != null) {
+            qw.eq("enabled", enabled);
         }
         qw.orderByDesc("dead_time", "update_time");
         return this.page(new Page<>(pageNo, pageSize), qw);

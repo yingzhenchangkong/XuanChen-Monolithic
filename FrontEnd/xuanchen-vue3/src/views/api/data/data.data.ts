@@ -14,7 +14,7 @@ export const queryFormItems = reactive([
     name: 'apiCode',
     label: '接口编码',
     type: 'input' as const,
-    placeholder: '按来源接口编码筛选',
+    placeholder: '请输入接口编码',
   },
 ]);
 

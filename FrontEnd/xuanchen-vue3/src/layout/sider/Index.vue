@@ -1,8 +1,8 @@
 <template>
   <a-layout-sider v-model:collapsed="collapsed" :trigger="null" collapsible class="xc-sider">
     <div class="logo">
+      <img :src="logoUrl" class="logoImg" alt="萱晨管理系统 Logo" />
       <h2 v-if="show">萱晨管理系统</h2>
-      <h2 v-else>萱晨</h2>
     </div>
     <!-- 菜单独立滚动：长菜单不撑高整页，选中末项时不会带动右侧页面一起滚动 -->
     <div class="menu-scroll">
@@ -15,6 +15,7 @@
 import { computed, ref, watch } from 'vue';
 import Menu from './modules/Menu.vue';
 import { useCollapsedStore } from '@/stores';
+import logoUrl from '@/assets/images/logo.png';
 
 const collapsedStore = useCollapsedStore();
 const collapsed = computed(() => collapsedStore.getCollapsed);
@@ -52,6 +53,17 @@ watch(() => collapsed.value, (collapsed: boolean) => {
   height: 32px;
   margin: 16px;
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.logoImg {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  object-fit: contain;
 }
 
 .menu-scroll {
@@ -75,6 +87,7 @@ watch(() => collapsed.value, (collapsed: boolean) => {
   height: 32px;
   line-height: 32px;
   margin-bottom: 0px;
+  white-space: nowrap;
 }
 </style>
 

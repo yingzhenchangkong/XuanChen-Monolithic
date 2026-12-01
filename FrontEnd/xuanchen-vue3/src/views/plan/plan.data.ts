@@ -1,5 +1,5 @@
 import { reactive, ref } from 'vue';
-import { getUserSelect } from '@/views/system/account/account.api';
+import { getUserSelect, accountOptionFilter } from '@/views/system/account/account.api';
 import type { SelectOption } from '@/types/api';
 
 /** 后端 /system/account/select 返回的原始字段（前端会重映射成 SelectOption） */
@@ -48,12 +48,12 @@ export const accountLabelOf = (userName: unknown): string => {
 };
 
 /** 项目列表查询参数（XCQueryForm 就地修改该对象） */
-export const queryParams = reactive({ projectName: '', ownerUserName: '' });
+export const queryParams = reactive({ projectName: '', ownerUserName: undefined as string | undefined });
 
 export const queryFormItems = reactive([
   { name: 'projectName', label: '项目名称', type: 'input' as const, placeholder: '请输入项目名称' },
   { name: 'ownerUserName', label: '负责人', type: 'select' as const, placeholder: '请选择负责人',
-    options: [] as SelectOption[], allowClear: true, showSearch: true, optionFilterProp: 'label' },
+    options: [] as SelectOption[], allowClear: true, showSearch: true, filterOption: accountOptionFilter },
 ]);
 
 export const columnsIndex = [

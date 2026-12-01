@@ -45,10 +45,12 @@ const url = { list: BpmApiUrl.TASK_TODO };
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
+  nodeName: '',
   businessSummary: '',
 });
 const queryFormItems = [
-  { name: 'businessSummary', label: '申请摘要', type: 'input' as const, placeholder: '请输入摘要 / 节点名称' },
+  { name: 'nodeName', label: '节点名称', type: 'input' as const, placeholder: '请输入节点名称' },
+  { name: 'businessSummary', label: '申请摘要', type: 'input' as const, placeholder: '请输入申请摘要' },
 ];
 /** XCListPage 的查询事件在重新请求前触发，先把页码归 1 */
 const handleSearch = () => {

@@ -19,10 +19,17 @@
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
 import { queryParams, queryFormItems, columns, ACTION_OPTIONS, MODULE_OPTIONS } from './aiaudit.data';
 import { AiAuditApiUrl } from './aiaudit.api';
+import { getUserSelectOptions } from '@/views/system/account/account.api';
 
 const url = {
   list: AiAuditApiUrl.INDEX_LIST,
 };
+
+/** 操作人下拉：显示中文昵称，查询值仍为登录名 */
+void getUserSelectOptions().then((options) => {
+  const item = queryFormItems.find((it) => it.name === 'username');
+  if (item) item.options = options;
+});
 
 // ---------- 文案映射 ----------
 const actionText = (action?: string) =>

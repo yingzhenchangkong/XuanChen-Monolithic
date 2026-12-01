@@ -43,7 +43,7 @@ public class BpmTaskController {
                                       HttpServletRequest request) {
         String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         return Result.success(taskService.listTodo(new Page<>(pageNo, pageSize), userName,
-                query.getBusinessSummary()));
+                query.getBusinessSummary(), query.getNodeName()));
     }
 
     /**
@@ -56,7 +56,7 @@ public class BpmTaskController {
                                       HttpServletRequest request) {
         String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         return Result.success(taskService.listDone(new Page<>(pageNo, pageSize), userName,
-                query.getBusinessSummary()));
+                query.getBusinessSummary(), query.getNodeName()));
     }
 
     /**

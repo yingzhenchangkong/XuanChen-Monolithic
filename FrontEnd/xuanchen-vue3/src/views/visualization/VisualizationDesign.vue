@@ -1,26 +1,19 @@
 <template>
   <a-card>
-    <div class="bs-gallery-head">
-      <a-space>
-        <a-input v-model:value="keyword" placeholder="按名称/编码搜索" allowClear style="width: 240px"
-          @press-enter="loadData" @change="onKeywordClear" />
-        <a-button type="primary" @click="loadData">
-          <template #icon>
-            <SearchOutlined />
-          </template>查询
-        </a-button>
-      </a-space>
-      <a-space>
-        <a-button type="primary" @click="handleAdd">
-          <template #icon>
-            <PlusOutlined />
-          </template>新建设计
-        </a-button>
-      </a-space>
+    <!-- 查询区：与报表列表一致的 XCQueryForm 样式（名称/编码/状态） -->
+    <XCQueryForm :modelValue="queryParams" :formItems="queryFormItems" @search="loadData" @reset="loadData" />
+
+    <!-- 按钮区：独立一行蓝色「新增」按钮，与报表列表一致 -->
+    <div class="btn-style">
+      <a-button type="primary" @click="handleAdd">
+        <template #icon>
+          <PlusOutlined />
+        </template>新增
+      </a-button>
     </div>
 
     <a-spin :spinning="loading">
-      <a-empty v-if="!records.length && !loading" description="还没有大屏，点击右上角「新建设计」开始" style="margin: 60px 0" />
+      <a-empty v-if="!records.length && !loading" description="还没有大屏，点击「新增」开始" style="margin: 60px 0" />
       <div class="bs-gallery">
         <div v-for="record in records" :key="record.id" class="bs-card">
           <div class="bs-card-cover" @click="handleDesign(record)">
@@ -132,16 +125,20 @@
 </template>
 
 <script setup lang="ts">
-import { h, onMounted, ref } from 'vue';
+import { h, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Modal, message } from 'ant-design-vue';
 
+import XCQueryForm from '@/components/xuanchen/XCQueryForm.vue';
 import Operation from './modal/Operation.vue';
 import {
   VisualizationApiUrl, cancelScreenHomeApi, copyScreenApi, deleteScreenApi,
   publishScreenApi, setScreenHomeApi, unpublishScreenApi,
 } from './visualization.api';
-import { screenStatusColor, screenStatusText, screenTypeColor, screenTypeText } from './visualization.data';
+import {
+  screenStatusColor, screenStatusText, screenStatusOptions,
+  screenTypeColor, screenTypeText,
+} from './visualization.data';
 import { getAction } from '@/utils/httpAction';
 import { getImageView } from '@/utils/ImageUtil';
 import type { VisualizationRecord } from './visualization.types';
@@ -150,19 +147,31 @@ import type { PageResult } from '@/types/api';
 const router = useRouter();
 const records = ref<VisualizationRecord[]>([]);
 const loading = ref(false);
-const keyword = ref('');
 const operationTitle = ref('');
 const operationRef = ref<{ add: () => void; edit: (record: VisualizationRecord) => void } | null>(null);
+
+/** 查询参数（与报表列表一致：名称/编码/状态；select 字段初值 undefined） */
+const queryParams = reactive<Record<string, unknown>>({
+  screenName: '',
+  screenCode: '',
+  status: undefined as number | undefined,
+});
+/** 查询条件：名称、编码、状态 */
+const queryFormItems = [
+  { name: 'screenName', label: '大屏名称', type: 'input' as const, placeholder: '请输入大屏名称' },
+  { name: 'screenCode', label: '大屏编码', type: 'input' as const, placeholder: '请输入大屏编码' },
+  { name: 'status', label: '状态', type: 'select' as const, placeholder: '请选择状态', options: screenStatusOptions },
+];
 
 const loadData = async () => {
   loading.value = true;
   try {
-    const kw = keyword.value.trim();
     const res = await getAction<PageResult<VisualizationRecord>>(VisualizationApiUrl.INDEX_LIST, {
       pageNo: 1,
       pageSize: 100,
-      screenName: kw || undefined,
-      screenCode: kw || undefined,
+      screenName: queryParams.screenName || undefined,
+      screenCode: queryParams.screenCode || undefined,
+      status: queryParams.status ?? undefined,
     });
     if (res.code === 200 && res.data) {
       records.value = res.data.records ?? [];
@@ -174,10 +183,6 @@ const loadData = async () => {
   } finally {
     loading.value = false;
   }
-};
-
-const onKeywordClear = () => {
-  if (!keyword.value) loadData();
 };
 
 const handleAdd = () => {
@@ -307,13 +312,6 @@ onMounted(loadData);
 </script>
 
 <style scoped>
-.bs-gallery-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
 .bs-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));

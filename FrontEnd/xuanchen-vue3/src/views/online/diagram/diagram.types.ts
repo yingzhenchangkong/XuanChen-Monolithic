@@ -5,6 +5,8 @@ export interface OnlineDocRecord {
   /** 快照 JSON（列表接口不返回，详情接口返回） */
   snapshot?: string;
   createBy?: string;
+  /** 创建人中文昵称（后端字典翻译回填） */
+  createBy_dictText?: string | null;
   createTime?: string;
   updateBy?: string;
   updateTime?: string;

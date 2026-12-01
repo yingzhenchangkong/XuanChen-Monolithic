@@ -1,6 +1,7 @@
 package com.xuanchen.online.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.xuanchen.common.aspect.annotation.DictMethod;
 import com.xuanchen.common.entity.Result;
 import com.xuanchen.common.service.IAuthServiceCommon;
 import com.xuanchen.online.entity.OnlineMindmap;
@@ -37,7 +38,9 @@ public class MindmapController {
 
     /**
      * 分页列表（本人全部 + admin 全部）
+     * @DictMethod：触发 DictAspect 把 createBy 登录名批量翻译为 sys_account.nick_name，回填 createBy_dictText
      */
+    @DictMethod
     @GetMapping("/list")
     public Result<Page<OnlineMindmap>> list(@RequestParam(name = "pageNo", defaultValue = "1") long pageNo,
                                           @RequestParam(name = "pageSize", defaultValue = "10") long pageSize,

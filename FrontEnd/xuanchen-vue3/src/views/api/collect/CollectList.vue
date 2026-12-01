@@ -38,31 +38,31 @@
           </a-button>
         </template>
 
-        <template #enabled="{ record }">
-          <a-tag :color="(record as ApiCollectRecord).enabled === 1 ? 'green' : 'default'">
-            {{ (record as ApiCollectRecord).enabled === 1 ? '启用' : '停用' }}
-          </a-tag>
-        </template>
-
-        <template #fail="{ record }">
-          <a-tooltip :title="(record as ApiCollectRecord).lastError || ''">
-            <a-tag v-if="(record as ApiCollectRecord).deadFlag === 1" color="red">死信</a-tag>
-            <a-tag v-else-if="(record as ApiCollectRecord).failCount" color="orange">
-              失败{{ (record as ApiCollectRecord).failCount }}次
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'enabled'">
+            <a-tag :color="(record as ApiCollectRecord).enabled === 1 ? 'green' : 'default'">
+              {{ (record as ApiCollectRecord).enabled === 1 ? '启用' : '停用' }}
             </a-tag>
-            <a-tag v-else color="green">正常</a-tag>
-          </a-tooltip>
-        </template>
-
-        <template #cursor="{ record }">
-          <template v-if="(record as ApiCollectRecord).sourceType === 'industrial'">
-            <a-tag color="purple">工业直采</a-tag>
-            {{ protocolLabel((record as ApiCollectRecord)) }}
           </template>
-          <template v-else-if="(record as ApiCollectRecord).cursorField">
-            {{ (record as ApiCollectRecord).cursorField }}={{ (record as ApiCollectRecord).cursorValue ?? '-' }}
+          <template v-else-if="column.key === 'fail'">
+            <a-tooltip :title="(record as ApiCollectRecord).lastError || ''">
+              <a-tag v-if="(record as ApiCollectRecord).deadFlag === 1" color="red">死信</a-tag>
+              <a-tag v-else-if="(record as ApiCollectRecord).failCount" color="orange">
+                失败{{ (record as ApiCollectRecord).failCount }}次
+              </a-tag>
+              <a-tag v-else color="green">正常</a-tag>
+            </a-tooltip>
           </template>
-          <span v-else style="color:#999">全量</span>
+          <template v-else-if="column.key === 'cursor'">
+            <template v-if="(record as ApiCollectRecord).sourceType === 'industrial'">
+              <a-tag color="purple">工业直采</a-tag>
+              {{ protocolLabel((record as ApiCollectRecord)) }}
+            </template>
+            <template v-else-if="(record as ApiCollectRecord).cursorField">
+              {{ (record as ApiCollectRecord).cursorField }}={{ (record as ApiCollectRecord).cursorValue ?? '-' }}
+            </template>
+            <span v-else style="color:#999">全量</span>
+          </template>
         </template>
 
         <template #operation="{ record }">
@@ -100,9 +100,9 @@
     <a-tab-pane key="dead" tab="死信任务">
       <a-alert type="warning" show-icon style="margin-bottom: 12px"
         message="连续失败超过重试上限的任务进入死信，调度器已跳过；可重放（重置并立即执行）或恢复调度（等待 cron 到点）。" />
-      <div style="display: flex; gap: 8px; margin-bottom: 12px; align-items: center">
-        <a-input-search v-model:value="deadKeyword" placeholder="按任务名称/接口编码搜索" style="width: 260px"
-          allow-clear @search="onDeadSearch" />
+      <XCQueryForm v-model:model-value="deadQueryParams" :form-items="deadQueryItems" @search="onDeadSearch"
+        @reset="onDeadReset" />
+      <div style="display: flex; gap: 8px; margin-bottom: 12px">
         <a-button :disabled="deadSelectedIds.length === 0" :loading="deadBatchLoading"
           @click="handleBatchReplay">批量重放（{{ deadSelectedIds.length }}）</a-button>
         <a-button :disabled="deadSelectedIds.length === 0" :loading="deadBatchLoading"
@@ -431,6 +431,7 @@ import {
 } from '@ant-design/icons-vue';
 
 import XCListPage from '@/components/xuanchen/XCListPage.vue';
+import XCQueryForm from '@/components/xuanchen/XCQueryForm.vue';
 import XCTipIcon from '@/components/xuanchen/XCTipIcon.vue';
 import {
   deleteCollectApi,
@@ -455,7 +456,7 @@ import type {
   IndustrialProtocolConfig,
   OpenDocRecord,
 } from '../designer.api';
-import { columns, queryFormItems, queryParams } from './collect.data';
+import { COLLECT_ENABLED_OPTIONS, columns, queryFormItems, queryParams } from './collect.data';
 
 const listRef = ref();
 
@@ -482,7 +483,24 @@ const loadStats = async () => {
 // ---------- 死信页签 ----------
 const deadRows = ref<ApiCollectRecord[]>([]);
 const deadLoading = ref(false);
-const deadKeyword = ref('');
+const deadQueryParams = reactive<Record<string, unknown>>({
+  name: undefined,
+  apiCode: undefined,
+  enabled: undefined,
+});
+/** 死信查询配置：与标准列表查询区同款（XCQueryForm 渲染） */
+const deadQueryItems = [
+  { name: 'name', label: '任务名称', type: 'input' as const, placeholder: '请输入任务名称' },
+  { name: 'apiCode', label: '接口编码', type: 'input' as const, placeholder: '请输入接口编码' },
+  {
+    name: 'enabled',
+    label: '状态',
+    type: 'select' as const,
+    placeholder: '请选择状态',
+    options: COLLECT_ENABLED_OPTIONS,
+    width: '130px',
+  },
+];
 const deadSelectedIds = ref<string[]>([]);
 const deadBatchLoading = ref(false);
 const deadPager = reactive({
@@ -505,7 +523,9 @@ const deadColumns = [
 const loadDead = async () => {
   deadLoading.value = true;
   try {
-    const res = await getCollectDeadListApi(deadPager.current, deadPager.pageSize, deadKeyword.value.trim());
+    const res = await getCollectDeadListApi(deadPager.current, deadPager.pageSize,
+      deadQueryParams.name as string | undefined, deadQueryParams.apiCode as string | undefined,
+      deadQueryParams.enabled as number | undefined);
     if (res.code === 200 && res.data) {
       deadRows.value = (res.data.records ?? []) as ApiCollectRecord[];
       deadPager.total = Number(res.data.total ?? 0);
@@ -522,6 +542,12 @@ const onDeadSearch = () => {
   deadPager.current = 1;
   deadSelectedIds.value = [];
   loadDead();
+
+};
+
+/** 重置：XCQueryForm 已把查询字段置为 undefined，这里只需重置分页并重查 */
+const onDeadReset = () => {
+  onDeadSearch();
 };
 
 const onDeadSelectChange = (keys: (string | number)[]) => {

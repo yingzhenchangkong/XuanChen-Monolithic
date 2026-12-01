@@ -62,7 +62,7 @@ public class BpmInstanceController {
                                           HttpServletRequest request) {
         String userName = authServiceCommon.getUserNameByToken(request.getHeader("XC-ACCESS-TOKEN"));
         return Result.success(instanceService.listMine(new Page<>(pageNo, pageSize),
-                userName, query.getStatus(), query.getBusinessSummary()));
+                userName, query.getStatus(), query.getBusinessSummary(), query.getDefinitionName()));
     }
 
     /**

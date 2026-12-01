@@ -14,10 +14,12 @@
       </a-button>
     </template>
 
-    <template #status="{ record }">
-      <a-tag :color="(record as ApiConsumerRecord).status === 1 ? 'green' : 'red'">
-        {{ (record as ApiConsumerRecord).status === 1 ? '启用' : '停用' }}
-      </a-tag>
+    <template #bodyCell="{ column, record }">
+      <template v-if="column.dataIndex === 'status'">
+        <a-tag :color="(record as ApiConsumerRecord).status === 1 ? 'green' : 'red'">
+          {{ (record as ApiConsumerRecord).status === 1 ? '启用' : '停用' }}
+        </a-tag>
+      </template>
     </template>
 
     <template #operation="{ record }">

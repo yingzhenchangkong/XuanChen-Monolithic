@@ -1,20 +1,42 @@
 /** 采集任务列表页配置（CollectList.vue） */
 import { reactive } from 'vue';
 
-/** 查询参数（字段名对应后端 @RequestParam：keyword） */
+/** 查询参数（字段名对应后端 @RequestParam：name/apiCode/enabled） */
 export const queryParams = reactive<Record<string, unknown>>({
-  keyword: '',
+  name: '',
+  apiCode: '',
+  enabled: undefined,
   pageNo: 1,
   pageSize: 10,
 });
 
+/** 状态映射（0停用 1启用，与 CollectList.vue 的 enabled 列渲染一致） */
+export const COLLECT_ENABLED_OPTIONS = [
+  { label: '启用', value: 1 },
+  { label: '停用', value: 0 },
+];
+
 /** 查询配置 */
 export const queryFormItems = reactive([
   {
-    name: 'keyword',
-    label: '关键字',
+    name: 'name',
+    label: '任务名称',
     type: 'input' as const,
-    placeholder: '按任务名称/接口编码搜索',
+    placeholder: '请输入任务名称',
+  },
+  {
+    name: 'apiCode',
+    label: '接口编码',
+    type: 'input' as const,
+    placeholder: '请输入接口编码',
+  },
+  {
+    name: 'enabled',
+    label: '状态',
+    type: 'select' as const,
+    placeholder: '请选择状态',
+    options: COLLECT_ENABLED_OPTIONS,
+    width: '130px',
   },
 ]);
 

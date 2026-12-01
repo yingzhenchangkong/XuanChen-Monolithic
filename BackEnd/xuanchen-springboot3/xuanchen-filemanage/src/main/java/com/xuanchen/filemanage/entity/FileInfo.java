@@ -1,8 +1,10 @@
 package com.xuanchen.filemanage.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.xuanchen.common.aspect.annotation.Dict;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -67,9 +69,17 @@ public class FileInfo implements Serializable {
     private String bizType;
 
     /**
-     * 上传人登录名
+     * 上传人登录名（在线文档列表中即属主）
      */
+    // 字典翻译：登录名 → sys_account.nick_name（中文昵称），DictAspect 批量回填到 username_dictText
+    @Dict(dictTable = "sys_account", dicCode = "user_name", dicText = "nick_name")
     private String username;
+
+    /**
+     * 上传人中文昵称（字典翻译回填，非数据库字段）
+     */
+    @TableField(exist = false)
+    private String username_dictText;
 
     /**
      * 内容 MD5（二期秒传去重用）

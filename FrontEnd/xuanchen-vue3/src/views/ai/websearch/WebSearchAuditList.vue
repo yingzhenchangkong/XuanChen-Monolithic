@@ -122,7 +122,7 @@ import {
 } from './websearch.data';
 import { WebSearchAuditApiUrl, getWebSearchDetailApi, getWebSearchStatsApi } from './websearch.api';
 import type { WebSearchAuditRecord, WebSearchAttemptRecord, WebSearchAuditStats } from './websearch.types';
-import { getUserSelect } from '@/views/system/account/account.api';
+import { getUserSelect, toAccountSelectOptions } from '@/views/system/account/account.api';
 import { formatApiDateTime } from '@/utils/timeFormat';
 
 const url = {
@@ -144,6 +144,9 @@ const loadUserNames = () => {
       if (u.userName) map[u.userName] = u.nickName || u.personName || u.userName;
     }
     userNameMap.value = map;
+    // 操作人查询下拉复用同一份账号数据，避免二次请求
+    const item = queryFormItems.find((it) => it.name === 'username');
+    if (item) item.options = toAccountSelectOptions(list);
   }).catch(() => { /* 账号接口不可用时保留登录名 */ });
 };
 

@@ -43,10 +43,16 @@ public class ApiConsumerServiceImpl extends ServiceImpl<ApiConsumerMapper, ApiCo
     private LogApiMapper logApiMapper;
 
     @Override
-    public Page<ApiConsumer> pageList(long pageNo, long pageSize, String keyword) {
+    public Page<ApiConsumer> pageList(long pageNo, long pageSize, String appName, String appKey, Integer status) {
         QueryWrapper<ApiConsumer> qw = new QueryWrapper<>();
-        if (StringUtil.isNotEmpty(keyword)) {
-            qw.like("app_name", keyword).or().like("app_key", keyword);
+        if (StringUtil.isNotEmpty(appName)) {
+            qw.like("app_name", appName);
+        }
+        if (StringUtil.isNotEmpty(appKey)) {
+            qw.like("app_key", appKey);
+        }
+        if (status != null) {
+            qw.eq("status", status);
         }
         qw.orderByDesc("update_time", "create_time");
         return this.page(new Page<>(pageNo, pageSize), qw);

@@ -1811,6 +1811,7 @@ INSERT INTO `sys_dict` VALUES ('2110984511192494081', 'marital_status', '婚姻�
 INSERT INTO `sys_dict` VALUES ('2110984843473645570', 'education', '学历', 11, 1, 0, 'admin4', '2026-10-16 14:43:02', 'admin4', '2026-10-16 14:43:02');
 INSERT INTO `sys_dict` VALUES ('2110985368617283586', 'person_type', '人员类型', 12, 1, 0, 'admin4', '2026-10-16 14:45:07', 'admin4', '2026-10-16 14:45:07');
 INSERT INTO `sys_dict` VALUES ('2111180307926011906', 'person_status', '人员状态', 13, 1, 0, 'admin4', '2026-10-17 03:39:44', 'admin4', '2026-10-17 03:39:44');
+INSERT INTO `sys_dict` VALUES ('2026120201400000001', 'file_type_options', '文件类型筛选', 15, 1, 0, 'admin', '2026-12-02 01:40:00', NULL, NULL);
 
 -- ----------------------------
 -- Table structure for sys_dict_item
@@ -1898,6 +1899,13 @@ INSERT INTO `sys_dict_item` VALUES ('2111180596120834049', 'person_status', '在
 INSERT INTO `sys_dict_item` VALUES ('2111180640840503297', 'person_status', '试用', '2', 2, 1, 0, 'admin4', '2026-10-17 03:41:03', 'admin4', '2026-10-17 03:41:03', 'blue');
 INSERT INTO `sys_dict_item` VALUES ('2111180677419028482', 'person_status', '离职', '3', 3, 1, 0, 'admin4', '2026-10-17 03:41:12', 'admin4', '2026-10-17 03:41:12', 'volcano');
 INSERT INTO `sys_dict_item` VALUES ('2111180714828025857', 'person_status', '退休', '4', 4, 1, 0, 'admin4', '2026-10-17 03:41:21', 'admin4', '2026-10-17 03:41:21', 'default');
+INSERT INTO `sys_dict_item` VALUES ('2026120201400000011', 'file_type_options', '图片', 'jpg,png,gif,webp,bmp,svg', 1, 1, 0, 'admin', '2026-12-02 01:40:00', NULL, NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026120201400000012', 'file_type_options', 'PDF', 'pdf', 2, 1, 0, 'admin', '2026-12-02 01:40:00', NULL, NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026120201400000013', 'file_type_options', 'Word', 'doc,docx', 3, 1, 0, 'admin', '2026-12-02 01:40:00', NULL, NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026120201400000014', 'file_type_options', 'Excel', 'xls,xlsx', 4, 1, 0, 'admin', '2026-12-02 01:40:00', NULL, NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026120201400000015', 'file_type_options', 'PPT', 'ppt,pptx', 5, 1, 0, 'admin', '2026-12-02 01:40:00', NULL, NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026120201400000016', 'file_type_options', '文本', 'txt,md,csv,json,xml,html,htm,rtf,epub', 6, 1, 0, 'admin', '2026-12-02 01:40:00', NULL, NULL, NULL);
+INSERT INTO `sys_dict_item` VALUES ('2026120201400000017', 'file_type_options', '压缩包', 'zip,rar,7z', 7, 1, 0, 'admin', '2026-12-02 01:40:00', NULL, NULL, NULL);
 
 -- ----------------------------
 -- Table structure for sys_job

@@ -49,7 +49,7 @@ const queryParams = reactive<Record<string, unknown>>({
 });
 
 const queryFormItems = reactive([
-  { name: 'keyword', label: '文件名', type: 'input' as const, placeholder: '请输入文件名关键字' },
+  { name: 'keyword', label: '文件名', type: 'input' as const, placeholder: '请输入文件名' },
 ]);
 
 const handleRestore = async (id: string) => {

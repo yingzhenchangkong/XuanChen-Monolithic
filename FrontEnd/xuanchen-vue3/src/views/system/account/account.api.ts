@@ -33,6 +33,13 @@ enum AccountApiUrl {
 
 export { AccountApiUrl };
 
+/** 账号下拉原始记录（后端 SysAccountView：登录名 / 昵称 / 绑定人员姓名） */
+interface AccountSelectCandidate {
+  userName?: string;
+  nickName?: string;
+  personName?: string;
+}
+
 /** 账号下拉（登录日志/操作日志等模块使用） */
 export const getUserSelect = async (): Promise<SelectOption[]> => {
   try {
@@ -46,6 +53,29 @@ export const getUserSelect = async (): Promise<SelectOption[]> => {
     return [];
   }
 }
+
+/**
+ * 账号下拉选项（label 显示中文昵称/姓名，value 仍为登录名 userName）。
+ * 适用于列表列按 nick_name 翻译展示、查询条件也要显示中文的场景。
+ */
+export const getUserSelectOptions = async (): Promise<SelectOption[]> =>
+  toAccountSelectOptions(await getUserSelect());
+
+/** 把账号原始数据转成中文选项（供已取到原始数据的页面复用，避免二次请求） */
+export const toAccountSelectOptions = (raw: SelectOption[]): SelectOption[] =>
+  ((raw ?? []) as unknown as AccountSelectCandidate[])
+    .filter((u) => !!u.userName)
+    .map((u) => ({
+      label: u.nickName || u.personName || (u.userName as string),
+      value: u.userName as string,
+    }));
+
+/** 账号下拉搜索：中文昵称或登录名均可匹配 */
+export const accountOptionFilter = (input: string, option: SelectOption): boolean => {
+  const keyword = input.trim().toLowerCase();
+  return String(option?.label ?? '').toLowerCase().includes(keyword)
+    || String(option?.value ?? '').toLowerCase().includes(keyword);
+};
 
 /** 用户名唯一性校验（账号侧唯一会查重的字段） */
 export const validateUserNameApi = async (id: string, userName: string): Promise<void> => {

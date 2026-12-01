@@ -39,7 +39,7 @@ import XCModal from '@/components/xuanchen/XCModal.vue';
 
 import { queryParams, queryFormItems, columns } from './logoperation.data';
 import { LogOperationApiUrl } from './logoperation.api';
-import { getUserSelect } from '@/views/system/account/account.api';
+import { getUserSelectOptions } from '@/views/system/account/account.api';
 import { getDictSelect } from '@/views/system/dict/dict.api';
 import type { LogOperationRecord } from './logoperation.types';
 
@@ -80,11 +80,11 @@ const handleSearch = () => {
 }
 
 /** 按字段名定位查询项，避免硬编码数组下标（调整表单顺序不会错位） */
-const setFormOptions = (name: string, options: Awaited<ReturnType<typeof getUserSelect>>) => {
+const setFormOptions = (name: string, options: Awaited<ReturnType<typeof getUserSelectOptions>>) => {
   const item = queryFormItems.find((it) => it.name === name);
   if (item) item.options = options;
 };
-void getUserSelect().then((options) => setFormOptions('userName', options));
+void getUserSelectOptions().then((options) => setFormOptions('userName', options));
 void getDictSelect('succ_fail').then((options) => setFormOptions('status', options));
 </script>
 

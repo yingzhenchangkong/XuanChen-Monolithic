@@ -22,7 +22,7 @@ public interface IApiService extends IService<Api> {
     /**
      * 分页查询（接口定义，按更新时间倒序）
      */
-    Page<Api> pageList(long pageNo, long pageSize, String keyword);
+    Page<Api> pageList(long pageNo, long pageSize, String apiCode, String apiName, Integer status);
 
     /**
      * 详情

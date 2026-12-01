@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import type { SelectOption } from '@/types/api';
+import { accountOptionFilter } from '@/views/system/account/account.api';
 /** 查询参数 */
 export const queryParams = reactive({
   userName: undefined,
@@ -17,10 +18,8 @@ export const queryFormItems = reactive([
     placeholder: '请选择用户名',
     width: '180px',
     options: [] as SelectOption[],
-    fieldNames: {
-      label: 'userName',
-      value: 'userName'
-    }
+    showSearch: true,
+    filterOption: accountOptionFilter,
   },
   {
     name: 'timeRange',
@@ -33,14 +32,16 @@ export const queryFormItems = reactive([
   },
   {
     name: 'status',
-    label: '登录状态',
+    label: '状态',
     type: 'select' as const,
-    placeholder: '请选择登录状态',
+    placeholder: '请选择状态',
     options: [] as SelectOption[],
     fieldNames: {
       label: 'dictItemText',
       value: 'dictItemValue'
-    }
+    },
+    showSearch: true,
+    optionFilterProp: 'dictItemText',
   }
 ]);
 

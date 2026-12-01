@@ -5,6 +5,8 @@ export interface OnlineFileInfo {
   /** 扩展名：docx/xlsx/pptx */
   ext: string;
   username: string;
+  /** 属主中文昵称（后端字典翻译回填） */
+  username_dictText?: string | null;
   fileSize?: number;
   createTime?: string;
   updateTime?: string;

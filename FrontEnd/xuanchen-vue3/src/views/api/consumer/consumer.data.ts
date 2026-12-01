@@ -1,20 +1,42 @@
 /** 接入方列表页配置（ConsumerList.vue） */
 import { reactive } from 'vue';
 
-/** 查询参数（字段名对应后端 @RequestParam：keyword） */
+/** 查询参数（字段名对应后端 @RequestParam：appName/appKey/status） */
 export const queryParams = reactive<Record<string, unknown>>({
-  keyword: '',
+  appName: '',
+  appKey: '',
+  status: undefined,
   pageNo: 1,
   pageSize: 10,
 });
 
+/** 状态映射（0停用 1启用，与 ConsumerList.vue 插槽渲染保持一致） */
+export const CONSUMER_STATUS_OPTIONS = [
+  { label: '启用', value: 1 },
+  { label: '停用', value: 0 },
+];
+
 /** 查询配置 */
 export const queryFormItems = reactive([
   {
-    name: 'keyword',
-    label: '关键字',
+    name: 'appName',
+    label: '应用名称',
     type: 'input' as const,
-    placeholder: '按应用名称/Key搜索',
+    placeholder: '按应用名称搜索',
+  },
+  {
+    name: 'appKey',
+    label: 'AppKey',
+    type: 'input' as const,
+    placeholder: '按 AppKey 搜索',
+  },
+  {
+    name: 'status',
+    label: '状态',
+    type: 'select' as const,
+    placeholder: '请选择状态',
+    options: CONSUMER_STATUS_OPTIONS,
+    width: '130px',
   },
 ]);
 

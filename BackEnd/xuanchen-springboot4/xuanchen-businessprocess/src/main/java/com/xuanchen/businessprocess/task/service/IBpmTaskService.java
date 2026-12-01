@@ -14,13 +14,19 @@ public interface IBpmTaskService extends IService<BpmTask> {
 
     /**
      * 待我审批分页
+     *
+     * @param summary  申请摘要（模糊匹配实例业务摘要）
+     * @param nodeName 节点名称（模糊匹配任务节点名）
      */
-    IPage<BpmTask> listTodo(IPage<BpmTask> page, String userName, String keyword);
+    IPage<BpmTask> listTodo(IPage<BpmTask> page, String userName, String summary, String nodeName);
 
     /**
      * 我已审批分页
+     *
+     * @param summary  申请摘要（模糊匹配实例业务摘要）
+     * @param nodeName 节点名称（模糊匹配任务节点名）
      */
-    IPage<BpmTask> listDone(IPage<BpmTask> page, String userName, String keyword);
+    IPage<BpmTask> listDone(IPage<BpmTask> page, String userName, String summary, String nodeName);
 
     /**
      * 审批通过

@@ -47,10 +47,16 @@ public class ApiServiceImpl extends ServiceImpl<ApiMapper, Api> implements IApiS
     private com.xuanchen.api.job.ApiJobMirrorSync jobMirrorSync;
 
     @Override
-    public Page<Api> pageList(long pageNo, long pageSize, String keyword) {
+    public Page<Api> pageList(long pageNo, long pageSize, String apiCode, String apiName, Integer status) {
         QueryWrapper<Api> qw = new QueryWrapper<>();
-        if (StringUtil.isNotEmpty(keyword)) {
-            qw.like("api_name", keyword).or().like("api_code", keyword);
+        if (StringUtil.isNotEmpty(apiCode)) {
+            qw.like("api_code", apiCode);
+        }
+        if (StringUtil.isNotEmpty(apiName)) {
+            qw.like("api_name", apiName);
+        }
+        if (status != null) {
+            qw.eq("status", status);
         }
         qw.orderByDesc("update_time");
         return this.page(new Page<>(pageNo, pageSize), qw);

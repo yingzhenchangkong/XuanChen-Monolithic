@@ -91,15 +91,18 @@ public class BpmInstanceServiceImpl extends ServiceImpl<BpmInstanceMapper, BpmIn
     }
 
     @Override
-    public IPage<BpmInstance> listMine(IPage<BpmInstance> page, String userName, Integer status, String keyword) {
+    public IPage<BpmInstance> listMine(IPage<BpmInstance> page, String userName, Integer status,
+                                       String summary, String definitionName) {
         LambdaQueryWrapper<BpmInstance> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(BpmInstance::getApplyUser, userName);
         if (status != null) {
             wrapper.eq(BpmInstance::getStatus, status);
         }
-        if (StringUtil.isNotEmpty(keyword)) {
-            wrapper.and(w -> w.like(BpmInstance::getBusinessSummary, keyword)
-                    .or().like(BpmInstance::getDefinitionName, keyword));
+        if (StringUtil.isNotEmpty(summary)) {
+            wrapper.like(BpmInstance::getBusinessSummary, summary);
+        }
+        if (StringUtil.isNotEmpty(definitionName)) {
+            wrapper.like(BpmInstance::getDefinitionName, definitionName);
         }
         wrapper.orderByDesc(BpmInstance::getCreateTime);
         // 列表不返回大字段

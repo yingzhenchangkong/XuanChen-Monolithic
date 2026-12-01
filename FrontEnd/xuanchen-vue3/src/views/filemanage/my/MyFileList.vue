@@ -343,7 +343,7 @@ import {
 import type { FileInfoRecord, FolderRecord, MediaTranscriptRecord, OcrTextRecord, ShareRecord } from '../filemanage.api';
 import { getAction } from '@/utils/httpAction';
 import {
-  columns, formatFileSize, isAudioExt, isImageExt, isOfficeExt, isTextExt, isVideoExt, queryParams, queryFormItems, storageTypeText,
+  columns, formatFileSize, initFileTypeOptions, isAudioExt, isImageExt, isOfficeExt, isTextExt, isVideoExt, queryParams, queryFormItems, storageTypeText,
 } from '../filemanage.data';
 
 const listRef = ref();
@@ -1289,6 +1289,8 @@ onMounted(() => {
   //queryParams.folderId 默认 '0'（data.ts），与树默认选中"我的文件"根节点一致
   loadFolders();
   loadKbOptions();
+  // 类型筛选下拉改走字典 file_type_options
+  void initFileTypeOptions();
   // 拖偏到页面其它位置时阻止浏览器直接打开文件（不接收上传）
   window.addEventListener('dragover', preventWindowFileDrop);
   window.addEventListener('drop', preventWindowFileDrop);

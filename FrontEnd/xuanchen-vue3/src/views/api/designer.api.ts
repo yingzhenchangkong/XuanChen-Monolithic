@@ -310,10 +310,13 @@ export const getCollectLatestApi = (id: string): Promise<Result<unknown>> =>
 export const getCollectDeadListApi = (
   pageNo: number,
   pageSize: number,
-  keyword?: string,
+  name?: string,
+  apiCode?: string,
+  enabled?: number,
 ): Promise<Result<PageResult<ApiCollectRecord>>> =>
   getAction<PageResult<ApiCollectRecord>>(
-    `${ApiUrl.COLLECT_DEAD_LIST}?pageNo=${pageNo}&pageSize=${pageSize}&keyword=${encodeURIComponent(keyword ?? '')}`,
+    `${ApiUrl.COLLECT_DEAD_LIST}?pageNo=${pageNo}&pageSize=${pageSize}`
+    + `&name=${encodeURIComponent(name ?? '')}&apiCode=${encodeURIComponent(apiCode ?? '')}&enabled=${enabled ?? ''}`,
   );
 
 /** 死信重放：重置并立即执行一次 */

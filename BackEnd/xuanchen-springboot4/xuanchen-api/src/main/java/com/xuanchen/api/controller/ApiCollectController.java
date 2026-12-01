@@ -48,8 +48,10 @@ public class ApiCollectController {
     @GetMapping("/list")
     public Result<Page<ApiCollect>> list(@RequestParam(name = "pageNo", defaultValue = "1") long pageNo,
                                          @RequestParam(name = "pageSize", defaultValue = "10") long pageSize,
-                                         @RequestParam(name = "keyword", required = false) String keyword) {
-        return Result.success(collectService.pageList(pageNo, pageSize, keyword));
+                                         @RequestParam(name = "name", required = false) String name,
+                                         @RequestParam(name = "apiCode", required = false) String apiCode,
+                                         @RequestParam(name = "enabled", required = false) Integer enabled) {
+        return Result.success(collectService.pageList(pageNo, pageSize, name, apiCode, enabled));
     }
 
     /**
@@ -80,8 +82,10 @@ public class ApiCollectController {
     @GetMapping("/dead/list")
     public Result<Page<ApiCollect>> deadList(@RequestParam(name = "pageNo", defaultValue = "1") long pageNo,
                                              @RequestParam(name = "pageSize", defaultValue = "10") long pageSize,
-                                             @RequestParam(name = "keyword", required = false) String keyword) {
-        return Result.success(collectService.deadPage(pageNo, pageSize, keyword));
+                                             @RequestParam(name = "name", required = false) String name,
+                                             @RequestParam(name = "apiCode", required = false) String apiCode,
+                                             @RequestParam(name = "enabled", required = false) Integer enabled) {
+        return Result.success(collectService.deadPage(pageNo, pageSize, name, apiCode, enabled));
     }
 
     /**

@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import type { SelectOption } from '@/types/api';
+import { accountOptionFilter } from '@/views/system/account/account.api';
 
 /** 查询参数 */
 export const queryParams = reactive<{
@@ -39,8 +40,12 @@ export const queryFormItems = reactive([
   {
     name: 'username',
     label: '操作人',
-    type: 'input' as const,
-    placeholder: '请输入用户名',
+    type: 'select' as const,
+    placeholder: '请选择操作人',
+    width: '180px',
+    options: [] as SelectOption[],
+    showSearch: true,
+    filterOption: accountOptionFilter,
   },
   {
     name: 'engine',

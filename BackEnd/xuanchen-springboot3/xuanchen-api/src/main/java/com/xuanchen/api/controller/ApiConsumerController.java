@@ -45,8 +45,10 @@ public class ApiConsumerController {
     @GetMapping("/list")
     public Result<Page<ApiConsumer>> list(@RequestParam(name = "pageNo", defaultValue = "1") long pageNo,
                                           @RequestParam(name = "pageSize", defaultValue = "10") long pageSize,
-                                          @RequestParam(name = "keyword", required = false) String keyword) {
-        return Result.success(consumerService.pageList(pageNo, pageSize, keyword));
+                                          @RequestParam(name = "appName", required = false) String appName,
+                                          @RequestParam(name = "appKey", required = false) String appKey,
+                                          @RequestParam(name = "status", required = false) Integer status) {
+        return Result.success(consumerService.pageList(pageNo, pageSize, appName, appKey, status));
     }
 
     /**

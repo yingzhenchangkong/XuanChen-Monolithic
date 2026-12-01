@@ -1,8 +1,10 @@
 package com.xuanchen.online.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.xuanchen.common.aspect.annotation.Dict;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -44,9 +46,17 @@ public class OnlineDiagram implements Serializable {
     private Integer delFlag;
 
     /**
-     * 创建人（归属人）
+     * 创建人（归属人，存登录名）
      */
+    // 字典翻译：登录名 → sys_account.nick_name（中文昵称），DictAspect 批量回填到 createBy_dictText
+    @Dict(dictTable = "sys_account", dicCode = "user_name", dicText = "nick_name")
     private String createBy;
+
+    /**
+     * 创建人中文昵称（字典翻译回填，非数据库字段）
+     */
+    @TableField(exist = false)
+    private String createBy_dictText;
 
     /**
      * 创建时间

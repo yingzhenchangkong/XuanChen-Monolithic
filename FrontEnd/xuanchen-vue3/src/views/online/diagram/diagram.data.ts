@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import type { OnlineDocRecord } from './diagram.types';
 
 /** 查询参数 */
 export const queryParams = reactive({
@@ -11,9 +12,9 @@ export const queryParams = reactive({
 export const queryFormItems = reactive([
   {
     name: 'keyword',
-    label: '名称',
+    label: '文档名称',
     type: 'input' as const,
-    placeholder: '按文档名称搜索'
+    placeholder: '请输入文档名称'
   },
 ]);
 
@@ -28,7 +29,15 @@ export const columnsIndex = [
     customRender: ({ index }: { index: number }) => index + 1,
   },
   { title: '文档名称', dataIndex: 'docName', align: 'left', ellipsis: true },
-  { title: '创建人', dataIndex: 'createBy', align: 'center', width: 140 },
+  {
+    title: '创建人',
+    dataIndex: 'createBy_dictText',
+    align: 'center',
+    width: 140,
+    // 后端字典翻译出中文昵称；账号不存在或昵称为空时回落登录名，避免出现空单元格
+    customRender: ({ record }: { record: OnlineDocRecord }) =>
+      record.createBy_dictText || record.createBy || '—',
+  },
   { title: '创建时间', dataIndex: 'createTime', align: 'center', width: 170 },
   { title: '更新时间', dataIndex: 'updateTime', align: 'center', width: 170 },
   { title: '操作', dataIndex: 'operation', align: 'center', width: 140, fixed: 'right' as const },

@@ -254,12 +254,18 @@ const handleEdit = (record: any) => {
 
 /** 查询：先让页面处理（如 timeRange 拆解），再请求 */
 const onSearch = () => {
+  // 换个条件查询必须从第一页开始，否则筛选后结果不足一页时会停在第 N 页显示空列表，
+  // 看起来像"点查询没反应"
+  queryParams.pageNo = 1
+  ipagination.current = 1
   emit('search')
   loadData()
 }
 /** 重置：把查询字段还原为初始值（XCQueryForm 已先把字段置为 undefined），再重新请求 */
 const onReset = () => {
   Object.assign(queryParams, initialQuery)
+  queryParams.pageNo = 1
+  ipagination.current = 1
   emit('reset')
   loadData()
 }

@@ -19,7 +19,7 @@ public interface IApiConsumerService {
     /**
      * 接入方分页列表
      */
-    Page<ApiConsumer> pageList(long pageNo, long pageSize, String keyword);
+    Page<ApiConsumer> pageList(long pageNo, long pageSize, String appName, String appKey, Integer status);
 
     /**
      * 新建/编辑接入方；新建时生成 appKey/appSecret（secret 仅本次响应返回），

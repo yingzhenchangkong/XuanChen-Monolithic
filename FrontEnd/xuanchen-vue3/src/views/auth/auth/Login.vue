@@ -3,6 +3,7 @@
        本页不再嵌套 ConfigProvider，避免局部 Provider 卸载污染全局主题上下文 -->
   <div class="loginContainer">
     <div class="loginBox">
+      <img :src="logoUrl" class="loginLogo" alt="萱晨管理系统 Logo" />
       <a-typography-title :level="3" class="loginTitle">萱晨管理系统</a-typography-title>
       <a-form :model="loginForm" :rules="loginRules" ref="loginRef" @keyup.enter="showVerify" autocomplete="off">
         <a-form-item name="userName">
@@ -46,6 +47,7 @@ import ForgotPassword from './modal/ForgotPassword.vue';
 import { login } from './auth.api';
 import { getConfigKeyValueApi } from '../../system/config/config.api';
 import { loadMenus } from '@/permission';
+import logoUrl from '@/assets/images/logo.png';
 
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
@@ -166,6 +168,14 @@ const goRegister = () => {
   padding: 20px;
   border: 1px solid #ccc;
   background: rgb(255, 255, 255, 0.6);
+}
+
+.loginLogo {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 8px;
+  object-fit: contain;
 }
 
 .loginTitle {
